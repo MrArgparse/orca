@@ -29,6 +29,10 @@ public:
         std::function<QWidget *(int side)> view; // nullptr if that view doesn't exist
         std::function<QUrl(QWidget *view)> url;
         std::function<void(QWidget *view, const QUrl &url)> setUrl;
+        /** Calls \a then once the view has finished loading the folder it is
+         * going to. */
+        std::function<void(QWidget *view, std::function<void()> then)>
+            whenLoaded;
         /** Shows \a kept (or a new page for \a url) in the view and returns what it showed
          *  until now, still loaded. Optional: without it, switching tabs uses setUrl. */
         std::function<QWidget *(QWidget *view, QWidget *kept, const QUrl &url)> show;

@@ -21,7 +21,10 @@
 #include "views/dolphinview.h"
 
 #include <KActionCollection>
+#include <KCoreDirLister>
+#include <KDirNotify>
 #include <KFileItemListProperties>
+#include <KFileMetaData/UserMetaData>
 #include <KHamburgerMenu>
 #include <KIO/EmptyTrashJob>
 #include <KIO/JobUiDelegate>
@@ -29,11 +32,13 @@
 #include <KIO/RestoreJob>
 #include <KJobWidgets>
 #include <KLocalizedString>
-#include <QActionGroup>
-#include <QMenu>
-#include <QPainter>
 #include <KNewFileMenu>
 #include <KStandardAction>
+#include <QActionGroup>
+#include <QFileInfo>
+#include <QInputDialog>
+#include <QMenu>
+#include <QPainter>
 
 #include <QAction>
 #include <QApplication>
@@ -330,6 +335,7 @@ void DolphinContextMenu::addItemContextMenu()
     insertDefaultItemActions(selectedItemsProps);
 
     addFolderLabelActions();
+    addMultipleTagActions();
 
     addAdditionalActions(selectedItemsProps);
 
@@ -651,6 +657,109 @@ void DolphinContextMenu::addFolderLabelActions()
          }),
          i18nc("@action:inmenu", "Remove Status"),
          &FolderLabels::setStatus);
+}
+
+void DolphinContextMenu::addMultipleTagActions() {
+  if (m_selectedItems.count() < 2) {
+    return;
+  }
+  QStringList paths;
+  QList<QUrl> urls;
+  for (const KFileItem &item : std::as_const(m_selectedItems)) {
+    const QString path = item.localPath();
+    if (path.isEmpty() || item.url().scheme() == QLatin1String("trash") ||
+        !QFileInfo(path).isWritable() ||
+        !KFileMetaData::UserMetaData(path).isSupported()) {
+      return;
+    }
+    paths << path;
+    urls << item.url();
+  }
+
+  // Adds or removes one tag, leaving each item's other tags alone.
+  const auto apply = [paths, urls](const QString &tag, bool add) {
+    for (const QString &path : paths) {
+      KFileMetaData::UserMetaData data(path);
+      QStringList tags = data.tags();
+      if (add && !tags.contains(tag)) {
+        tags << tag;
+      } else if (!add) {
+        tags.removeAll(tag);
+      }
+      data.setTags(tags);
+    }
+    org::kde::KDirNotify::emitFilesChanged(urls);
+  };
+
+  QMenu *menu = addMenu(QIcon::fromTheme(QStringLiteral("tag")),
+                        i18nc("@title:menu", "Assign Tags"));
+  QAction *separator = menu->addSeparator();
+  QAction *newTag = menu->addAction(QIcon::fromTheme(QStringLiteral("tag-new")),
+                                    i18nc("@action:inmenu", "New Tag…"));
+  connect(newTag, &QAction::triggered, m_mainWindow,
+          [window = m_mainWindow, apply] {
+            const QString tag =
+                QInputDialog::getText(window, i18nc("@title:window", "New Tag"),
+                                      i18nc("@label:textbox", "Tag:"))
+                    .trimmed();
+            if (!tag.isEmpty()) {
+              apply(tag, true);
+            }
+          });
+
+  // How many of the selected items have each tag.
+  auto counts = std::make_shared<QMap<QString, int>>();
+  for (const QString &path : std::as_const(paths)) {
+    const QStringList tags = KFileMetaData::UserMetaData(path).tags();
+    for (const QString &tag : tags) {
+      ++(*counts)[tag];
+    }
+  }
+  const int total = paths.size();
+  // Lists the tags on the items, and every other known one as it arrives.
+  const auto add = [menu, separator, apply, counts, total](const QString &tag) {
+    const auto actions = menu->actions();
+    QAction *before = separator;
+    for (QAction *action : actions) {
+      if (action == separator) {
+        break;
+      }
+      if (action->data().toString() == tag) {
+        return;
+      }
+      if (action->data().toString().compare(tag, Qt::CaseInsensitive) > 0) {
+        before = action;
+        break;
+      }
+    }
+    const int have = counts->value(tag);
+    QString text = tag;
+    text.replace(QLatin1Char('&'), QLatin1String("&&"));
+    if (have > 0 && have < total) {
+      text = i18nc(
+          "@action:inmenu a tag and how many of the selected items have it",
+          "%1 (%2 of %3)", text, have, total);
+    }
+    auto action = new QAction(text, menu);
+    action->setData(tag);
+    action->setCheckable(true);
+    action->setChecked(have == total);
+    QObject::connect(action, &QAction::triggered, menu,
+                     [apply, tag](bool checked) { apply(tag, checked); });
+    menu->insertAction(before, action);
+  };
+  for (auto it = counts->cbegin(); it != counts->cend(); ++it) {
+    add(it.key());
+  }
+
+  auto lister = new KCoreDirLister(menu);
+  connect(lister, &KCoreDirLister::itemsAdded, menu,
+          [add](const QUrl &, const KFileItemList &items) {
+            for (const KFileItem &item : items) {
+              add(item.name());
+            }
+          });
+  lister->openUrl(QUrl(QStringLiteral("tags:/")));
 }
 
 void DolphinContextMenu::addAdditionalActions(const KFileItemListProperties &props)

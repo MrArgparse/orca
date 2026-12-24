@@ -2720,7 +2720,34 @@ void DolphinMainWindow::setupDockWidgets()
         return static_cast<DolphinViewContainer *>(view)->url();
     };
     host.setUrl = [](QWidget *view, const QUrl &url) {
-        static_cast<DolphinViewContainer *>(view)->setUrl(url);
+      auto container = static_cast<DolphinViewContainer *>(view);
+      // Going back to where we just were restores the scroll position and the
+      // current item.
+      auto history = container->urlNavigatorInternalWithHistory();
+      const int previous = history->historyIndex() + 1;
+      if (previous < history->historySize() &&
+          history->locationUrl(previous).matches(url,
+                                                 QUrl::StripTrailingSlash)) {
+        history->goBack();
+      } else {
+        container->setUrl(url);
+      }
+    };
+    host.whenLoaded = [](QWidget *view, std::function<void()> then) {
+      DolphinView *folderView =
+          static_cast<DolphinViewContainer *>(view)->view();
+      auto once = new QObject(folderView);
+      const auto run = [once, then] {
+        if (once->parent()) {
+          once->setParent(nullptr);
+          once->deleteLater();
+          then();
+        }
+      };
+      // Queued, to come after the view has restored its position.
+      QObject::connect(folderView, &DolphinView::directoryLoadingCompleted,
+                       once, run, Qt::QueuedConnection);
+      QTimer::singleShot(3000, once, run); // in case loading never finishes
     };
     host.show = [](QWidget *view, QWidget *kept, const QUrl &url) -> QWidget * {
         return static_cast<DolphinViewContainer *>(view)->showKeptView(static_cast<DolphinView *>(kept), url);

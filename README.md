@@ -16,6 +16,7 @@ Each side of a split view has its own tabs, on top or in a sidebar. Turn on **Ve
 
 - Switching tabs doesn't reload the folder, and your selection and scroll position stay put.
 - Right-click a tab to pin, lock, rename, color or duplicate it, move it to the other side, or detach it.
+- A locked tab keeps its folder. Opening another folder from it opens a new tab.
 - Select several tabs with Ctrl or Shift to move, sort or close them together.
 - Folders opened from other programs go to a new tab on the active side instead of undoing your split. This needs the setting that opens new folders in tabs.
 
@@ -30,6 +31,10 @@ The colors are Orca's own, picked to be easy to tell apart. Your icon theme is l
 ![Folder Color and Folder Status menus](screenshots/menus.png)
 
 Labels are saved in `~/.local/share/orca-files/folder-labels.json`. Colors are also written to the folder's `.directory` file, so other file managers show your theme's version of the same color. Labels follow renames and moves on the same drive done from KDE programs. Moving a folder to another drive, or renaming it from a terminal or another computer, loses them.
+
+### Tags on several items
+
+**Assign Tags** also shows up when more than one file or folder is selected. A tag that only some of them have says how many; ticking it gives it to all of them.
 
 ### Fixes
 

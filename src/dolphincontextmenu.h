@@ -93,6 +93,9 @@ private:
      * Add services, custom actions, plugins and version control items to the menu
      */
     void addFolderLabelActions();
+    /** "Assign Tags" for several items; the one for a single item comes from a
+     * plugin. */
+    void addMultipleTagActions();
     void addAdditionalActions(const KFileItemListProperties &props);
 
 private:

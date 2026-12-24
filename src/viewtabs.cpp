@@ -631,9 +631,19 @@ void ViewTabs::update(int side)
         if (!tab.locked) {
             tab.url = url;
             save();
-        } else if (!sameFolder(url, tab.url)) { // a locked tab doesn't change folder
-            m_host.setUrl(view, tab.url);
-            s.seen = m_host.url(view);
+        } else if (!sameFolder(url, tab.url)) { // a locked tab keeps its
+                                                // folder: go there in a new tab
+          m_host.setUrl(view, tab.url);
+          s.seen = m_host.url(view);
+          // Only once the folder is back, so that its scroll position is too.
+          m_host.whenLoaded(view, [this, side, url, id = tab.id] {
+            Side &s = m_side[side];
+            if (s.host && s.tabs.value(s.current).id == id) {
+              insert(side,
+                     m_host.openAfterLast() ? s.tabs.size() : s.current + 1,
+                     Tab{0, url, {}, {}, false, false}, true);
+            }
+          });
         }
     }
 
