@@ -320,6 +320,10 @@ target_sources(dolphinstatic PRIVATE
     panels/folders/folderspanel.cpp
     panels/terminal/terminalpanel.cpp
     search/bar.cpp
+    search/instant/fileindex.cpp
+    search/instant/indexservice.cpp
+    search/instant/instantsearch.cpp
+    settings/search/searchsettingspage.cpp
     search/barsecondrowflowlayout.cpp
     search/chip.cpp
     search/dolphinquery.cpp
@@ -493,6 +497,12 @@ if(HAVE_PACKAGEKIT)
         PK::packagekitqt6
     )
 endif()
+
+# Orca's name search: hands what Orca finds in its file lists on to the view
+add_library(orcasearch MODULE search/instant/worker.cpp)
+target_link_libraries(orcasearch PRIVATE Qt6::Core Qt6::Network KF6::KIOCore KF6::I18n KF6::FileMetaData)
+set_target_properties(orcasearch PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/kf6/kio")
+install(TARGETS orcasearch DESTINATION ${KDE_INSTALL_PLUGINDIR}/kf6/kio)
 
 add_executable(dolphin)
 set_target_properties(dolphin PROPERTIES OUTPUT_NAME orca-files)

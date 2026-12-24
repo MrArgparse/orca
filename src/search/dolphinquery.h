@@ -26,6 +26,8 @@ class Query;
 
 class DolphinQueryTest;
 
+#include "instant/instantsearch.h"
+
 namespace Search
 {
 
@@ -77,6 +79,17 @@ bool isSupportedSearchScheme(const QString &urlScheme);
  * Most widgets in the search UI have a `updateState()` method that takes a DolphinQuery as an argument. These methods will update the components' state to be
  * in line with the DolphinQuery object's configuration.
  */
+/** Kinds which KFileMetaData does not know about. Only the name search can
+ * filter by them. */
+constexpr auto FilesType =
+    KFileMetaData::Type::Type(KFileMetaData::Type::LastType + 1);
+constexpr auto ApplicationsType =
+    KFileMetaData::Type::Type(KFileMetaData::Type::LastType + 2);
+/** The name of a file type in search URLs. */
+QString fileTypeName(KFileMetaData::Type::Type type);
+KFileMetaData::Type::Type fileTypeFromName(const QString &name);
+QString fileTypeDisplayName(KFileMetaData::Type::Type type);
+
 class DolphinQuery
 {
 public:
@@ -158,6 +171,10 @@ public:
     {
         return m_searchTerm;
     };
+
+    /** Sets how names are compared, see FileIndex::MatchOption. */
+    inline void setMatchOptions(unsigned options) { m_matchOptions = options; };
+    inline unsigned matchOptions() const { return m_matchOptions; };
 
     /**
      * Sets the type every search result should have.
@@ -255,12 +272,13 @@ private:
 
     /** Specifies which search tool will be used for the search. */
 #if HAVE_BALOO
-    SearchTool m_searchTool = SearchSettings::searchTool() == QLatin1String("Baloo") ? SearchTool::Baloo : SearchTool::Filenamesearch;
+    SearchTool m_searchTool = SearchTool::Filenamesearch;
 #else
     SearchTool m_searchTool = SearchTool::Filenamesearch;
 #endif
 
     QString m_searchTerm;
+    unsigned m_matchOptions = Instant::matchOptions();
     /** Specifies which file type all search results should have. "Empty" means there is no restriction on file type. */
     KFileMetaData::Type::Type m_fileType = KFileMetaData::Type::Empty;
 

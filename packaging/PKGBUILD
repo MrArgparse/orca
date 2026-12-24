@@ -1,7 +1,7 @@
 # Builds the source tree this file is part of:  cd packaging && makepkg -si
 pkgname=orca-files
 pkgver=26.12.0
-pkgrel=5
+pkgrel=6
 pkgdesc="Orca, a fork of the Dolphin file manager with side tabs and folder labels"
 arch=(x86_64 aarch64)
 url="https://github.com/MrArgparse/orca"
@@ -19,7 +19,9 @@ optdepends=('konsole: terminal panel'
             'kio-admin: act as administrator'
             'purpose: share menu'
             'kde-cli-tools: edit file types'
-            'filelight: disk usage')
+            'filelight: disk usage'
+            'ripgrep: faster search in file contents'
+            'ripgrep-all: search inside PDFs, documents and video subtitles')
 options=(!debug)
 install=orca-files.install
 source=()

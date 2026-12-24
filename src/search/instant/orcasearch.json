@@ -1,0 +1,12 @@
+{
+    "KDE-KIO-Protocols": {
+        "orcasearch": {
+            "Icon": "system-search",
+            "input": "none",
+            "output": "filesystem",
+            "protocol": "orcasearch",
+            "reading": false,
+            "listing": ["Name", "Type", "Size", "Date", "Access"]
+        }
+    }
+}

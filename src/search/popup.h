@@ -17,18 +17,13 @@
 #include <QUrl>
 
 class KContextualHelpButton;
+class QCheckBox;
 class QRadioButton;
-class QToolButton;
 
 namespace Search
 {
 class DateSelector;
 class FileTypeSelector;
-class MinimumRatingSelector;
-class TagsSelector;
-
-/** @returns the localized name for the Filenamesearch search tool for use in user interfaces. */
-QString filenamesearchUiName();
 
 /** @returns the localized name for the Baloo search tool for use in user interfaces. */
 QString balooUiName();
@@ -64,34 +59,19 @@ private:
 
     void updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery) override;
 
-private Q_SLOTS:
-    /**
-     * Opens KFind if KFind is installed.
-     * If KFind is not installed, this method asynchronously starts a Filelight installation using DolphinPackageInstaller. @see DolphinPackageInstaller.
-     * Installation success or failure is reported through showMessage(). @see Popup::showMessage().
-     * Installation progress is reported through showInstallationProgress(). @see Popup::showInstallationProgress().
-     */
-    void slotKFindButtonClicked();
-
 private:
     QRadioButton *m_searchInFileNamesRadioButton = nullptr;
     QRadioButton *m_searchInFileContentsRadioButton = nullptr;
-    QRadioButton *m_filenamesearchRadioButton = nullptr;
-    KContextualHelpButton *m_filenamesearchContextualHelpButton = nullptr;
-    QRadioButton *m_balooRadioButton = nullptr;
-    KContextualHelpButton *m_balooContextualHelpButton = nullptr;
+    KContextualHelpButton *m_contentsHelpButton = nullptr;
     /** A container widget for easy showing/hiding of all selectors. */
     QWidget *m_selectorsLayoutWidget = nullptr;
     /** Allows to set the file type each search result is expected to have. */
     FileTypeSelector *m_typeSelector = nullptr;
-    /** Allows to set a date since when each search result needs to have been modified. */
+    QList<QCheckBox *>
+        m_matchCheckBoxes; // each has its FileIndex::MatchOption as property
+    /** Allows to set a date since when each search result needs to have been
+     * modified. */
     DateSelector *m_dateSelector = nullptr;
-    /** Allows selecting the minimum rating search results are expected to have. */
-    MinimumRatingSelector *m_ratingSelector = nullptr;
-    /** Allows to set tags which each search result is required to have. */
-    TagsSelector *m_tagsSelector = nullptr;
-    /** A button that allows installing or opening KFind. */
-    QToolButton *m_kFindButton = nullptr;
 };
 
 }

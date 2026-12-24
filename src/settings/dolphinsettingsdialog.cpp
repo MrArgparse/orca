@@ -11,6 +11,7 @@
 #include "dolphin_generalsettings.h"
 #include "dolphinmainwindow.h"
 #include "interface/interfacesettingspage.h"
+#include "search/searchsettingspage.h"
 #include "trash/trashsettingspage.h"
 #include "viewmodes/viewsettingspage.h"
 #include <KAuthorized>
@@ -66,6 +67,15 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
     contextMenuSettingsFrame->setIcon(QIcon::fromTheme(QStringLiteral("preferences-desktop-menu-edit")));
     connect(contextMenuSettingsPage, &ContextMenuSettingsPage::changed, this, &DolphinSettingsDialog::enableApply);
 
+    // Search
+    auto searchSettingsPage = new SearchSettingsPage(this);
+    KPageWidgetItem *searchSettingsFrame =
+        addPage(searchSettingsPage, i18nc("@title:group", "Search"));
+    searchSettingsFrame->setIcon(
+        QIcon::fromTheme(QStringLiteral("system-search")));
+    connect(searchSettingsPage, &SearchSettingsPage::changed, this,
+            &DolphinSettingsDialog::enableApply);
+
     // Trash
     SettingsPageBase *trashSettingsPage = nullptr;
 #ifndef Q_OS_WIN
@@ -80,6 +90,7 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
     m_pages.append(interfaceSettingsPage);
     m_pages.append(viewSettingsPage);
     m_pages.append(contextMenuSettingsPage);
+    m_pages.append(searchSettingsPage);
     if (trashSettingsPage) {
         m_pages.append(trashSettingsPage);
     }

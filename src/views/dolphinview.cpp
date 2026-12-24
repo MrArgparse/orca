@@ -3060,37 +3060,45 @@ QString DolphinView::emptyFolderText(const QUrl &url, const QString &nameFilter)
 {
     if (!nameFilter.isEmpty()) {
         return i18n("No items matching the filter");
-    } else if (url.scheme() == QLatin1String("baloosearch") || url.scheme() == QLatin1String("filenamesearch")) {
-        return i18n("No items matching the search");
-    } else if (url.scheme() == QLatin1String("trash") && url.path() == QLatin1String("/")) {
-        return i18n("Trash is empty");
+    } else if (url.scheme() == QLatin1String("baloosearch") ||
+               url.scheme() == QLatin1String("filenamesearch") ||
+               url.scheme() == QLatin1String("orcasearch")) {
+      return i18n("No items matching the search");
+    } else if (url.scheme() == QLatin1String("trash") &&
+               url.path() == QLatin1String("/")) {
+      return i18n("Trash is empty");
     } else if (url.scheme() == QLatin1String("tags")) {
-        if (url.path() == QLatin1Char('/')) {
-            return i18n("No tags");
-        } else {
-            const QString tagName = url.path().mid(1); // Remove leading /
-            return i18n("No files tagged with \"%1\"", tagName);
-        }
+      if (url.path() == QLatin1Char('/')) {
+        return i18n("No tags");
+      } else {
+        const QString tagName = url.path().mid(1); // Remove leading /
+        return i18n("No files tagged with \"%1\"", tagName);
+      }
     } else if (url.scheme() == QLatin1String("recentlyused")) {
-        return i18n("No recently used items");
-    } else if (url.scheme() == QLatin1String("smb") && (url.host().isEmpty() || url.path().isEmpty() || url.path() == QLatin1String("/"))) {
-        return i18n("No shared folders found");
+      return i18n("No recently used items");
+    } else if (url.scheme() == QLatin1String("smb") &&
+               (url.host().isEmpty() || url.path().isEmpty() ||
+                url.path() == QLatin1String("/"))) {
+      return i18n("No shared folders found");
     } else if (url.scheme() == QLatin1String("network")) {
-        return i18n("No relevant network resources found");
-    } else if (url.scheme() == QLatin1String("mtp") && url.path() == QLatin1String("/")) {
-        return i18n("No MTP-compatible devices found");
-    } else if (url.scheme() == QLatin1String("afc") && url.path() == QLatin1String("/")) {
-        return i18n("No Apple devices found");
-    } else if (url.scheme() == QLatin1String("kdeconnect") && url.path() == QLatin1String("/")) {
-        if (url.host().isEmpty()) {
-            return i18n("No KDE Connect devices found");
-        } else {
-            return i18n("No storage found on this device");
-        }
+      return i18n("No relevant network resources found");
+    } else if (url.scheme() == QLatin1String("mtp") &&
+               url.path() == QLatin1String("/")) {
+      return i18n("No MTP-compatible devices found");
+    } else if (url.scheme() == QLatin1String("afc") &&
+               url.path() == QLatin1String("/")) {
+      return i18n("No Apple devices found");
+    } else if (url.scheme() == QLatin1String("kdeconnect") &&
+               url.path() == QLatin1String("/")) {
+      if (url.host().isEmpty()) {
+        return i18n("No KDE Connect devices found");
+      } else {
+        return i18n("No storage found on this device");
+      }
     } else if (url.scheme() == QLatin1String("bluetooth")) {
-        return i18n("No Bluetooth devices found");
+      return i18n("No Bluetooth devices found");
     } else {
-        return i18n("Folder is empty");
+      return i18n("Folder is empty");
     }
 }
 

@@ -32,6 +32,16 @@ The colors are Orca's own, picked to be easy to tell apart. Your icon theme is l
 
 Labels are saved in `~/.local/share/orca-files/folder-labels.json`. Colors are also written to the folder's `.directory` file, so other file managers show your theme's version of the same color. Labels follow renames and moves on the same drive done from KDE programs. Moving a folder to another drive, or renaming it from a terminal or another computer, loses them.
 
+### Search as you type
+
+Press Ctrl+F in any folder and type. Orca keeps its own list of file names, so results show up as you type, without Baloo.
+
+- Add the folders you search most under **Configure Orca → Search**. Their lists are saved, and changes are picked up while Orca is running. Any other folder is scanned when you search it.
+- The **Filter** button has Match case, Match whole words, Match path, Regular expression, a file type and a date.
+- Words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path.
+- On network shares, changes made from other computers are only found by rescanning. You can have a folder rescanned every so often.
+- Searching in file contents still reads the files, and starts when you press Enter. It is faster with `ripgrep`, and `ripgrep-all` adds PDFs, documents and subtitles.
+
 ### Tags on several items
 
 **Assign Tags** also shows up when more than one file or folder is selected. A tag that only some of them have says how many; ticking it gives it to all of them.

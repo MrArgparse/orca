@@ -14,6 +14,7 @@
 #include "dolphindebug.h"
 #include "dolphinmainwindow.h"
 #include "global.h"
+#include "search/instant/instantsearch.h"
 #include <KAboutData>
 #include <KConfigGui>
 #include <KDBusService>
@@ -358,6 +359,11 @@ int main(int argc, char **argv)
         serviceOptions |= KDBusService::NoExitOnFailure;
     }
     KDBusService dolphinDBusService(serviceOptions);
+
+    // The file lists for the name search are kept while Orca runs
+    Search::Instant::start();
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app,
+                     &Search::Instant::stop);
     DBusInterface interface;
 
     if (!app.isSessionRestored()) {
