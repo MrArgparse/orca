@@ -21,7 +21,7 @@ public:
     ~DolphinDockWidget() override;
 
     /**
-     * @param lock If \a lock is true, the title bar of the dock-widget will get hidden so
+     * @param lock If \a lock is true, the title bar loses its buttons and shows a padlock, so
      *             that it is not possible for the user anymore to move or undock the dock-widget.
      */
     void setLocked(bool lock);
@@ -33,9 +33,10 @@ protected:
      */
     bool event(QEvent *event) override;
 
+    void paintEvent(QPaintEvent *event) override;
+
 private:
     bool m_locked;
-    QWidget *m_dockTitleBar;
 };
 
 #endif

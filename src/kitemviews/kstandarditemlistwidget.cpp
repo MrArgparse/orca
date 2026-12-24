@@ -8,6 +8,7 @@
 
 #include "dolphin_contentdisplaysettings.h"
 #include "kfileitemlistview.h"
+#include "private/folderlabels.h"
 #include "private/kfileitemclipboard.h"
 #include "private/kitemlistroleeditor.h"
 #include "private/kitemviewsutils.h"
@@ -68,6 +69,9 @@ qreal KStandardItemListWidgetInformant::preferredRoleColumnWidth(const QByteArra
 
     const QString text = roleText(role, values);
     qreal width = KStandardItemListWidget::columnPadding(option);
+    if (role == "folderColor" || role == "folderStatus") {
+        width += option.fontMetrics.height() + option.padding; // room for the little icon
+    }
 
     const QFontMetrics &normalFontMetrics = option.fontMetrics;
     const QFontMetrics linkFontMetrics(customizedFontForLinks(option.font));
@@ -445,8 +449,25 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
     painter->setFont(m_customizedFont);
 
     for (int i = 1; i < m_sortedVisibleRoles.count(); ++i) {
-        const TextInfo *textInfo = m_textInfo.value(m_sortedVisibleRoles[i]);
+        const QByteArray &role = m_sortedVisibleRoles[i];
+        const TextInfo *textInfo = m_textInfo.value(role);
         painter->drawStaticText(textInfo->pos, textInfo->staticText);
+
+        if (m_layout == DetailsLayout && (role == "folderColor" || role == "folderStatus")) {
+            const QString id = data().value(role).toString().toLower();
+            if (!id.isEmpty()) {
+                const int extent = m_customizedFontMetrics.height();
+                const qreal left = layoutDirection() == Qt::LeftToRight
+                    ? textInfo->pos.x() - extent - itemListStyleOption.padding
+                    : textInfo->pos.x() + textInfo->staticText.size().width() + itemListStyleOption.padding;
+                // Small folder icons are drawn as outlines, which shows little of the color: scale a large one down.
+                const QIcon icon = QIcon::fromTheme(FolderLabels::decorationIcon(id));
+                const int size = role == "folderColor" ? 64 : extent;
+                const QPixmap pixmap = icon.pixmap(QSize(size, size), painter->device()->devicePixelRatioF());
+                painter->setRenderHint(QPainter::SmoothPixmapTransform);
+                painter->drawPixmap(QRectF(left, textInfo->pos.y(), extent, extent).toRect(), pixmap);
+            }
+        }
     }
 
     if (!m_rating.isNull()) {
@@ -1532,6 +1553,9 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
         qreal requiredWidth = m_customizedFontMetrics.horizontalAdvance(text);
         const qreal roleWidth = columnWidth(role);
         qreal availableTextWidth = roleWidth - columnWidthInc;
+        const bool hasIcon = (role == "folderColor" || role == "folderStatus") && !text.isEmpty();
+        const qreal iconSpace = hasIcon ? fontHeight + option.padding : 0;
+        availableTextWidth -= iconSpace;
 
         const bool isTextRole = (role == "text");
         if (isTextRole) {
@@ -1562,6 +1586,7 @@ void KStandardItemListWidget::updateDetailsLayoutTextCache()
         }
         textInfo->pos = QPointF(isLeftToRight ? (x + columnWidthInc / 2) : (size().width() - (x + columnWidthInc / 2) - requiredWidth), y);
         x += roleWidth;
+        textInfo->pos.rx() += isLeftToRight ? iconSpace : 0;
 
         if (isTextRole) {
             m_textRect = QRectF(textInfo->pos.x() - option.padding, 0, requiredWidth + 2 * option.padding, size().height());

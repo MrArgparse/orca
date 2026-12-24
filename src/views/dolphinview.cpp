@@ -7,6 +7,8 @@
 
 #include "dolphinview.h"
 
+#include "kitemviews/private/kfileitemclipboard.h"
+
 #include "dolphin_detailsmodesettings.h"
 #include "dolphin_generalsettings.h"
 #include "dolphinitemlistview.h"
@@ -2181,7 +2183,11 @@ void DolphinView::updateViewState()
         // if there is a selection already, leave it that way
         if (!selectionManager->hasSelection()) {
             const int currentIndex = m_model->index(m_currentItemUrl);
+            // A click leaves an anchor behind for Shift to extend from. Moving the current item
+            // while it is there would select everything in between.
+            const bool anchored = selectionManager->isAnchoredSelectionActive();
             if (currentIndex != -1) {
+                selectionManager->endAnchoredSelection();
                 selectionManager->setCurrentItem(currentIndex);
 
                 // scroll to current item and reset the state
@@ -2190,7 +2196,7 @@ void DolphinView::updateViewState()
                     m_scrollToCurrentItem = false;
                 }
                 m_currentItemUrl = QUrl();
-            } else {
+            } else if (!anchored) { // otherwise the user has already picked an item: leave it
                 selectionManager->setCurrentItem(0);
             }
         } else {
@@ -2845,8 +2851,18 @@ void DolphinView::applyDynamicView()
 
 void DolphinView::pasteToUrl(const QUrl &url)
 {
-    KIO::PasteJob *job = KIO::paste(QApplication::clipboard()->mimeData(), url);
+    const QMimeData *mimeData = QApplication::clipboard()->mimeData();
+    // Cut files stay greyed out until their transfer is over, whatever is cut or copied meanwhile.
+    const bool isCut = mimeData && mimeData->data(QStringLiteral("application/x-kde-cutselection")).startsWith('1');
+    const QList<QUrl> moving = isCut ? KUrlMimeData::urlsFromMimeData(mimeData) : QList<QUrl>();
+    KIO::PasteJob *job = KIO::paste(mimeData, url);
     KJobWidgets::setWindow(job, this);
+    if (!moving.isEmpty()) {
+        KFileItemClipboard::instance()->setMoving(moving, true);
+        connect(job, &KJob::finished, KFileItemClipboard::instance(), [moving] {
+            KFileItemClipboard::instance()->setMoving(moving, false);
+        });
+    }
     m_clearSelectionBeforeSelectingNewItems = true;
     m_markFirstNewlySelectedItemAsCurrent = true;
     m_selectJobCreatedItems = true;

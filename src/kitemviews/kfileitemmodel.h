@@ -319,6 +319,7 @@ private Q_SLOTS:
      * and foldersFirst() settings.
      */
     void resortAllItems();
+    void slotFolderLabelsChanged(const QList<QUrl> &folders);
 
     void slotCompleted();
     void slotCanceled();
@@ -349,6 +350,8 @@ private:
         PathRole,
         FolderRole,
         DeletionTimeRole,
+        FolderColorRole,
+        FolderStatusRole,
         // User visible roles available with Baloo:
         CommentRole,
         TagsRole,

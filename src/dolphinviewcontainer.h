@@ -124,6 +124,15 @@ public:
      */
     DolphinUrlNavigator *urlNavigatorInternalWithHistory();
 
+    /**
+     * Shows another view in place of the current one, keeping the current one loaded.
+     * Used by the side tabs, so that going back to a tab doesn't read its folder again.
+     *
+     * @param kept  a view returned by an earlier call, or nullptr to open \a url in a new one
+     * @return the view that was showing until now
+     */
+    DolphinView *showKeptView(DolphinView *kept, const QUrl &url);
+
     // See @viewReplaced
     const DolphinView *view() const;
     DolphinView *view();

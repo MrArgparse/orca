@@ -75,6 +75,7 @@ target_sources(dolphinprivate PRIVATE
     kitemviews/kfileitemlistwidget.cpp
     kitemviews/kfileitemlisttostring.cpp
     kitemviews/kfileitemmodel.cpp
+    kitemviews/private/folderlabels.cpp
     kitemviews/kfileitemmodelrolesupdater.cpp
     kitemviews/kitemlistcontainer.cpp
     kitemviews/kitemlistcontroller.cpp
@@ -295,6 +296,7 @@ target_sources(dolphinstatic PRIVATE
     disabledactionnotifier.cpp
     dolphinbookmarkhandler.cpp
     dolphindockwidget.cpp
+    viewtabs.cpp
     dolphinmainwindow.cpp
     dolphinviewcontainer.cpp
     dolphincontextmenu.cpp

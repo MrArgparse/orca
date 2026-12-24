@@ -14,6 +14,7 @@
 #include "dolphinremoveaction.h"
 #include "dolphinviewcontainer.h"
 #include "global.h"
+#include "kitemviews/private/folderlabels.h"
 #include "search/dolphinquery.h"
 #include "settings/dolphinsettingsdialog.h"
 #include "trash/dolphintrash.h"
@@ -28,6 +29,9 @@
 #include <KIO/RestoreJob>
 #include <KJobWidgets>
 #include <KLocalizedString>
+#include <QActionGroup>
+#include <QMenu>
+#include <QPainter>
 #include <KNewFileMenu>
 #include <KStandardAction>
 
@@ -325,6 +329,8 @@ void DolphinContextMenu::addItemContextMenu()
 
     insertDefaultItemActions(selectedItemsProps);
 
+    addFolderLabelActions();
+
     addAdditionalActions(selectedItemsProps);
 
     // insert 'Copy To' and 'Move To' sub menus
@@ -540,6 +546,111 @@ void DolphinContextMenu::addOpenWithActions()
             }
         }
     }
+}
+
+/** The icon of the Folder Status menu: a rosette, which no icon theme has in color. */
+static QIcon rosetteIcon()
+{
+    QIcon icon;
+    for (const int size : {16, 22, 32, 44, 64}) {
+        QPixmap pixmap(size, size);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.scale(size / 22.0, size / 22.0);
+        painter.setBrush(QColor(0xda, 0x44, 0x53)); // the two ribbons
+        painter.drawPolygon(QPolygonF({{7, 12}, {4, 20}, {7.5, 18.8}, {9.5, 21}, {11.5, 13}}));
+        painter.drawPolygon(QPolygonF({{15, 12}, {18, 20}, {14.5, 18.8}, {12.5, 21}, {10.5, 13}}));
+        painter.setBrush(QColor(0x3d, 0xae, 0xe9));
+        painter.drawEllipse(QPointF(11, 9), 7.5, 7.5);
+        painter.setBrush(Qt::white);
+        painter.drawEllipse(QPointF(11, 9), 3.6, 3.6);
+        painter.end();
+        icon.addPixmap(pixmap);
+    }
+    return icon;
+}
+
+/**
+ * Small folder icons are drawn as outlines, which shows little of the color and next to nothing
+ * for black on a dark theme. Show the solid, large one instead.
+ */
+static QIcon menuIcon(const QString &id)
+{
+    const QIcon icon = QIcon::fromTheme(FolderLabels::decorationIcon(id));
+    if (!FolderLabels::colors().contains(id)) {
+        return icon;
+    }
+    const QPixmap large = icon.pixmap(QSize(64, 64), 1.0);
+    QIcon solid;
+    for (const int size : {16, 22, 32, 44, 64}) {
+        solid.addPixmap(large.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    }
+    return solid;
+}
+
+void DolphinContextMenu::addFolderLabelActions()
+{
+    QList<QUrl> folders;
+    for (const KFileItem &item : std::as_const(m_selectedItems)) {
+        if (!item.isDir() || item.url().scheme() == QLatin1String("trash")) {
+            return;
+        }
+        folders << item.url();
+    }
+    if (folders.isEmpty()) {
+        return;
+    }
+
+    FolderLabels *labels = FolderLabels::instance();
+    // What all the selected folders have in common gets a check mark.
+    const auto common = [this](const auto &get) {
+        const QString first = get(m_selectedItems.first());
+        for (const KFileItem &item : std::as_const(m_selectedItems)) {
+            if (get(item) != first) {
+                return QString();
+            }
+        }
+        return first;
+    };
+    const auto fill = [&](const QString &title, const QIcon &icon, const QStringList &ids, const QString &current, const QString &removeText, auto set) {
+        QMenu *menu = addMenu(icon, title);
+        // Radio buttons: one choice at a time, and clicking the current one doesn't look like undoing it.
+        auto group = new QActionGroup(menu);
+        for (const QString &id : ids) {
+            QAction *action = menu->addAction(menuIcon(id), FolderLabels::displayName(id));
+            action->setCheckable(true);
+            group->addAction(action);
+            action->setChecked(id == current);
+            connect(action, &QAction::triggered, labels, [labels, folders, id, set] {
+                (labels->*set)(folders, id);
+            });
+        }
+        menu->addSeparator();
+        QAction *remove = menu->addAction(QIcon::fromTheme(QStringLiteral("edit-clear")), removeText);
+        connect(remove, &QAction::triggered, labels, [labels, folders, set] {
+            (labels->*set)(folders, QString());
+        });
+    };
+
+    fill(i18nc("@title:menu", "Folder Color"),
+         QIcon::fromTheme(QStringLiteral("folder")),
+         FolderLabels::colors(),
+         common([labels](const KFileItem &item) {
+             return labels->color(item);
+         }),
+         i18nc("@action:inmenu", "Default Color"),
+         &FolderLabels::setColor);
+    // Checked first: the order in the menu, not the order used for sorting.
+    fill(i18nc("@title:menu", "Folder Status"),
+         rosetteIcon(),
+         {QStringLiteral("checked"), QStringLiteral("important"), QStringLiteral("flagged"), QStringLiteral("pinned")},
+         common([labels](const KFileItem &item) {
+             return labels->status(item.url());
+         }),
+         i18nc("@action:inmenu", "Remove Status"),
+         &FolderLabels::setStatus);
 }
 
 void DolphinContextMenu::addAdditionalActions(const KFileItemListProperties &props)

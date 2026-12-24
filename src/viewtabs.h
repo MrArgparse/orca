@@ -1,0 +1,142 @@
+/* Local addition: separate tabs for each split view, horizontal or vertical. */
+#pragma once
+
+#include <QColor>
+#include <QHash>
+#include <QIcon>
+#include <QObject>
+#include <QPointer>
+#include <QSet>
+#include <QUrl>
+#include <functional>
+#include <memory>
+
+class QAction;
+class QBoxLayout;
+class QJsonObject;
+class QLabel;
+class QListWidget;
+class QSettings;
+class QTabBar;
+class QToolButton;
+class QWidget;
+
+class ViewTabs : public QObject
+{
+public:
+    /** What the tabs need from the window. Side 0 is the left view, side 1 the right one. */
+    struct Host {
+        std::function<QWidget *(int side)> view; // nullptr if that view doesn't exist
+        std::function<QUrl(QWidget *view)> url;
+        std::function<void(QWidget *view, const QUrl &url)> setUrl;
+        /** Shows \a kept (or a new page for \a url) in the view and returns what it showed
+         *  until now, still loaded. Optional: without it, switching tabs uses setUrl. */
+        std::function<QWidget *(QWidget *view, QWidget *kept, const QUrl &url)> show;
+        std::function<void(QWidget *kept)> discard;
+        std::function<QIcon(const QUrl &url)> icon;
+        std::function<int()> activeSide;
+        std::function<void()> split;
+        std::function<void(int side)> closeSide; // end the split by closing this side
+        std::function<void(QWidget *view)> activate; // make this the active side
+        std::function<int()> headerHeight;
+        std::function<int(QWidget *view)> footerHeight;
+        std::function<qreal()> frameContrast; // how strong the theme draws its lines
+        // Dolphin's own tab settings
+        std::function<bool()> alwaysShow;
+        std::function<bool()> closeButtons;
+        std::function<bool()> openAfterLast;
+        std::function<int()> tabStyle; // 0 adapts to the name, 1 spans the width, 2 fixed
+    };
+
+    ViewTabs(const Host &host, QAction *verticalAction, QAction *leftAction, QAction *rightAction, QObject *parent);
+    ~ViewTabs() override;
+
+    void addTab(const QUrl &url, bool activate); // in the active view
+    void adoptTab(const QUrl &url); // keep a folder as a background tab, unless it has one already
+    bool closeActiveTab(); // false if the active view has only one tab left
+    void reopenClosedTab();
+    bool hasClosedTab() const;
+    void refresh();
+
+private:
+    struct Tab {
+        int id = 0;
+        QUrl url;
+        QString name;
+        QString color;
+        bool pinned = false;
+        bool locked = false;
+        qint64 accessed = 0; // when the tab was last used
+    };
+    struct Side {
+        QList<Tab> tabs;
+        QList<Tab> closed;
+        QSet<int> selected; // ids picked with Ctrl or Shift
+        int anchor = 0; // id a Shift range starts from
+        int current = 0;
+        int width = 200;
+        int widthAtPress = 200;
+        QUrl seen;
+        QPointer<QWidget> host;
+        QPointer<QWidget> panel;
+        QPointer<QLabel> header;
+        QPointer<QListWidget> list;
+        QPointer<QTabBar> bar;
+        QPointer<QToolButton> plus;
+        QPointer<QWidget> handle;
+        QPointer<QWidget> frame; // outlines this side while it is the active one of a split
+        bool vertical = false;
+        QString drawn;
+    };
+
+    void update(int side);
+    void build(int side);
+    void place(int side);
+    void draw(int side);
+    void frameActiveSide();
+    void followClosedSide();
+    bool isSplit() const;
+    bool canClose(int side) const; // also the only tab of a split: that closes its side
+    void later();
+    void showCurrent(int side, int leavingId); // bring the current tab's folder into the view
+    void discardClosed(); // drop what was kept for tabs that are gone
+    void load();
+    void save();
+
+    void activate(int side, int index);
+    void insert(int side, int index, Tab tab, bool activate);
+    void close(int side, int index);
+    void setPinned(int side, int index, bool pinned);
+    void reorder(int side, const QList<int> &ids);
+    void toOther(int side, const QList<int> &ids, bool keep); // move, or duplicate if keep
+    void sort(int side, const QList<int> &ids, int key); // 0 title, 1 file path, 2 access time, 3 color
+    void detach(int side, const QList<int> &ids);
+    void closeTabs(int side, const QList<int> &ids);
+    void select(int side, int index, Qt::KeyboardModifiers modifiers);
+    void selectAll(int side);
+    void clearSelection(int side);
+    void activateSide(int side);
+    int closeButtonAt(int side, const QPoint &pos) const; // tab index, or -1
+    static QJsonObject toJson(const Tab &tab);
+    Tab fromJson(const QJsonObject &object);
+    void showMenu(int side, int index, const QPoint &globalPos);
+    int indexOfId(int side, int id) const;
+    QString title(const Tab &tab) const;
+
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+    Host m_host;
+    QPointer<QAction> m_vertical;
+    QPointer<QAction> m_left;
+    QPointer<QAction> m_right;
+    std::unique_ptr<QSettings> m_settings;
+    Side m_side[2];
+    QHash<int, QPointer<QWidget>> m_kept; // tab id -> its loaded view, while another tab shows
+    QByteArray m_detached; // tabs handed to a detached window
+    bool m_onRight = false;
+    bool m_persist = true;
+    bool m_updatePending = false;
+    int m_nextId = 1;
+    int m_pressedClose = 0; // id of the tab whose close button is held down
+    bool m_swallowRelease = false; // the press was handled here
+};

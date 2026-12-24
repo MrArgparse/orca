@@ -80,13 +80,10 @@ QVariant DolphinPlacesModel::data(const QModelIndex &index, int role) const
         }
         break;
     case KFilePlacesModel::GroupRole: {
-        // When panels are unlocked, avoid a double "Places" heading,
-        // one from the panel title bar, one from the places view section.
-        if (!m_panelsLocked) {
-            const auto groupType = KFilePlacesModel::groupType(index);
-            if (groupType == KFilePlacesModel::PlacesType) {
-                return QString();
-            }
+        // The panel keeps its title bar whether locked or not, so never add a second
+        // "Places" heading from the places view section.
+        if (KFilePlacesModel::groupType(index) == KFilePlacesModel::PlacesType) {
+            return QString();
         }
         break;
     }

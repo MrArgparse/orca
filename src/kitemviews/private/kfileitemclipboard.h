@@ -10,6 +10,7 @@
 #include "dolphin_export.h"
 
 #include <QList>
+#include <QHash>
 #include <QObject>
 #include <QSet>
 #include <QUrl>
@@ -27,6 +28,12 @@ public:
 
     bool isCut(const QUrl &url) const;
 
+    /**
+     * Keeps \a urls marked as cut while they are being moved, even after another cut or copy
+     * has replaced the clipboard. Call with false once the transfer has ended.
+     */
+    void setMoving(const QList<QUrl> &urls, bool moving);
+
     QList<QUrl> cutItems() const;
 
 Q_SIGNALS:
@@ -42,6 +49,7 @@ private:
     KFileItemClipboard();
 
     QSet<QUrl> m_cutItems;
+    QHash<QUrl, int> m_movingItems; // url -> number of transfers moving it
 
     friend class KFileItemClipboardSingleton;
 };

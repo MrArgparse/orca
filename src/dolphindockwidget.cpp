@@ -6,8 +6,13 @@
 
 #include "dolphindockwidget.h"
 
+#include <QAbstractButton>
 #include <QEvent>
+#include <QIcon>
+#include <QPainter>
 #include <QStyle>
+#include <QStyleOption>
+#include <QStylePainter>
 
 namespace
 {
@@ -18,33 +23,9 @@ namespace
 const QDockWidget::DockWidgetFeatures DefaultDockWidgetFeatures = QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable;
 }
 
-// Empty titlebar for the dock widgets when "Lock Layout" has been activated.
-class DolphinDockTitleBar : public QWidget
-{
-    Q_OBJECT
-
-public:
-    explicit DolphinDockTitleBar(QWidget *parent = nullptr)
-        : QWidget(parent)
-    {
-    }
-    ~DolphinDockTitleBar() override = default;
-
-    QSize minimumSizeHint() const override
-    {
-        return QSize(0, 0);
-    }
-
-    QSize sizeHint() const override
-    {
-        return minimumSizeHint();
-    }
-};
-
 DolphinDockWidget::DolphinDockWidget(const QString &title, QWidget *parent, Qt::WindowFlags flags)
     : QDockWidget(title, parent, flags)
     , m_locked(false)
-    , m_dockTitleBar(nullptr)
 {
     setFeatures(DefaultDockWidgetFeatures);
 }
@@ -56,22 +37,51 @@ void DolphinDockWidget::setLocked(bool lock)
     if (lock != m_locked) {
         m_locked = lock;
 
-        if (lock) {
-            if (!m_dockTitleBar) {
-                m_dockTitleBar = new DolphinDockTitleBar(this);
-            }
-            setTitleBarWidget(m_dockTitleBar);
-            setFeatures(QDockWidget::DockWidgetClosable);
-        } else {
-            setTitleBarWidget(nullptr);
-            setFeatures(DefaultDockWidgetFeatures);
+        // The title bar stays, so that headers look the same either way. Closable is kept
+        // because the show/hide shortcuts need it, so the close button is shrunk to nothing
+        // instead; paintEvent() puts a padlock there.
+        setFeatures(lock ? QDockWidget::DockWidgetClosable : DefaultDockWidgetFeatures);
+        if (auto button = findChild<QAbstractButton *>(QStringLiteral("qt_dockwidget_closebutton"))) {
+            button->setMaximumSize(lock ? QSize(0, 0) : QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
         }
+        updateGeometry();
+        update();
     }
 }
 
 bool DolphinDockWidget::isLocked() const
 {
     return m_locked;
+}
+
+void DolphinDockWidget::paintEvent(QPaintEvent *event)
+{
+    if (!m_locked || titleBarWidget() || isFloating()) {
+        QDockWidget::paintEvent(event);
+        return;
+    }
+    // Locked: the same title, in the grey of the Places section labels.
+    QStylePainter painter(this);
+    QStyleOptionDockWidget option;
+    initStyleOption(&option);
+    const QColor text = option.palette.color(QPalette::WindowText);
+    const QColor base = option.palette.color(QPalette::Window);
+    option.palette.setColor(QPalette::WindowText,
+                            QColor((text.red() * 60 + base.red() * 40) / 100,
+                                   (text.green() * 60 + base.green() * 40) / 100,
+                                   (text.blue() * 60 + base.blue() * 40) / 100));
+    painter.drawControl(QStyle::CE_DockWidgetTitle, option);
+
+    const int titleHeight = widget() ? widget()->y() : 0;
+    if (titleHeight < 12) {
+        return;
+    }
+    // A faint padlock where the close button is when unlocked.
+    const int size = qMin(14, titleHeight - 4);
+    const int margin = 8;
+    const QRect rect = QStyle::visualRect(layoutDirection(), this->rect(), QRect(width() - size - margin, (titleHeight - size) / 2, size, size));
+    painter.setOpacity(0.45);
+    QIcon::fromTheme(QStringLiteral("object-locked")).paint(&painter, rect);
 }
 
 bool DolphinDockWidget::event(QEvent *event)
@@ -90,5 +100,4 @@ bool DolphinDockWidget::event(QEvent *event)
     }
 }
 
-#include "dolphindockwidget.moc"
 #include "moc_dolphindockwidget.cpp"

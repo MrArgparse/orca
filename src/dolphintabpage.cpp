@@ -19,7 +19,9 @@ namespace
 {
 void resetSplitterSizes(QSplitter *splitter)
 {
-    splitter->setSizes({0, 0});
+    // Equal, oversized requests are scaled down to two halves. Zeros would share the
+    // width in proportion to each view's minimum width, which can differ.
+    splitter->setSizes({100000, 100000});
 }
 }
 
@@ -399,6 +401,9 @@ void DolphinTabPage::restoreState(const QByteArray &state)
         return;
     }
     m_splitter->restoreState(splitterState);
+    if (m_splitViewEnabled) {
+        resetSplitterSizes(m_splitter); // a split always starts out even
+    }
     if (version >= 3) {
         stream >> m_splitterLastPosition;
     }
@@ -448,6 +453,9 @@ void DolphinTabPage::slotAnimationFinished()
     for (int i = 0; i < m_splitter->count(); ++i) {
         QWidget *viewContainer = m_splitter->widget(i);
         viewContainer->setMinimumWidth(viewContainer->minimumSizeHint().width());
+    }
+    if (m_splitViewEnabled) {
+        resetSplitterSizes(m_splitter);
     }
     m_expandingContainer = nullptr;
 }
@@ -595,7 +603,7 @@ void DolphinTabPage::startExpandViewAnimation(DolphinViewContainer *expandingCon
 
     m_expandViewAnimation->setStartValue(expandingContainer->width());
     if (m_splitViewEnabled) { // A new viewContainer is being opened.
-        m_expandViewAnimation->setEndValue(m_splitterLastPosition ? (m_splitter->width() - m_splitterLastPosition) : (m_splitter->width() / 2));
+        m_expandViewAnimation->setEndValue(m_splitter->width() / 2);
         m_expandViewAnimation->setEasingCurve(QEasingCurve::OutCubic);
     } else { // A viewContainer is being closed.
         m_expandViewAnimation->setEndValue(m_splitter->width());

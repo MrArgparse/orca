@@ -26,7 +26,19 @@ KFileItemClipboard *KFileItemClipboard::instance()
 
 bool KFileItemClipboard::isCut(const QUrl &url) const
 {
-    return m_cutItems.contains(url);
+    return m_cutItems.contains(url) || m_movingItems.contains(url);
+}
+
+void KFileItemClipboard::setMoving(const QList<QUrl> &urls, bool moving)
+{
+    for (const QUrl &url : urls) {
+        if (moving) {
+            ++m_movingItems[url];
+        } else if (--m_movingItems[url] <= 0) {
+            m_movingItems.remove(url);
+        }
+    }
+    Q_EMIT cutItemsChanged();
 }
 
 QList<QUrl> KFileItemClipboard::cutItems() const

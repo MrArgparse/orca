@@ -21,6 +21,7 @@
 #include "dolphintabpage.h"
 #include "dolphinurlnavigatorscontroller.h"
 #include "dolphinviewcontainer.h"
+#include "viewtabs.h"
 #include "global.h"
 #include "middleclickactioneventfilter.h"
 #include "panels/folders/folderspanel.h"
@@ -42,6 +43,7 @@
 #include <KActionCollection>
 #include <KActionMenu>
 #include <KAuthorized>
+#include <KColorScheme>
 #include <KColorSchemeManager>
 #include <KColorSchemeMenu>
 #include <KConfig>
@@ -76,6 +78,7 @@
 
 #include <kwidgetsaddons_version.h>
 
+#include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
@@ -90,6 +93,7 @@
 #include <QSharedPointer>
 #include <QShowEvent>
 #include <QStandardPaths>
+#include <QTabBar>
 #include <QTimer>
 #include <QToolButton>
 #include <QtConcurrentRun>
@@ -305,9 +309,87 @@ QVector<DolphinViewContainer *> DolphinMainWindow::viewContainers() const
     return viewContainers;
 }
 
+// The side tabs take the place of Dolphin's window tabs, so there is never more than one of
+// those. Any that turn up (from a saved session, say) become side tabs.
+void DolphinMainWindow::foldWindowTabs()
+{
+    DolphinTabPage *keep = m_tabWidget->currentTabPage();
+    if (!keep) {
+        return;
+    }
+    if (m_tabWidget->count() > 1) {
+        QList<QUrl> folders;
+        QList<DolphinTabPage *> others;
+        for (int i = 0; i < m_tabWidget->count(); ++i) {
+            DolphinTabPage *page = m_tabWidget->tabPageAt(i);
+            if (page == keep) {
+                continue;
+            }
+            others << page;
+            folders << page->primaryViewContainer()->url();
+            if (page->splitViewEnabled()) {
+                folders << page->secondaryViewContainer()->url();
+            }
+        }
+        for (DolphinTabPage *page : std::as_const(others)) {
+            m_tabWidget->removeTab(m_tabWidget->indexOf(page));
+            page->deleteLater();
+        }
+        for (const QUrl &folder : std::as_const(folders)) {
+            m_viewTabs->adoptTab(folder);
+        }
+    }
+    m_tabWidget->tabBar()->hide();
+}
+
+// A folder asked for from outside (another application, the command line) gets a tab of its own
+// on the active side. Dolphin's window tabs, which these side tabs replace, would drop the split
+// and leave the current tab showing the new folder.
+void DolphinMainWindow::openInSideTab(const QUrl &dir)
+{
+    if (!m_activeViewContainer->url().matches(dir, QUrl::StripTrailingSlash)) {
+        m_viewTabs->addTab(dir, true);
+    }
+}
+
 void DolphinMainWindow::openDirectories(const QList<QUrl> &dirs, bool splitView)
 {
-    m_tabWidget->openDirectories(dirs, splitView);
+    if (!m_viewTabs || !m_activeViewContainer) { // the window is only being set up
+        m_tabWidget->openDirectories(dirs, splitView);
+        return;
+    }
+    QList<QUrl> opened;
+    for (QUrl dir : dirs) {
+        QStringList names; // "#select=a/b" asks for files to be selected
+        const QString fragment = dir.fragment();
+        if (fragment.startsWith(QLatin1String("select="))) {
+            names = fragment.mid(7).split(QLatin1Char('/'), Qt::SkipEmptyParts);
+            dir.setFragment(QString());
+        }
+        if (opened.contains(dir)) { // the same folder twice stands for "split"
+            continue;
+        }
+        opened << dir;
+        openInSideTab(dir);
+        QList<QUrl> select;
+        for (const QString &name : std::as_const(names)) {
+            QUrl url = dir;
+            url.setPath(url.path() + QLatin1Char('/') + name);
+            select << url;
+        }
+        if (!select.isEmpty()) {
+            selectInActiveView(select);
+        }
+    }
+}
+
+void DolphinMainWindow::selectInActiveView(const QList<QUrl> &files)
+{
+    DolphinView *view = m_activeViewContainer->view();
+    view->clearSelection();
+    view->markUrlsAsSelected(files);
+    view->markUrlAsCurrent(files.first());
+    view->updateViewState(); // for a folder that is already listed
 }
 
 void DolphinMainWindow::openDirectories(const QStringList &dirs, bool splitView)
@@ -317,7 +399,21 @@ void DolphinMainWindow::openDirectories(const QStringList &dirs, bool splitView)
 
 void DolphinMainWindow::openFiles(const QList<QUrl> &files, bool splitView)
 {
-    m_tabWidget->openFiles(files, splitView);
+    if (!m_viewTabs || !m_activeViewContainer) {
+        m_tabWidget->openFiles(files, splitView);
+        return;
+    }
+    QList<QUrl> folders;
+    for (const QUrl &file : files) {
+        const QUrl folder = file.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+        if (!folders.contains(folder)) {
+            folders << folder;
+        }
+    }
+    for (const QUrl &folder : std::as_const(folders)) {
+        openInSideTab(folder);
+        selectInActiveView(files); // a view ignores what isn't in its folder
+    }
 }
 
 bool DolphinMainWindow::isFoldersPanelEnabled() const
@@ -469,7 +565,11 @@ void DolphinMainWindow::openNewActivatedTab()
     // keep browsers compatibility, new tab is always after last one
     auto openNewTabAfterLastTabConfigured = GeneralSettings::openNewTabAfterLastTab();
     GeneralSettings::setOpenNewTabAfterLastTab(true);
-    m_tabWidget->openNewActivatedTab();
+    if (m_viewTabs && m_activeViewContainer) {
+        m_viewTabs->addTab(m_activeViewContainer->url(), true);
+    } else {
+        m_tabWidget->openNewActivatedTab();
+    }
     GeneralSettings::setOpenNewTabAfterLastTab(openNewTabAfterLastTabConfigured);
 }
 
@@ -500,11 +600,19 @@ void DolphinMainWindow::addToPlaces()
 
 DolphinTabPage *DolphinMainWindow::openNewTab(const QUrl &url)
 {
+    if (m_viewTabs) {
+        m_viewTabs->addTab(url, false);
+        return m_tabWidget->currentTabPage();
+    }
     return m_tabWidget->openNewTab(url, QUrl());
 }
 
 void DolphinMainWindow::openNewTabAndActivate(const QUrl &url)
 {
+    if (m_viewTabs) {
+        m_viewTabs->addTab(url, true);
+        return;
+    }
     m_tabWidget->openNewActivatedTab(url, QUrl());
 }
 
@@ -1863,6 +1971,12 @@ void DolphinMainWindow::setupActions()
     connect(addToPlaces, &QAction::triggered, this, &DolphinMainWindow::addToPlaces);
 
     QAction *closeTab = KStandardAction::close(m_tabWidget, QOverload<>::of(&DolphinTabWidget::closeTab), actionCollection());
+    closeTab->disconnect(m_tabWidget); // close the active view's tab first
+    connect(closeTab, &QAction::triggered, this, [this] {
+        if (!m_viewTabs || !m_viewTabs->closeActiveTab()) {
+            m_tabWidget->closeTab(); // last tab of the view: behave as before
+        }
+    });
     closeTab->setIcon(QIcon::fromTheme(QStringLiteral("tab-close")));
     closeTab->setText(i18nc("@action:inmenu File", "Close Tab"));
     closeTab->setToolTip(i18nc("@info", "Close Tab"));
@@ -2161,7 +2275,13 @@ void DolphinMainWindow::setupActions()
     actionCollection()->setDefaultShortcut(undoCloseTab, Qt::CTRL | Qt::SHIFT | Qt::Key_T);
     undoCloseTab->setIcon(QIcon::fromTheme(QStringLiteral("edit-undo")));
     undoCloseTab->setEnabled(false);
-    connect(undoCloseTab, &QAction::triggered, recentTabsMenu, &DolphinRecentTabsMenu::undoCloseTab);
+    connect(undoCloseTab, &QAction::triggered, this, [this, recentTabsMenu] {
+        if (m_viewTabs && m_viewTabs->hasClosedTab()) {
+            m_viewTabs->reopenClosedTab();
+        } else if (recentTabsMenu->isEnabled()) { // it has nothing to reopen otherwise
+            recentTabsMenu->undoCloseTab();
+        }
+    });
 
     auto undoAction = actionCollection()->action(KStandardAction::name(KStandardAction::Undo));
     undoAction->setWhatsThis(xi18nc("@info:whatsthis",
@@ -2569,6 +2689,127 @@ void DolphinMainWindow::setupDockWidgets()
     connect(m_placesPanel, &PlacesPanel::storageTearDownExternallyRequested, this, &DolphinMainWindow::slotStorageTearDownExternallyRequested);
     DolphinUrlNavigatorsController::slotPlacesPanelVisibilityChanged(m_placesPanel->isVisible());
 
+    // Tabs for each split view. Unchecked "Vertical Tabs" means a horizontal bar above each view.
+    QAction *verticalTabs = actionCollection()->addAction(QStringLiteral("show_vertical_tabs"));
+    verticalTabs->setText(QStringLiteral("Vertical Tabs"));
+    verticalTabs->setCheckable(true);
+
+    auto sideGroup = new QActionGroup(this);
+    QAction *tabsOnLeft = actionCollection()->addAction(QStringLiteral("vertical_tabs_left"));
+    tabsOnLeft->setText(QStringLiteral("Tabs on Left"));
+    tabsOnLeft->setCheckable(true);
+    sideGroup->addAction(tabsOnLeft);
+    QAction *tabsOnRight = actionCollection()->addAction(QStringLiteral("vertical_tabs_right"));
+    tabsOnRight->setText(QStringLiteral("Tabs on Right"));
+    tabsOnRight->setCheckable(true);
+    sideGroup->addAction(tabsOnRight);
+
+    ViewTabs::Host host;
+    host.view = [this](int side) -> QWidget * {
+        DolphinTabPage *page = m_tabWidget->currentTabPage();
+        if (!page) {
+            return nullptr;
+        }
+        if (side == 0) {
+            return page->primaryViewContainer();
+        }
+        return page->splitViewEnabled() ? page->secondaryViewContainer() : nullptr;
+    };
+    host.url = [](QWidget *view) {
+        return static_cast<DolphinViewContainer *>(view)->url();
+    };
+    host.setUrl = [](QWidget *view, const QUrl &url) {
+        static_cast<DolphinViewContainer *>(view)->setUrl(url);
+    };
+    host.show = [](QWidget *view, QWidget *kept, const QUrl &url) -> QWidget * {
+        return static_cast<DolphinViewContainer *>(view)->showKeptView(static_cast<DolphinView *>(kept), url);
+    };
+    host.discard = [](QWidget *kept) {
+        kept->deleteLater();
+    };
+    host.icon = [](const QUrl &url) {
+        return QIcon::fromTheme(KIO::iconNameForUrl(url));
+    };
+    host.activeSide = [this] {
+        DolphinTabPage *page = m_tabWidget->currentTabPage();
+        return page && page->splitViewEnabled() && !page->primaryViewActive() ? 1 : 0;
+    };
+    host.split = [this] {
+        toggleSplitView();
+    };
+    host.closeSide = [this](int side) {
+        DolphinTabPage *page = m_tabWidget->currentTabPage();
+        if (!page || !page->splitViewEnabled()) {
+            return;
+        }
+        // Close it the way the toolbar's Close button would, but always this side,
+        // whatever "close split view" is set to.
+        (side == 0 ? page->primaryViewContainer() : page->secondaryViewContainer())->setActive(true);
+        const auto choice = GeneralSettings::closeSplitViewChoice();
+        GeneralSettings::setCloseSplitViewChoice(GeneralSettings::EnumCloseSplitViewChoice::ActiveView);
+        page->setSplitViewEnabled(false, WithAnimation);
+        GeneralSettings::setCloseSplitViewChoice(choice);
+        m_tabWidget->updateTabName(m_tabWidget->indexOf(page));
+        updateViewActions();
+    };
+    host.activate = [](QWidget *view) {
+        static_cast<DolphinViewContainer *>(view)->setActive(true);
+    };
+    host.headerHeight = [placesDock] {
+        return placesDock->widget() ? placesDock->widget()->y() : 0;
+    };
+    host.footerHeight = [](QWidget *view) {
+        const auto children = view->findChildren<QWidget *>();
+        for (const QWidget *child : children) {
+            if (child->inherits("DolphinStatusBar") && child->height() >= 16 && child->height() <= 60) {
+                return child->height();
+            }
+        }
+        return 30;
+    };
+    host.frameContrast = [] {
+        return KColorScheme::frameContrast();
+    };
+    host.alwaysShow = [] {
+        return GeneralSettings::alwaysShowTabBar();
+    };
+    host.closeButtons = [] {
+        return GeneralSettings::showCloseButtonOnTabs();
+    };
+    host.openAfterLast = [] {
+        return GeneralSettings::openNewTabAfterLastTab();
+    };
+    host.tabStyle = [] {
+        if (GeneralSettings::tabStyle() == GeneralSettings::EnumTabStyle::FullWidth) {
+            return 1;
+        }
+        return GeneralSettings::tabStyle() == GeneralSettings::EnumTabStyle::FixedSize ? 2 : 0;
+    };
+    m_viewTabs = new ViewTabs(host, verticalTabs, tabsOnLeft, tabsOnRight, this);
+    // React to folder changes at once, so a locked tab snaps back without delay.
+    connect(
+        this,
+        &DolphinMainWindow::urlChanged,
+        m_viewTabs,
+        [this] {
+            m_viewTabs->refresh();
+        },
+        Qt::QueuedConnection);
+    // Move the active side's outline as soon as the other side is picked.
+    connect(m_tabWidget, &DolphinTabWidget::activeViewChanged, m_viewTabs, [this] {
+        m_viewTabs->refresh();
+    }, Qt::QueuedConnection);
+
+    // The window-wide tab bar only shows if something else opened a second window tab.
+    auto tabStateTimer = new QTimer(this);
+    connect(tabStateTimer, &QTimer::timeout, this, [this] {
+        foldWindowTabs();
+        actionCollection()
+            ->action(QStringLiteral("undo_close_tab"))
+            ->setEnabled(m_viewTabs->hasClosedTab() || actionCollection()->action(QStringLiteral("closed_tabs"))->isEnabled());
+    });
+    tabStateTimer->start(100);
+
     auto actionShowAllPlaces = new QAction(QIcon::fromTheme(QStringLiteral("view-hidden")), i18nc("@item:inmenu", "Show Hidden Places"), this);
     actionShowAllPlaces->setCheckable(true);
     actionShowAllPlaces->setDisabled(true);
@@ -2619,6 +2860,9 @@ void DolphinMainWindow::setupDockWidgets()
     panelsMenu->setPopupMode(QToolButton::InstantPopup);
     const KActionCollection *ac = actionCollection();
     panelsMenu->addAction(ac->action(QStringLiteral("show_places_panel")));
+    panelsMenu->addAction(ac->action(QStringLiteral("show_vertical_tabs")));
+    panelsMenu->addAction(ac->action(QStringLiteral("vertical_tabs_left")));
+    panelsMenu->addAction(ac->action(QStringLiteral("vertical_tabs_right")));
 #if HAVE_BALOO
     panelsMenu->addAction(ac->action(QStringLiteral("show_information_panel")));
 #endif

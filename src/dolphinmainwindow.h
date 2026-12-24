@@ -38,6 +38,7 @@ class DolphinBookmarkHandler;
 class DolphinViewActionHandler;
 class DolphinSettingsDialog;
 class DolphinViewContainer;
+class ViewTabs;
 class DolphinRemoteEncoding;
 class DolphinTabWidget;
 class KFileItem;
@@ -720,6 +721,11 @@ private:
      */
     void connectViewSignals(DolphinViewContainer *container);
 
+    /** Shows a folder asked for from outside in a new side tab on the active side. */
+    void openInSideTab(const QUrl &dir);
+    void selectInActiveView(const QList<QUrl> &files);
+    void foldWindowTabs();
+
     /**
      * Updates the text of the split action:
      * If two views are shown, the text is set to "Split",
@@ -782,6 +788,7 @@ private:
 
     KNewFileMenu *m_newFileMenu;
     DolphinTabWidget *m_tabWidget;
+    ViewTabs *m_viewTabs = nullptr;
     DolphinViewContainer *m_activeViewContainer;
 
     DolphinViewActionHandler *m_actionHandler;

@@ -8,6 +8,7 @@
 
 #include "dolphindebug.h"
 #include "kfileitemmodel.h"
+#include "private/folderlabels.h"
 #include "private/kdirectorycontentscounter.h"
 #include "private/kpixmapmodifier.h"
 
@@ -1294,8 +1295,9 @@ bool KFileItemModelRolesUpdater::applyResolvedRoles(int index, ResolveHint hint,
             data = rolesData(item, index);
         }
 
-        if (!item.iconName().isEmpty()) {
-            data.insert("iconName", item.iconName());
+        const QString iconName = FolderLabels::instance()->iconName(item);
+        if (!iconName.isEmpty()) {
+            data.insert("iconName", iconName);
         }
 
         if (m_clearPreviews) {

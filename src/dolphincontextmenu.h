@@ -92,6 +92,7 @@ private:
     /**
      * Add services, custom actions, plugins and version control items to the menu
      */
+    void addFolderLabelActions();
     void addAdditionalActions(const KFileItemListProperties &props);
 
 private:

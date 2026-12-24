@@ -304,6 +304,112 @@ void DolphinViewContainer::swapView(DolphinView::Mode mode)
     Q_EMIT viewReplaced();
 }
 
+DolphinView *DolphinViewContainer::showKeptView(DolphinView *kept, const QUrl &url)
+{
+    auto oldView = m_view;
+    if (kept == oldView) {
+        return oldView;
+    }
+    const bool wasActive = oldView->isActive();
+    const bool hadFocus = wasActive && oldView->isAncestorOf(QApplication::focusWidget());
+    const QUrl target = kept ? kept->url() : url;
+
+    // Remember in the history where the view being left was scrolled to.
+    slotUrlNavigatorLocationAboutToBeChanged(target);
+    if (m_urlNavigatorConnected) {
+        disconnectViewFromUrlNavigator(m_urlNavigatorConnected);
+    }
+    m_filterBar->clearIfUnlocked();
+    m_messageWidget->hide();
+    oldView->hideToolTip(ToolTipManager::HideBehavior::Instantly);
+
+    if (kept) {
+        if (kept->parentWidget() != this) {
+            kept->setParent(this);
+        }
+        m_view = kept;
+    } else {
+        ViewProperties props(target);
+        props.setAutoSaveEnabled(false);
+        const auto mode = props.viewMode();
+        if (mode == DolphinView::ColumnsView) {
+            m_view = new DolphinColumnsView(target, this, mode);
+        } else {
+            m_view = new DolphinView(target, this, mode);
+        }
+    }
+
+    // Cut what connects the parked view to this container and the window. connectViewSignals()
+    // and viewReplaced() make the connections again when it comes back.
+    for (QWidget *receiver = this; receiver; receiver = receiver->parentWidget()) {
+        oldView->disconnect(receiver);
+    }
+    oldView->disconnect(m_filterBar);
+    oldView->disconnect(m_messageWidget);
+    oldView->disconnect(m_urlNavigator.get());
+    oldView->disconnect(m_statusBar);
+    ContentDisplaySettings::self()->disconnect(oldView);
+
+    QVariantList positions;
+    const auto oldBars = oldView->findChildren<QScrollBar *>();
+    for (const QScrollBar *bar : oldBars) {
+        positions << bar->value();
+    }
+    oldView->setProperty("parkedScroll", positions);
+
+    m_topLayout->removeWidget(oldView);
+    m_topLayout->addWidget(m_view, positionFor.view, 0);
+    m_statusBar->raise();
+    connectViewSignals();
+
+    m_view->setFilterMode(m_filterBar->filterMode());
+    m_view->setFilterCaseSensitive(m_filterBar->isCaseSensitive());
+    m_view->setNameFilter(oldView->nameFilter());
+    m_view->setSelectionModeEnabled(oldView->selectionMode());
+
+    const bool blocked = m_urlNavigator->blockSignals(true);
+    m_urlNavigator->setLocationUrl(target);
+    m_urlNavigator->blockSignals(blocked);
+    setSearchBarVisible(isSearchUrl(target));
+    if (!kept) {
+        updateViewPropertiesContext(target);
+    }
+
+    m_view->show();
+    if (m_urlNavigatorConnected) {
+        connectViewToUrlNavigator(m_urlNavigatorConnected);
+    }
+    m_view->setActive(wasActive);
+    if (hadFocus) {
+        m_view->setFocus();
+    }
+    // Only now: hiding the view that has the keyboard would hand it to the other side of a split.
+    oldView->hide();
+
+    if (m_adminBar && target.scheme() != QStringLiteral("admin")) {
+        m_adminBar->setVisible(false, WithAnimation);
+    }
+    m_statusBar->setUrl(m_view->url());
+    m_statusBar->setZoomLevel(m_view->zoomLevel());
+    m_statusBar->showProgress(QString(), 100);
+    delayedStatusBarUpdate();
+    updateStatusBarGeometry();
+
+    // Laying the view out again lines it up with a whole row; go back to the exact spot.
+    if (kept) {
+        QTimer::singleShot(0, m_view, [view = m_view] {
+            const QVariantList positions = view->property("parkedScroll").toList();
+            const auto bars = view->findChildren<QScrollBar *>();
+            for (int i = 0; i < bars.size() && i < positions.size(); ++i) {
+                bars[i]->setValue(positions[i].toInt());
+            }
+        });
+    }
+
+    Q_EMIT viewReplaced();
+    return oldView;
+}
+
 void DolphinViewContainer::setViewMode(DolphinView::Mode mode)
 {
     const bool needsColumns = (mode == DolphinView::ColumnsView);
@@ -647,6 +753,12 @@ void DolphinViewContainer::readSettings()
     }
 
     m_view->readSettings();
+    const auto parked = findChildren<DolphinView *>(Qt::FindDirectChildrenOnly);
+    for (DolphinView *view : parked) {
+        if (view != m_view) {
+            view->readSettings();
+        }
+    }
     m_statusBar->readSettings();
 }
 
@@ -1396,7 +1508,7 @@ void DolphinViewContainer::updateStatusBarGeometry()
         QRect statusBarRect(preferredSmallStatusBarGeometry());
         if (view()->layoutDirection() == Qt::RightToLeft) {
             const int splitterWidth = m_statusBar->clippingAmount();
-            statusBarRect.setLeft(rect().width() - m_statusBar->width() + splitterWidth); // Add clipping amount.
+            statusBarRect.setLeft(contentsRect().right() + 1 - m_statusBar->width() + splitterWidth); // Add clipping amount.
         }
         // Move statusbar to bottomLeft, or bottomRight with right-to-left-layout.
         m_statusBar->setGeometry(statusBarRect);
@@ -1411,8 +1523,10 @@ bool DolphinViewContainer::eventFilter(QObject *object, QEvent *event)
 {
     if (GeneralSettings::showStatusBar() == GeneralSettings::EnumShowStatusBar::Small && object == m_view) {
         switch (event->type()) {
+        case QEvent::Move: // the side tabs appeared, left or changed width
         case QEvent::Resize: {
             m_statusBar->updateWidthToContent();
+            updateStatusBarGeometry();
             break;
         }
         case QEvent::LayoutRequest: {
@@ -1433,6 +1547,8 @@ QRect DolphinViewContainer::preferredSmallStatusBarGeometry()
     const int yPos = m_view->geometry().bottom() - scrollBarHeight - m_statusBar->minimumHeight() + 1;
     // The bottom rises with the top, or the bar would be as tall as the scrollbar as well.
     QRect statusBarRect = rect().adjusted(0, yPos, 0, -scrollBarHeight);
+    // Side tabs take a margin of the container; the bar belongs to the view beside them.
+    statusBarRect.setLeft(contentsRect().left());
     return statusBarRect;
 }
 

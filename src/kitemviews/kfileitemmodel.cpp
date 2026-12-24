@@ -12,6 +12,7 @@
 #include "dolphin_contentdisplaysettings.h"
 #include "dolphin_generalsettings.h"
 #include "dolphindebug.h"
+#include "private/folderlabels.h"
 #include "private/kfileitemmodelsortalgorithm.h"
 #include "views/draganddrophelper.h"
 
@@ -351,6 +352,7 @@ KFileItemModel::KFileItemModel(QObject *parent)
     connect(m_dirLister, &KCoreDirLister::itemsAdded, this, &KFileItemModel::slotItemsAdded);
     connect(m_dirLister, &KCoreDirLister::itemsDeleted, this, &KFileItemModel::slotItemsDeleted);
     connect(m_dirLister, &KCoreDirLister::refreshItems, this, &KFileItemModel::slotRefreshItems);
+    connect(FolderLabels::instance(), &FolderLabels::changed, this, &KFileItemModel::slotFolderLabelsChanged);
     connect(m_dirLister, &KCoreDirLister::clear, this, &KFileItemModel::slotClear);
     connect(m_dirLister, &KCoreDirLister::infoMessage, this, &KFileItemModel::infoMessage);
     connect(m_dirLister, &KCoreDirLister::jobError, this, &KFileItemModel::slotListerError);
@@ -507,6 +509,40 @@ bool KFileItemModel::setData(int index, const SmallHash &values)
     emitItemsChangedAndTriggerResorting(KItemRangeList() << KItemRange(index, 1), changedRoles);
 
     return true;
+}
+
+void KFileItemModel::slotFolderLabelsChanged(const QList<QUrl> &folders)
+{
+    const FolderLabels *labels = FolderLabels::instance();
+    bool listed = false;
+    for (const QUrl &url : folders) {
+        const int i = index(url);
+        if (i < 0) {
+            continue;
+        }
+        listed = true;
+        const KFileItem item = fileItem(i);
+        // Read the icon afresh: the listed item still remembers the one it had.
+        const KFileItem fresh(item.url());
+        SmallHash values;
+        if (m_requestRole[FolderColorRole]) {
+            values.insert("folderColor", FolderLabels::displayName(labels->color(fresh)));
+        }
+        if (m_requestRole[FolderStatusRole]) {
+            values.insert("folderStatus", FolderLabels::displayName(labels->status(item.url())));
+        }
+        values.insert("iconName", labels->iconName(fresh));
+        values.insert("iconPixmap", QPixmap());
+        setData(i, values);
+    }
+    for (auto it = m_filteredItems.begin(); it != m_filteredItems.end(); ++it) {
+        if (folders.contains(it.key().url())) {
+            it.value()->values.clear();
+        }
+    }
+    if (listed) {
+        m_resortAllItemsTimer->start(); // pinning changes the order under any sorting
+    }
 }
 
 void KFileItemModel::setSortDirectoriesFirst(bool dirsFirst)
@@ -2089,6 +2125,8 @@ void KFileItemModel::prepareItemsForSorting(QList<ItemData *> &itemDataList)
     case FolderRole:
     case DeletionTimeRole:
     case RatingRole:
+    case FolderColorRole:
+    case FolderStatusRole:
         // These roles can be determined with retrieveData, and they have to be stored
         // in the QHash "values" for the sorting.
         for (ItemData *itemData : std::as_const(itemDataList)) {
@@ -2440,8 +2478,16 @@ SmallHash KFileItemModel::retrieveData(const KFileItem &item, const ItemData *pa
         }
     }
 
+    if (m_requestRole[FolderColorRole] && isDir) {
+        data.insert(sharedValue("folderColor"), FolderLabels::displayName(FolderLabels::instance()->color(item)));
+    }
+
+    if (m_requestRole[FolderStatusRole] && isDir) {
+        data.insert(sharedValue("folderStatus"), FolderLabels::displayName(FolderLabels::instance()->status(item.url())));
+    }
+
     if (item.isMimeTypeKnown()) {
-        const QString iconName = item.iconName();
+        const QString iconName = FolderLabels::instance()->iconName(item);
         if (!iconName.isEmpty()) {
             data.insert(sharedValue("iconName"), iconName);
         }
@@ -2512,6 +2558,16 @@ bool KFileItemModel::lessThan(const ItemData *a, const ItemData *b, const QColla
         while (a->parent != b->parent) {
             a = a->parent;
             b = b->parent;
+        }
+    }
+
+    // Pinned folders stay on top, whatever the sorting
+    const FolderLabels *labels = FolderLabels::instance();
+    if (labels->hasPins()) {
+        const bool isPinnedA = a->item.isDir() && labels->isPinned(a->item.url());
+        const bool isPinnedB = b->item.isDir() && labels->isPinned(b->item.url());
+        if (isPinnedA != isPinnedB) {
+            return isPinnedA;
         }
     }
 
@@ -2596,6 +2652,19 @@ int KFileItemModel::sortRoleCompare(const ItemData *a, const ItemData *b, const 
     case NameRole:
         // The name role is handled as default fallback after the switch
         break;
+
+    case FolderColorRole:
+    case FolderStatusRole: {
+        const bool isColor = m_sortRole == FolderColorRole;
+        const QStringList order = isColor ? FolderLabels::colors() : FolderLabels::statuses();
+        const QByteArray role = isColor ? QByteArrayLiteral("folderColor") : QByteArrayLiteral("folderStatus");
+        const auto rank = [&](const ItemData *data) {
+            const int index = order.indexOf(data->values.value(role).toString().toLower());
+            return index < 0 ? order.size() : index; // unlabeled last
+        };
+        result = rank(a) - rank(b);
+        break;
+    }
 
     case SizeRole: {
         if (ContentDisplaySettings::directorySizeMode() == ContentDisplaySettings::EnumDirectorySizeMode::ContentCount && itemA.isDir()) {
@@ -3268,6 +3337,8 @@ const KFileItemModel::RoleInfoMap *KFileItemModel::rolesInfoMap(int &count)
         { "creationtime",        CreationTimeRole,        kli18nc("@label", "Created"),              KLazyLocalizedString(),        kli18nc("@tooltip", "The date format can be selected in settings."),                    false,           false },
         { "accesstime",          AccessTimeRole,          kli18nc("@label", "Accessed"),             KLazyLocalizedString(),        kli18nc("@tooltip", "The date format can be selected in settings."),                    false,           false },
         { "type",                TypeRole,                kli18nc("@label", "Type"),                 KLazyLocalizedString(),        KLazyLocalizedString(),                    false,           false },
+        { "folderColor",         FolderColorRole,         kli18nc("@label", "Color"),                KLazyLocalizedString(),        KLazyLocalizedString(),                    false,           false },
+        { "folderStatus",        FolderStatusRole,        kli18nc("@label", "Status"),               KLazyLocalizedString(),        KLazyLocalizedString(),                    false,           false },
         { "rating",              RatingRole,              kli18nc("@label", "Rating"),               KLazyLocalizedString(),        KLazyLocalizedString(),                    true,            false },
         { "tags",                TagsRole,                kli18nc("@label", "Tags"),                 KLazyLocalizedString(),        KLazyLocalizedString(),                    true,            false },
         { "comment",             CommentRole,             kli18nc("@label", "Comment"),              KLazyLocalizedString(),        KLazyLocalizedString(),                    true,            false },
