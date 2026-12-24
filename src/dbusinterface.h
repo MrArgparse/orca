@@ -33,6 +33,9 @@ public:
     bool isDaemon() const;
 
 private:
+    static bool isChosenFileManager();
+    void registerFileManager();
+
     bool m_isDaemon = false;
 };
 

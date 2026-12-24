@@ -25,7 +25,7 @@ DolphinFeedbackProvider *DolphinFeedbackProvider::instance()
 DolphinFeedbackProvider::DolphinFeedbackProvider()
     : KUserFeedback::Provider()
 {
-    setProductIdentifier(QStringLiteral("org.kde.dolphin"));
+    setProductIdentifier(QStringLiteral("io.github.mrargparse.orca"));
     setFeedbackServer(QUrl(QStringLiteral("https://telemetry.kde.org")));
     setSubmissionInterval(7);
 

@@ -1,51 +1,99 @@
-# Dolphin
+<img src="src/icons/io.github.mrargparse.orca.svg" width="96" alt="">
 
-Dolphin is KDE's file manager that lets you navigate and browse the contents of your hard drives, USB sticks, SD cards, and more. Creating, moving, or deleting files and folders is simple and fast. See more information [on Dolphin's homepage](https://apps.kde.org/dolphin/).
+# Orca
 
-![Screenshot](https://cdn.kde.org/screenshots/dolphin/dolphin.png)
+My fork of [Dolphin](https://apps.kde.org/dolphin/), KDE's file manager, based on version 26.12.0. It has the things I kept missing: tabs for each side of a split view, and a way to color and mark folders.
 
-## User Documentation
+This is a personal project, not affiliated with or supported by KDE. Please report problems with it here, not on KDE's bug tracker.
 
-See https://userbase.kde.org/Special:myLanguage/Dolphin.
+![Split view with vertical tabs on both sides](screenshots/tabs.png)
 
-## Contributing
+## What's different
 
-Like other projects in the KDE ecosystem, contributions are welcome from all. This repository is managed in [KDE Invent](https://invent.kde.org/system/dolphin), our GitLab instance.
+### Tabs for each side of the split
 
-* Want to contribute code? See the [GitLab wiki page](https://community.kde.org/Infrastructure/GitLab) for a tutorial on how to send a merge request.
-* Reporting a bug? Please submit it on the [KDE Bugtracking System](https://bugs.kde.org/enter_bug.cgi?format=guided&product=dolphin). Please do not use the Issues
-tab to report bugs.
-* Is there a part of Dolphin that's not translated? See the [Getting Involved in Translation wiki page](https://community.kde.org/Get_Involved/translation) to see how
-you can help translate!
+Each side of a split view has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in the panels menu and choose left or right.
 
-If you get stuck or need help with anything at all, head over to the [KDE New Contributors room](https://go.kde.org/matrix/#/#kde-welcome:kde.org) on Matrix. For questions about Dolphin, please ask in the [KDE File Management room](https://go.kde.org/matrix/#/#kde-fm:kde.org). See [Matrix](https://community.kde.org/Matrix) for more details.
+- Switching tabs doesn't reload the folder, and your selection and scroll position stay put.
+- Right-click a tab to pin, lock, rename, color or duplicate it, move it to the other side, or detach it.
+- Select several tabs with Ctrl or Shift to move, sort or close them together.
+- Folders opened from other programs go to a new tab on the active side instead of undoing your split. This needs the setting that opens new folders in tabs.
 
-## Development Philosophy
+### Folder colors and statuses
 
-Dolphin is a file manager focusing on usability. When reading the term Usability people often assume that the focus is on newbies and only basic features are offered. This is not the case; Dolphin is quite full-featured, but the features are carefully chosen so as to not impede any of the users in the target user groups.
+A folder can have a color and one status: Checked, Important, Flagged or Pinned. Both show up as columns you can sort by (details view, right-click the column header). Pinned folders stay at the top no matter how you sort.
 
-### Target User Groups
+The colors are Orca's own, picked to be easy to tell apart. Your icon theme is left as it is.
 
-Focusing on usability means that features are discoverable and efficient to use. The feature set is defined indirectly by the target user group of Dolphin:
+![Color and Status columns](screenshots/columns.png)
 
-- **Lisa**: Lisa has been familiar with computers for 10 years. From her job, she has experience with Word, Excel and Outlook. At home she mainly uses the computer for browsing the web and writing e-mails. She requires a file manager for managing photos from the camera, documents she gets via e-mail, or PDFs she downloads with a browser. Lisa knows concepts like folders and a file hierarchy, but she is not familiar with the file hierarchy of Linux.
+![Folder Color and Folder Status menus](screenshots/menus.png)
 
-- **Simon**: Simon has been a developer at a software company for 8 years. At home he uses a file manager to maintain his large collection of photos and music. Additionally he owns a small homepage and needs to transfer updated files on the FTP server. Moving and copying files are regular tasks in Simon's workflow.
+Labels are saved in `~/.local/share/orca-files/folder-labels.json`. Colors are also written to the folder's `.directory` file, so other file managers show your theme's version of the same color. Labels follow renames and moves on the same drive done from KDE programs. Moving a folder to another drive, or renaming it from a terminal or another computer, loses them.
 
-Not part of the target user group of Dolphin are Fred and Jeff:
+### Fixes
 
-- **Fred**: Fred is 75 years old and is able to write e-mails and browsing the web. He is not familiar with file hierarchies and stores all his documents on the desktop.
+- Expanding a folder in details view could select the items inside it.
+- Cut files stopped looking cut if you started another move before the first one finished.
+- Locked panels keep their title.
 
-- **Jeff**: Jeff is Linux-freak since the age of 16 a few years ago. He is a developer and in his spare time he acts as administrator for a small company. Jeff has two monitors to keep the overview about his huge number of opened applications.
+## Install
 
-This does not mean that Fred or Jeff cannot work with Dolphin. But there might be features and concepts of Dolphin that overburden Fred. Also Jeff might miss some features which are a must-have for his daily work. This is acceptable; there are other tools that cater specifically to their needs.
+Orca is made for Arch Linux with KDE Plasma. It builds into a package of its own and doesn't need Dolphin. If you have Dolphin, both can be installed and running at the same time.
 
-### Non-Intrusive Features
+```bash
+sudo pacman -S --needed base-devel git
+git clone -b orca https://github.com/MrArgparse/orca.git
+cd orca/packaging
+makepkg -si
+```
 
-Before a feature is added in Dolphin, check whether the feature is mandatory for the target user group. If this is not the case, then this does not mean that the feature cannot be added; first it must be clarified whether the feature might be non-intrusive, so that it adds value for users outside the primary target user group of Dolphin. The term "non-intrusive" is mainly related to the user interface. A feature that adds a lot of clutter to the main menu, context menus or toolbar might harm the target user group. In this case the feature should not be added.
+Then start **Orca** from the launcher, or run `orca-files`. If you have used Dolphin, Orca asks the first time whether to copy its settings, tabs and folder labels. Say no to start fresh.
 
-A good example of a feature that is non-intrusive is the embedded terminal in Dolphin. It only requires one entry inside a sub-menu, but adds great value for Jeff, who is not part of the target user group.
+## Make it the default
 
-### Options
+Open System Settings, go to **Default Applications** and pick Orca as the file manager.
 
-Options are mandatory as the "average Joe" user does not exist. Still it is not the goal of Dolphin to offer options for all kind of things. Again the focus is on the possible needs of the target user group. Each additional option makes it harder finding other options, so the same rules for features are applied to options too.
+Meta+E and "Show in folder" (in browsers, download lists and so on) then go to Orca. Pick another file manager and they go back to Dolphin. If you have given Meta+E to something else, it is left alone.
+
+If the change doesn't happen, open Orca once, or log out and back in. An open Dolphin window still answers "Show in folder", so close it after switching.
+
+## Uninstall
+
+Choose another default file manager first, so Meta+E is handed back. Then:
+
+```bash
+sudo pacman -R orca-files
+```
+
+## Good to know
+
+- Menus and messages that Orca changed or added are in English only.
+- There is no handbook. This page is the documentation.
+- Version control in the view (git and friends) comes from the `dolphin-plugins` package, which pulls in Dolphin.
+
+## Updating
+
+To get the latest Orca:
+
+```bash
+git pull
+cd packaging
+makepkg -sif
+```
+
+After a big Qt or KDE Frameworks update, run `makepkg -sif` again.
+
+To move to a newer Dolphin release:
+
+```bash
+git remote add upstream https://github.com/KDE/dolphin.git
+git fetch upstream --tags
+git rebase --onto vNEW vOLD orca
+```
+
+Replace `vOLD` with the version this is currently based on and `vNEW` with the new one.
+
+## License
+
+Same as Dolphin. See the `LICENSES` folder and the headers in each file. The folder icons are recolored from KDE's Breeze icons (LGPL).

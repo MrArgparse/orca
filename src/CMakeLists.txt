@@ -76,6 +76,7 @@ target_sources(dolphinprivate PRIVATE
     kitemviews/kfileitemlisttostring.cpp
     kitemviews/kfileitemmodel.cpp
     kitemviews/private/folderlabels.cpp
+    orcaicons.qrc
     kitemviews/kfileitemmodelrolesupdater.cpp
     kitemviews/kitemlistcontainer.cpp
     kitemviews/kitemlistcontroller.cpp
@@ -515,6 +516,8 @@ if (HAVE_KUSERFEEDBACK)
 endif()
 
 add_executable(dolphin)
+set_target_properties(dolphin PROPERTIES OUTPUT_NAME orca-files)
+target_compile_definitions(dolphin PRIVATE ORCA_PLUGIN_DIR="${KDE_INSTALL_FULL_PLUGINDIR}")
 
 target_sources(dolphin PRIVATE
     dbusinterface.cpp
@@ -627,14 +630,8 @@ endif()
 
 ########### install files ###############
 
-install( PROGRAMS org.kde.dolphin.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
-
-install( DIRECTORY DESTINATION "${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel" )
-
-install(
-    CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\" -E create_symlink \"${KDE_INSTALL_FULL_APPDIR}/org.kde.dolphin.desktop\" \"\$ENV{DESTDIR}${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel/org.kde.dolphin.desktop\")"
-)
-
+# Orca is installed into a folder of its own, so that nothing it ships collides with
+# Dolphin. What the system has to find is installed by packaging/PKGBUILD.
 install( FILES settings/dolphin_directoryviewpropertysettings.kcfg
                settings/dolphin_generalsettings.kcfg
                settings/dolphin_contextmenusettings.kcfg

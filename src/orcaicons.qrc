@@ -1,0 +1,18 @@
+<RCC>
+<qresource prefix="/icons/hicolor/scalable/places">
+<file alias="orca-folder-red.svg">icons/folders/orca-folder-red.svg</file>
+<file alias="orca-folder-orange.svg">icons/folders/orca-folder-orange.svg</file>
+<file alias="orca-folder-yellow.svg">icons/folders/orca-folder-yellow.svg</file>
+<file alias="orca-folder-green.svg">icons/folders/orca-folder-green.svg</file>
+<file alias="orca-folder-cyan.svg">icons/folders/orca-folder-cyan.svg</file>
+<file alias="orca-folder-blue.svg">icons/folders/orca-folder-blue.svg</file>
+<file alias="orca-folder-violet.svg">icons/folders/orca-folder-violet.svg</file>
+<file alias="orca-folder-magenta.svg">icons/folders/orca-folder-magenta.svg</file>
+<file alias="orca-folder-brown.svg">icons/folders/orca-folder-brown.svg</file>
+<file alias="orca-folder-grey.svg">icons/folders/orca-folder-grey.svg</file>
+<file alias="orca-folder-black.svg">icons/folders/orca-folder-black.svg</file>
+</qresource>
+<qresource prefix="/icons/hicolor/scalable/apps">
+<file alias="io.github.mrargparse.orca.svg">icons/io.github.mrargparse.orca.svg</file>
+</qresource>
+</RCC>

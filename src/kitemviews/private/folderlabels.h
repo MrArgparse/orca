@@ -40,6 +40,8 @@ public:
     bool isPinned(const QUrl &url) const;
     /** KFileItem::iconName(), replaced by the folder's color if it has one. */
     QString iconName(const KFileItem &item) const;
+    /** The same for a folder that is only known by its address. */
+    QString iconNameForUrl(const QUrl &url) const;
 
     void setColor(const QList<QUrl> &folders, const QString &color); // empty removes it
     void setStatus(const QList<QUrl> &folders, const QString &status); // empty removes it

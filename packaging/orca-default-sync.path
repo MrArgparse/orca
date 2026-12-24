@@ -1,0 +1,6 @@
+[Unit]
+Description=Watch the default file manager for Orca
+
+[Path]
+PathChanged=%h/.config/mimeapps.list
+PathChanged=%h/.config/kde-mimeapps.list

@@ -605,6 +605,12 @@ void KFileItemModelRolesUpdater::slotGotPreview(const KFileItem &item, const QIm
         return;
     }
 
+    // A colored folder keeps its icon: the preview would be drawn on the icon theme's folder.
+    if (item.isDir() && !FolderLabels::instance()->color(item).isEmpty()) {
+        slotPreviewFailed(item);
+        return;
+    }
+
     SmallHash data = rolesData(item, index);
     data.insert("iconPixmap", transformPreviewImage(image));
     data.insert("supportsSequencing", m_previewJob->handlesSequences());

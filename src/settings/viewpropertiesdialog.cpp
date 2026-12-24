@@ -203,7 +203,7 @@ ViewPropertiesDialog::ViewPropertiesDialog(DolphinView *dolphinView)
     });
 
     // clean up old window geometry settings
-    KSharedConfig::openConfig(QStringLiteral("dolphinrc"))->deleteGroup(QStringLiteral("ViewPropertiesDialog"));
+    KSharedConfig::openConfig(QStringLiteral("orca-filesrc"))->deleteGroup(QStringLiteral("ViewPropertiesDialog"));
 
     loadSettings();
 }

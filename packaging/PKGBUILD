@@ -1,0 +1,51 @@
+# Builds the source tree this file is part of:  cd packaging && makepkg -si
+pkgname=orca-files
+pkgver=26.12.0
+pkgrel=1
+pkgdesc="Orca, a fork of the Dolphin file manager with side tabs and folder labels"
+arch=(x86_64 aarch64)
+url="https://github.com/MrArgparse/orca"
+license=(GPL-2.0-or-later)
+depends=(baloo baloo-widgets gcc-libs glibc kbookmarks kcmutils kcodecs kcolorscheme kcompletion
+         kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons kfilemetadata kguiaddons ki18n
+         kiconthemes kio kio-extras kjobwidgets knewstuff knotifications kparts kservice
+         ktextwidgets kuserfeedback kwidgetsaddons kwindowsystem kxmlgui phonon-qt6 qt6-base
+         qt6-multimedia solid systemd xdg-utils)
+makedepends=(cmake extra-cmake-modules ninja packagekit-qt6)
+optdepends=('konsole: terminal panel'
+            'ark: compress and extract from the right-click menu'
+            'ffmpegthumbs: video previews'
+            'kdegraphics-thumbnailers: PDF and image previews'
+            'kio-admin: act as administrator'
+            'purpose: share menu'
+            'kde-cli-tools: edit file types'
+            'filelight: disk usage')
+options=(!debug)
+source=()
+
+build() {
+    cmake -S "$startdir/.." -B "$srcdir/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/opt/orca-files \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DCMAKE_INSTALL_RPATH=/opt/orca-files/lib \
+        -DBUILD_TESTING=OFF \
+        -DCMAKE_DISABLE_FIND_PACKAGE_PackageKitQt6=ON
+    cmake --build "$srcdir/build"
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+
+    local root="$startdir/.."
+    local units="$pkgdir/usr/lib/systemd/user"
+    install -d "$pkgdir/usr/bin" "$units/paths.target.wants"
+    ln -s /opt/orca-files/bin/orca-files "$pkgdir/usr/bin/orca-files"
+    install -m755 "$root/packaging/orca-default-sync" "$pkgdir/usr/bin/"
+    install -m644 "$root/packaging/orca-default-sync.path" "$root/packaging/orca-default-sync.service" "$units/"
+    ln -s ../orca-default-sync.path "$units/paths.target.wants/"
+    sed 's|servicemenuinstaller |/opt/orca-files/bin/servicemenuinstaller |' "$root/src/settings/contextmenu/servicemenu.knsrc" |
+        install -Dm644 /dev/stdin "$pkgdir/usr/share/knsrcfiles/orca-servicemenu.knsrc"
+    install -Dm644 -t "$pkgdir/usr/share/applications" "$root/packaging/io.github.mrargparse.orca.desktop"
+    install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps" "$root/src/icons/io.github.mrargparse.orca.svg"
+}

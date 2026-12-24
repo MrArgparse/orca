@@ -21,14 +21,15 @@
 #include "dolphintabpage.h"
 #include "dolphinurlnavigatorscontroller.h"
 #include "dolphinviewcontainer.h"
-#include "viewtabs.h"
 #include "global.h"
+#include "kitemviews/private/folderlabels.h"
 #include "middleclickactioneventfilter.h"
 #include "panels/folders/folderspanel.h"
 #include "panels/places/placespanel.h"
 #include "panels/terminal/terminalpanel.h"
 #include "search/dolphinquery.h"
 #include "selectionmode/actiontexthelper.h"
+#include "viewtabs.h"
 #if KIO_VERSION >= QT_VERSION_CHECK(6, 24, 0)
 #include "servicemenushortcutmanager.h"
 #endif
@@ -148,7 +149,7 @@ DolphinMainWindow::DolphinMainWindow()
 #ifndef Q_OS_WIN
     setWindowFlags(Qt::WindowContextHelpButtonHint);
 #endif
-    setComponentName(QStringLiteral("dolphin"), QGuiApplication::applicationDisplayName());
+    setComponentName(QStringLiteral("orca-files"), QGuiApplication::applicationDisplayName());
     setObjectName(QStringLiteral("Dolphin#"));
 
     setStateConfigGroup("State");
@@ -756,7 +757,7 @@ void DolphinMainWindow::closeEvent(QCloseEvent *event)
         dialog->setModal(true);
         QDialogButtonBox *buttons = new QDialogButtonBox(QDialogButtonBox::Yes | QDialogButtonBox::No | QDialogButtonBox::Cancel);
         KGuiItem::assign(buttons->button(QDialogButtonBox::Yes),
-                         KGuiItem(i18nc("@action:button 'Quit Dolphin' button", "&Quit %1", QGuiApplication::applicationDisplayName()),
+                         KGuiItem(i18nc("@action:button 'Quit Orca' button", "&Quit %1", QGuiApplication::applicationDisplayName()),
                                   QIcon::fromTheme(QStringLiteral("application-exit"))));
         KGuiItem::assign(buttons->button(QDialogButtonBox::No), KGuiItem(i18n("C&lose Current Tab"), QIcon::fromTheme(QStringLiteral("tab-close"))));
         KGuiItem::assign(buttons->button(QDialogButtonBox::Cancel), KStandardGuiItem::cancel());
@@ -870,7 +871,7 @@ void DolphinMainWindow::slotSaveSession()
         m_sessionSaveScheduled = true;
     } else if (!m_sessionSaveTimer->isActive()) {
         // No point in saving the session if the timer is running (since it will save the session again when it times out).
-        KConfigGui::setSessionConfig(QStringLiteral("dolphin"), QStringLiteral("dolphin"));
+        KConfigGui::setSessionConfig(QStringLiteral("orca-files"), QStringLiteral("orca-files"));
         KConfig *config = KConfigGui::sessionConfig();
         saveGlobalProperties(config);
         savePropertiesInternal(config, 1);
@@ -1944,7 +1945,7 @@ void DolphinMainWindow::setupActions()
 
     QAction *newWindow = KStandardAction::openNew(this, &DolphinMainWindow::openNewMainWindow, actionCollection());
     newWindow->setText(i18nc("@action:inmenu File", "New &Window"));
-    newWindow->setToolTip(i18nc("@info", "Open a new Dolphin window"));
+    newWindow->setToolTip(i18nc("@info", "Open a new Orca window"));
     newWindow->setWhatsThis(xi18nc("@info:whatsthis",
                                    "This opens a new "
                                    "window just like this one with the current location."
@@ -2728,7 +2729,7 @@ void DolphinMainWindow::setupDockWidgets()
         kept->deleteLater();
     };
     host.icon = [](const QUrl &url) {
-        return QIcon::fromTheme(KIO::iconNameForUrl(url));
+        return QIcon::fromTheme(FolderLabels::instance()->iconNameForUrl(url));
     };
     host.activeSide = [this] {
         DolphinTabPage *page = m_tabWidget->currentTabPage();
@@ -3301,11 +3302,11 @@ void DolphinMainWindow::setupWhatsThis()
         "central part of this application where you navigate to the files "
         "you want to use.</para><para>For an elaborate and general "
         "introduction to this application <link "
-        "url='https://userbase.kde.org/Dolphin/File_Management#Introduction_to_Dolphin'>"
+        "url='https://github.com/MrArgparse/orca#readme'>"
         "click here</link>. This will open an introductory article from "
         "the <emphasis>KDE UserBase Wiki</emphasis>.</para><para>For brief "
         "explanations of all the features of this <emphasis>view</emphasis> "
-        "<link url='help:/dolphin/dolphin-view.html'>click here</link> "
+        "<link url='https://github.com/MrArgparse/orca#readme'>click here</link> "
         "instead. This will open a page from the <emphasis>Handbook"
         "</emphasis> that covers the basics.</para>"));
 
@@ -3341,7 +3342,9 @@ void DolphinMainWindow::setupWhatsThis()
     // frustrate the user. If there are multiple languages that the user might
     // know with a reasonable chance you might want to have 2 external links.
     // The same might be true for any external link you translate.
-    setStandardActionWhatsThis(KStandardAction::HelpContents, xi18nc("@info:whatsthis handbook", "<para>This opens the Handbook for this application. It provides explanations for every part of <emphasis>Dolphin</emphasis>.</para><para>If you want more elaborate introductions to the different features of <emphasis>Dolphin</emphasis> <link url='https://userbase.kde.org/Dolphin/File_Management'>click here</link>. It will open the dedicated page in the KDE UserBase Wiki.</para>"));
+    if (QAction *handbook = actionCollection()->action(KStandardAction::name(KStandardAction::HelpContents))) {
+        handbook->setVisible(false); // there is no handbook for Orca
+    }
     // (The i18n call should be completely in the line following the i18n: comment without any line breaks within the i18n call or the comment might not be correctly extracted. See: https://commits.kde.org/kxmlgui/a31135046e1b3335b5d7bbbe6aa9a883ce3284c1 )
 
     setStandardActionWhatsThis(KStandardAction::WhatsThis,
@@ -3351,8 +3354,8 @@ void DolphinMainWindow::setupWhatsThis()
         "application to ask \"What's this?\" about it. The mouse cursor "
         "will change appearance if no help is available for a spot.</para>"
         "<para>There are two other ways to get help: "
-        "The <link url='help:/dolphin/index.html'>Dolphin Handbook</link> and "
-        "the <link url='https://userbase.kde.org/Dolphin/File_Management'>KDE "
+        "The <link url='https://github.com/MrArgparse/orca#readme'>Orca documentation</link> and "
+        "the <link url='https://github.com/MrArgparse/orca#readme'>KDE "
         "UserBase Wiki</link>.</para><para>The \"What's this?\" help is "
         "missing in most other windows so don't get too used to this.</para>"));
 

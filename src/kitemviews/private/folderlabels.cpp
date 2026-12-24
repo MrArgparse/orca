@@ -8,6 +8,7 @@
 #include <KConfigGroup>
 #include <KDirNotify>
 #include <KFileItem>
+#include <KIO/Global>
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -54,12 +55,20 @@ QString FolderLabels::decorationIcon(const QString &id)
     } else if (id == QLatin1String("checked")) {
         return QStringLiteral("emblem-success");
     }
-    return QLatin1String("folder-") + id;
+    return QLatin1String("orca-folder-") + id; // Orca's own shades, built in
+}
+
+QString FolderLabels::iconNameForUrl(const QUrl &url) const
+{
+    if (url.isLocalFile() && QFileInfo(url.toLocalFile()).isDir()) {
+        return iconName(KFileItem(url));
+    }
+    return KIO::iconNameForUrl(url);
 }
 
 FolderLabels::FolderLabels()
     : QObject(QCoreApplication::instance())
-    , m_file(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1String("/dolphin-patched/folder-labels.json"))
+    , m_file(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1String("/orca-files/folder-labels.json"))
     , m_watcher(new QFileSystemWatcher(this))
 {
     const QString dir = QFileInfo(m_file).absolutePath();
@@ -180,13 +189,8 @@ bool FolderLabels::isPinned(const QUrl &url) const
 
 QString FolderLabels::iconName(const KFileItem &item) const
 {
-    if (!m_labels.isEmpty() && item.isDir()) {
-        const QString color = m_labels.value(key(item.url())).color;
-        if (!color.isEmpty()) {
-            return QLatin1String("folder-") + color;
-        }
-    }
-    return item.iconName();
+    const QString own = color(item);
+    return own.isEmpty() ? item.iconName() : decorationIcon(own);
 }
 
 /** Sets or deletes the Icon entry of \a folder's .directory file. */

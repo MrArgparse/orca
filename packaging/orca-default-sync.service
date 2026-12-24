@@ -1,0 +1,6 @@
+[Unit]
+Description=Give Meta+E and "Show in folder" to the default file manager
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/orca-default-sync

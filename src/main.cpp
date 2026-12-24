@@ -26,6 +26,12 @@
 #include <KIconTheme>
 #include <KLocalizedString>
 #include <KWindowSystem>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <QProcess>
+#include <QStandardPaths>
 
 #define HAVE_STYLE_MANAGER __has_include(<KStyleManager>)
 #if HAVE_STYLE_MANAGER
@@ -86,6 +92,68 @@ private:
 
 constexpr auto dolphinTranslationDomain{"dolphin"};
 
+/** Copies a file, or a folder and what is in it, unless there is one already. */
+static void copyMissing(const QString &from, const QString &to)
+{
+    if (QFileInfo(from).isDir()) {
+        const auto names = QDir(from).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot);
+        for (const QString &name : names) {
+            copyMissing(from + QLatin1Char('/') + name, to + QLatin1Char('/') + name);
+        }
+    } else if (QFileInfo::exists(from) && !QFileInfo::exists(to)) {
+        QDir().mkpath(QFileInfo(to).absolutePath());
+        QFile::copy(from, to);
+    }
+}
+
+/** Asked once, the first time Orca starts for a user who has used Dolphin. */
+static void offerDolphinSettings()
+{
+    const QString config = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    const QString state = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation);
+    const QString asked = data + QLatin1String("/orca-files/settings-import");
+    if (QFileInfo::exists(asked) || QFileInfo::exists(config + QLatin1String("/orca-filesrc"))) {
+        return;
+    }
+
+    const std::pair<QString, QString> files[] = {
+        {config + QLatin1String("/dolphinrc"), config + QLatin1String("/orca-filesrc")},
+        {state + QLatin1String("/dolphinstaterc"), state + QLatin1String("/orca-filesstaterc")},
+        {data + QLatin1String("/dolphin/view_properties"), data + QLatin1String("/orca-files/view_properties")},
+        {data + QLatin1String("/kxmlgui5/dolphin/dolphinui.rc"), data + QLatin1String("/kxmlgui5/orca-files/orca-filesui.rc")},
+        // tabs and folder labels of the patched Dolphin that came before Orca
+        {config + QLatin1String("/dolphin-patched/viewtabs.ini"), config + QLatin1String("/orca-files/viewtabs.ini")},
+        {data + QLatin1String("/dolphin-patched/folder-labels.json"), data + QLatin1String("/orca-files/folder-labels.json")},
+    };
+    const bool any = std::any_of(std::begin(files), std::end(files), [](const auto &file) {
+        return QFileInfo::exists(file.first);
+    });
+
+    if (any
+        && QMessageBox::question(nullptr,
+                                 QStringLiteral("Orca"),
+                                 QStringLiteral("Copy your Dolphin settings to Orca?\n\n"
+                                                "This includes view settings, tabs and folder labels. "
+                                                "Dolphin's own settings stay as they are."),
+                                 QMessageBox::Yes | QMessageBox::No,
+                                 QMessageBox::Yes)
+            == QMessageBox::Yes) {
+        for (const auto &[from, to] : files) {
+            copyMissing(from, to);
+        }
+        // The application's settings may have been looked at already.
+        KSharedConfig::openConfig()->reparseConfiguration();
+        KSharedConfig::openConfig(QStringLiteral("orca-filesrc"))->reparseConfiguration();
+    }
+
+    QDir().mkpath(data + QLatin1String("/orca-files"));
+    QFile marker(asked);
+    if (!marker.open(QIODevice::WriteOnly)) {
+        qWarning("Orca: could not write %s", qPrintable(asked));
+    }
+}
+
 int main(int argc, char **argv)
 {
 #ifndef Q_OS_WIN
@@ -95,8 +163,8 @@ int main(int argc, char **argv)
         std::cout << qPrintable(
             xi18ndc(dolphinTranslationDomain,
                     "@info:shell %1 is a terminal command",
-                    "Running <application>Dolphin</application> with <command>sudo</command> is discouraged. Please run <icode>%1</icode> instead.",
-                    QStringLiteral("dolphin --sudo")))
+                    "Running <application>Orca</application> with <command>sudo</command> is discouraged. Please run <icode>%1</icode> instead.",
+                    QStringLiteral("orca-files --sudo")))
                   << '\n';
         // We could perform a privilege de-escalation here and continue as normal. It is a bit safer though to simply let the user restart without sudo.
         return EXIT_FAILURE;
@@ -109,7 +177,9 @@ int main(int argc, char **argv)
     KIconTheme::initTheme();
 
     QApplication app(argc, argv);
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("org.kde.dolphin"), app.windowIcon()));
+    // Orca's own plugins, among them some right-click menu entries. Ahead of the system's.
+    QCoreApplication::addLibraryPath(QStringLiteral(ORCA_PLUGIN_DIR));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.mrargparse.orca"), app.windowIcon()));
 
 #if HAVE_STYLE_MANAGER
     /**
@@ -127,15 +197,20 @@ int main(int argc, char **argv)
 #endif
 
     KLocalizedString::setApplicationDomain(dolphinTranslationDomain);
+    // Orca's own copy of the translations sits next to it, not among the system's.
+    KLocalizedString::addDomainLocaleDir(dolphinTranslationDomain, QCoreApplication::applicationDirPath() + QStringLiteral("/../share/locale"));
 
-    KAboutData aboutData(
-        QStringLiteral("dolphin"),
-        i18n("Dolphin"),
-        QStringLiteral(DOLPHIN_VERSION_STRING),
-        i18nc("@title", "File Manager"),
-        KAboutLicense::GPL,
-        i18nc("@info:credit", "© 2006–%1 The Dolphin Developers", QStringLiteral("2026"))); // years term not localized, pass as string, not int
-    aboutData.setHomepage(QStringLiteral("https://apps.kde.org/dolphin"));
+    KAboutData aboutData(QStringLiteral("orca-files"),
+                         QStringLiteral("Orca"),
+                         QStringLiteral(DOLPHIN_VERSION_STRING),
+                         i18nc("@title", "File Manager"),
+                         KAboutLicense::GPL,
+                         i18nc("@info:credit", "© 2006–%1 The Dolphin Developers", QStringLiteral("2026")), // years term not localized, pass as string, not int
+                         QStringLiteral("Orca is a fork of Dolphin, KDE's file manager. It is not affiliated with KDE."));
+    aboutData.setHomepage(QStringLiteral("https://github.com/MrArgparse/orca"));
+    aboutData.setBugAddress("https://github.com/MrArgparse/orca/issues");
+    aboutData.setOrganizationDomain("mrargparse.github.io");
+    aboutData.setDesktopFileName(QStringLiteral("io.github.mrargparse.orca"));
     aboutData.addAuthor(i18nc("@info:credit", "Felix Ernst"),
                         i18nc("@info:credit", "Maintainer (since 2021) and developer"),
                         QStringLiteral("felixernst@kde.org"));
@@ -175,12 +250,12 @@ int main(int argc, char **argv)
                                         i18nc("@info:shell",
                                               "The files and folders passed as arguments "
                                               "will be selected.")));
-    parser.addOption(QCommandLineOption(QStringList() << QStringLiteral("split"), i18nc("@info:shell", "Dolphin will get started with a split view.")));
-    parser.addOption(QCommandLineOption(QStringList() << QStringLiteral("new-window"), i18nc("@info:shell", "Dolphin will explicitly open in a new window.")));
-    parser.addOption(QCommandLineOption(QStringList() << QStringLiteral("sudo") << QStringLiteral("admin"),
-                                        i18nc("@info:shell", "Set up Dolphin for administrative tasks.")));
+    parser.addOption(QCommandLineOption(QStringList() << QStringLiteral("split"), i18nc("@info:shell", "Orca will get started with a split view.")));
+    parser.addOption(QCommandLineOption(QStringList() << QStringLiteral("new-window"), i18nc("@info:shell", "Orca will explicitly open in a new window.")));
     parser.addOption(
-        QCommandLineOption(QStringList() << QStringLiteral("daemon"), i18nc("@info:shell", "Start Dolphin Daemon (only required for DBus Interface).")));
+        QCommandLineOption(QStringList() << QStringLiteral("sudo") << QStringLiteral("admin"), i18nc("@info:shell", "Set up Orca for administrative tasks.")));
+    parser.addOption(
+        QCommandLineOption(QStringList() << QStringLiteral("daemon"), i18nc("@info:shell", "Start Orca Daemon (only required for DBus Interface).")));
 #ifdef BUILD_TESTING
     {
         QCommandLineOption selfTestOption(QStringLiteral("self-test"));
@@ -191,6 +266,13 @@ int main(int argc, char **argv)
 
     parser.process(app);
     aboutData.processCommandLine(&parser);
+
+    // Before anything reads the settings.
+    if (!parser.isSet(QStringLiteral("daemon"))) {
+        offerDolphinSettings();
+    }
+    // Catch up if the default file manager changed while nothing was watching.
+    QProcess::startDetached(QStringLiteral("orca-default-sync"), {});
 
     const bool splitView = parser.isSet(QStringLiteral("split")) || GeneralSettings::splitView();
     const bool openFiles = parser.isSet(QStringLiteral("select"));
@@ -273,7 +355,7 @@ int main(int argc, char **argv)
     DBusInterface interface;
 
     if (!app.isSessionRestored()) {
-        KConfigGui::setSessionConfig(QStringLiteral("dolphin"), QStringLiteral("dolphin"));
+        KConfigGui::setSessionConfig(QStringLiteral("orca-files"), QStringLiteral("orca-files"));
     }
 
     // Only restore session if:
@@ -285,7 +367,7 @@ int main(int argc, char **argv)
     // 4. There is a session available to restore
     if (app.isSessionRestored() || (!parser.isSet(QStringLiteral("new-window")) && GeneralSettings::rememberOpenedTabs())) {
         // Get saved state data for the last-closed Dolphin instance
-        const QString serviceName = QStringLiteral("org.kde.dolphin-%1").arg(QCoreApplication::applicationPid());
+        const QString serviceName = QStringLiteral("io.github.mrargparse.orca-files-%1").arg(QCoreApplication::applicationPid());
         const auto instancesCount = Dolphin::dolphinGuiInstances(serviceName).size();
         if (instancesCount == 1 || (app.isSessionRestored() && instancesCount > 0)) {
             const QString className = KXmlGuiWindow::classNameOfToplevel(1);

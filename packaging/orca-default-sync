@@ -1,0 +1,93 @@
+#!/bin/sh
+# Keeps Meta+E and "Show in folder" in step with the default file manager set in
+# System Settings. They go to Orca when it is chosen and back to Dolphin when it
+# is not. Run by orca-default-sync.path, and by Orca when it starts.
+
+app=io.github.mrargparse.orca.desktop
+dolphin=org.kde.dolphin.desktop
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/orca-files
+services=${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services
+service=$services/org.freedesktop.FileManager1.service
+marker="# Written by orca-default-sync while Orca is the default file manager."
+meta_e=268435525
+
+# Watch for changes from now on (needed until the first login after installing).
+systemctl --user start orca-default-sync.path 2>/dev/null
+
+# Only an explicit choice counts, not whatever happens to be installed.
+chosen=other
+for list in "$config/kde-mimeapps.list" "$config/mimeapps.list"; do
+    [ -r "$list" ] || continue
+    value=$(sed -n '/^\[Default Applications\]/,/^\[/s|^inode/directory=\([^;]*\).*|\1|p' "$list" | head -n 1)
+    if [ -n "$value" ]; then
+        [ "$value" = "$app" ] && chosen=orca
+        break
+    fi
+done
+
+last=$(cat "$state/default" 2>/dev/null || echo other)
+[ "$chosen" = "$last" ] && exit 0
+
+kga() {
+    method=$1
+    shift
+    busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$method" "$@"
+}
+
+holder() {
+    kga actionList '(ai)' 4 $meta_e 0 0 0
+}
+
+# give <desktop file> <name> / take <desktop file> <name>
+give() {
+    kga doRegister as 4 "$1" _launch "$2" "$2" >/dev/null &&
+        kga setForeignShortcutKeys 'asa(ai)' 4 "$1" _launch "$2" "$2" 1 4 $meta_e 0 0 0 >/dev/null
+}
+take() {
+    kga setForeignShortcutKeys 'asa(ai)' 4 "$1" _launch "$2" "$2" 0 >/dev/null
+}
+
+if [ "$chosen" = orca ]; then
+    # A file of the user's own comes before Dolphin's, and works without Dolphin
+    # too. Leave one that somebody else wrote alone.
+    if [ ! -e "$service" ] || grep -qF "$marker" "$service"; then
+        mkdir -p "$services"
+        cat > "$service" <<UNIT
+$marker
+[D-BUS Service]
+Name=org.freedesktop.FileManager1
+Exec=/bin/sh -c "if [ -x /usr/bin/orca-files ]; then exec /usr/bin/orca-files --daemon; else exec /usr/bin/dolphin --daemon; fi"
+UNIT
+    fi
+    # Move Meta+E only if Dolphin has it, or nothing does.
+    held=$(holder) || held=failed
+    case $held in
+    *"\"$dolphin\""*)
+        take $dolphin Dolphin
+        give $app Orca
+        ;;
+    "as 0") give $app Orca ;;
+    esac
+else
+    grep -qF "$marker" "$service" 2>/dev/null && rm -f "$service"
+    held=$(holder) || held=failed
+    case $held in
+    *"\"$app\""*)
+        take $app Orca
+        give $dolphin Dolphin
+        ;;
+    esac
+fi
+
+# The next "Show in folder" starts the right one: forget what is running now.
+busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null
+systemctl --user stop plasma-dolphin.service 2>/dev/null
+if [ "$chosen" != orca ]; then
+    pkill -u "$(id -u)" -f '/orca-files --daemon' 2>/dev/null
+fi
+
+# If the shortcut service was not reachable, try again next time.
+[ "$held" = failed ] && exit 0
+mkdir -p "$state"
+echo "$chosen" > "$state/default"

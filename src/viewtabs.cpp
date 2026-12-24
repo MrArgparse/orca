@@ -415,7 +415,7 @@ ViewTabs::ViewTabs(const Host &host, QAction *verticalAction, QAction *leftActio
     , m_vertical(verticalAction)
     , m_left(leftAction)
     , m_right(rightAction)
-    , m_settings(std::make_unique<QSettings>(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("dolphin-patched"), QStringLiteral("viewtabs")))
+    , m_settings(std::make_unique<QSettings>(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("orca-files"), QStringLiteral("viewtabs")))
 {
     // A window made by "Detach Tab" starts with just that tab and never overwrites the saved ones.
     m_persist = !qEnvironmentVariableIsSet(DetachedEnv);

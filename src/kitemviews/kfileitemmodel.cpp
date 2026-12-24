@@ -1359,7 +1359,7 @@ QString KFileItemModel::indexerUnavailableReason(const QUrl &folder)
     return QString();
 #else
     Q_UNUSED(folder)
-    return i18nc("@info:tooltip", "This information comes from File Search, which this version of Dolphin was built without.");
+    return i18nc("@info:tooltip", "This information comes from File Search, which this version of Orca was built without.");
 #endif
 }
 
