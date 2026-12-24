@@ -3342,9 +3342,13 @@ void DolphinMainWindow::setupWhatsThis()
     // frustrate the user. If there are multiple languages that the user might
     // know with a reasonable chance you might want to have 2 external links.
     // The same might be true for any external link you translate.
-    if (QAction *handbook = actionCollection()->action(KStandardAction::name(KStandardAction::HelpContents))) {
-        handbook->setVisible(false); // there is no handbook for Orca
+    // Orca has no handbook, and these lead to KDE for reports and donations.
+    for (const auto id : {KStandardAction::HelpContents, KStandardAction::ReportBug, KStandardAction::Donate, KStandardAction::AboutKDE}) {
+        if (QAction *action = actionCollection()->action(KStandardAction::name(id))) {
+            action->setVisible(false);
+        }
     }
+
     // (The i18n call should be completely in the line following the i18n: comment without any line breaks within the i18n call or the comment might not be correctly extracted. See: https://commits.kde.org/kxmlgui/a31135046e1b3335b5d7bbbe6aa9a883ce3284c1 )
 
     setStandardActionWhatsThis(KStandardAction::WhatsThis,
@@ -3353,32 +3357,8 @@ void DolphinMainWindow::setupWhatsThis()
         "using right now! Click it, then click any component of this "
         "application to ask \"What's this?\" about it. The mouse cursor "
         "will change appearance if no help is available for a spot.</para>"
-        "<para>There are two other ways to get help: "
-        "The <link url='https://github.com/MrArgparse/orca#readme'>Orca documentation</link> and "
-        "the <link url='https://github.com/MrArgparse/orca#readme'>KDE "
-        "UserBase Wiki</link>.</para><para>The \"What's this?\" help is "
-        "missing in most other windows so don't get too used to this.</para>"));
-
-    setStandardActionWhatsThis(KStandardAction::ReportBug,
-        xi18nc("@info:whatsthis","<para>This opens a "
-        "window that will guide you through reporting errors or flaws "
-        "in this application or in other KDE software.</para>"
-        "<para>High-quality bug reports are much appreciated. To learn "
-        "how to make your bug report as effective as possible "
-        "<link url='https://community.kde.org/Get_Involved/Bug_Reporting'>"
-        "click here</link>.</para>"));
-
-    setStandardActionWhatsThis(KStandardAction::Donate,
-        xi18nc("@info:whatsthis", "<para>This opens a "
-        "<emphasis>web page</emphasis> where you can donate to "
-        "support the continued work on this application and many "
-        "other projects by the <emphasis>KDE</emphasis> community.</para>"
-        "<para>Donating is the easiest and fastest way to efficiently "
-        "support KDE and its projects. KDE projects are available for "
-        "free therefore your donation is needed to cover things that "
-        "require money like servers, contributor meetings, etc.</para>"
-        "<para><emphasis>KDE e.V.</emphasis> is the non-profit "
-        "organization behind the KDE community.</para>"));
+        "<para>There is also the <link url='https://github.com/MrArgparse/orca#readme'>Orca documentation</link>.</para>"
+        "<para>The \"What's this?\" help is missing in most other windows so don't get too used to this.</para>"));
 
     setStandardActionWhatsThis(KStandardAction::SwitchApplicationLanguage,
         xi18nc("@info:whatsthis",
@@ -3390,13 +3370,6 @@ void DolphinMainWindow::setupWhatsThis()
         xi18nc("@info:whatsthis","This opens a "
         "window that informs you about the version, license, "
         "used libraries and maintainers of this application."));
-
-    setStandardActionWhatsThis(KStandardAction::AboutKDE,
-        xi18nc("@info:whatsthis","This opens a "
-        "window with information about <emphasis>KDE</emphasis>. "
-        "The KDE community are the people behind this free software."
-        "<nl/>If you like using this application but don't know "
-        "about KDE or want to see a cute dragon have a look!"));
 }
 // clang-format on
 

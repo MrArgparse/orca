@@ -1,0 +1,14 @@
+# Start watching the default file manager for whoever is logged in, so that
+# choosing Orca works at once instead of after the next login.
+post_install() {
+    loginctl list-users --no-legend | while read -r uid user _; do
+        [ "$uid" -ge 1000 ] || continue
+        systemctl --user -M "$user@" daemon-reload
+        systemctl --user -M "$user@" start orca-default-sync.path
+    done 2>/dev/null
+    true
+}
+
+post_upgrade() {
+    post_install
+}

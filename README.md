@@ -56,7 +56,7 @@ Open System Settings, go to **Default Applications** and pick Orca as the file m
 
 Meta+E and "Show in folder" (in browsers, download lists and so on) then go to Orca. Pick another file manager and they go back to Dolphin. If you have given Meta+E to something else, it is left alone.
 
-If the change doesn't happen, open Orca once, or log out and back in. An open Dolphin window still answers "Show in folder", so close it after switching.
+If the change doesn't happen within a few seconds, open Orca once. An open Dolphin window still answers "Show in folder", so close it after switching.
 
 ## Uninstall
 
