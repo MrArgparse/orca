@@ -764,13 +764,27 @@ void DolphinContextMenu::addMultipleTagActions() {
 
 void DolphinContextMenu::addAdditionalActions(const KFileItemListProperties &props)
 {
-    addSeparator();
+  QAction *const separator = addSeparator();
 
-    QList<QAction *> additionalActions;
-    if (props.isLocal() && props.isDirectory() && ContextMenuSettings::showOpenTerminal()) {
-        additionalActions << m_mainWindow->actionCollection()->action(QStringLiteral("open_terminal_here"));
+  QList<QAction *> additionalActions;
+  if (props.isLocal() && props.isDirectory() &&
+      ContextMenuSettings::showOpenTerminal()) {
+    additionalActions << m_mainWindow->actionCollection()->action(
+        QStringLiteral("open_terminal_here"));
     }
     m_fileItemActions->addActionsTo(this, KFileItemActions::MenuActionSource::All, additionalActions);
+
+    // "Assign Tags" for a single item comes from a plugin, among the entries
+    // just added. It goes where the one for several items is.
+    if (m_selectedItems.count() == 1) {
+      const auto added = actions().mid(actions().indexOf(separator) + 1);
+      for (QAction *action : added) {
+        if (action->menu() && action->icon().name() == QLatin1String("tag")) {
+          removeAction(action);
+          insertAction(separator, action);
+        }
+      }
+    }
 
     const DolphinView *view = m_mainWindow->activeViewContainer()->view();
     const QList<QAction *> versionControlActions = view->versionControlActions(m_selectedItems);
