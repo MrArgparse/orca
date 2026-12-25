@@ -301,7 +301,7 @@ target_sources(dolphinstatic PRIVATE
     dolphinmainwindow.cpp
     dolphinviewcontainer.cpp
     dolphincontextmenu.cpp
-    dolphinnavigatorswidgetaction.cpp
+    dolphinpanebar.cpp
     dolphintabbar.cpp
     dolphinpackageinstaller.cpp
     dolphinplacesmodelsingleton.cpp
@@ -375,7 +375,7 @@ target_sources(dolphinstatic PRIVATE
     dolphinmainwindow.h
     dolphinviewcontainer.h
     dolphincontextmenu.h
-    dolphinnavigatorswidgetaction.h
+    dolphinpanebar.h
     dolphintabbar.h
     dolphinpackageinstaller.h
     dolphinplacesmodelsingleton.h

@@ -8,6 +8,7 @@
 
 #include "dolphin_generalsettings.h"
 #include "dolphintabbar.h"
+#include "dolphinurlnavigator.h"
 #include "dolphinviewcontainer.h"
 #include "views/draganddrophelper.h"
 
@@ -23,10 +24,9 @@
 #include <QDropEvent>
 #include <QStackedWidget>
 
-DolphinTabWidget::DolphinTabWidget(DolphinNavigatorsWidgetAction *navigatorsWidget, QWidget *parent)
+DolphinTabWidget::DolphinTabWidget(QWidget *parent)
     : QTabWidget(parent)
     , m_lastViewedTab(nullptr)
-    , m_navigatorsWidget{navigatorsWidget}
 {
     KAcceleratorManager::setNoAccel(this);
 
@@ -93,9 +93,9 @@ void DolphinTabWidget::saveProperties(KConfigGroup &group) const
     for (int i = 0; i < tabCount; ++i) {
         const DolphinTabPage *tabPage = tabPageAt(i);
         // One url per view of the tab, so a split tab has two of them and any other tab has one.
-        QList<QUrl> urls{tabPage->primaryViewContainer()->url()};
-        if (tabPage->splitViewEnabled()) {
-            urls.append(tabPage->secondaryViewContainer()->url());
+        QList<QUrl> urls;
+        for (const DolphinViewContainer *pane : tabPage->viewContainers()) {
+            urls.append(pane->url());
         }
         KConfigGroup tabGroup = tabsGroup.group(QString::number(i));
         tabGroup.writeEntry("Urls", urls);
@@ -206,27 +206,15 @@ bool DolphinTabWidget::isItemVisibleInAnyView(const QUrl &urlOfItem) const
 
 void DolphinTabWidget::openNewActivatedTab()
 {
-    std::unique_ptr<DolphinUrlNavigator::VisualState> oldNavigatorState;
-    if (currentTabPage()->primaryViewActive() || !m_navigatorsWidget->secondaryUrlNavigator()) {
-        oldNavigatorState = m_navigatorsWidget->primaryUrlNavigator()->visualState();
-    } else {
-        oldNavigatorState = m_navigatorsWidget->secondaryUrlNavigator()->visualState();
-    }
-
-    const DolphinViewContainer *oldActiveViewContainer = currentTabPage()->activeViewContainer();
+    DolphinViewContainer *oldActiveViewContainer = currentTabPage()->activeViewContainer();
     Q_ASSERT(oldActiveViewContainer);
+    const bool editable = oldActiveViewContainer->urlNavigator()->isUrlEditable();
 
     openNewActivatedTab(oldActiveViewContainer->url());
 
     DolphinViewContainer *newActiveViewContainer = currentTabPage()->activeViewContainer();
     Q_ASSERT(newActiveViewContainer);
-
-    // The URL navigator of the new tab should have the same editable state
-    // as the current tab
-    newActiveViewContainer->urlNavigator()->setVisualState(*oldNavigatorState.get());
-
-    // Always focus the new tab's view
-    newActiveViewContainer->view()->setFocus();
+    newActiveViewContainer->urlNavigator()->setUrlEditable(editable);
 }
 
 void DolphinTabWidget::openNewActivatedTab(const QUrl &primaryUrl, const QUrl &secondaryUrl)
@@ -246,6 +234,10 @@ DolphinTabPage *DolphinTabWidget::openNewTab(const QUrl &primaryUrl, const QUrl 
     QWidget *focusWidget = QApplication::focusWidget();
 
     DolphinTabPage *tabPage = new DolphinTabPage(primaryUrl, secondaryUrl, this);
+    connect(tabPage, &DolphinTabPage::panesChanged, this, [this, tabPage] {
+        updateTabName(indexOf(tabPage));
+        Q_EMIT panesChanged();
+    });
     tabPage->setActive(false);
     connect(tabPage, &DolphinTabPage::activeViewChanged, this, &DolphinTabWidget::activeViewChanged);
     connect(tabPage, &DolphinTabPage::activeViewUrlChanged, this, &DolphinTabWidget::tabUrlChanged);
@@ -483,7 +475,7 @@ void DolphinTabWidget::focusInactiveSplitView()
     if (!tabPage->splitViewEnabled()) {
         tabPage->setSplitViewEnabled(true, WithAnimation, tabPage->activeViewContainer()->url());
     } else {
-        activateViewContainerAt(ViewIndex{currentIndex(), !tabPage->primaryViewActive()});
+        tabPage->switchActiveView();
     }
 }
 
@@ -496,7 +488,7 @@ void DolphinTabWidget::detachTab(int index)
     const DolphinTabPage *tabPage = tabPageAt(index);
     args << tabPage->primaryViewContainer()->url().url();
     if (tabPage->splitViewEnabled()) {
-        args << tabPage->secondaryViewContainer()->url().url();
+        args << tabPage->viewContainers().at(1)->url().url();
         args << QStringLiteral("--split");
     }
     args << QStringLiteral("--new-window");
@@ -573,18 +565,12 @@ void DolphinTabWidget::currentTabChanged(int index)
         return;
     }
     if (m_lastViewedTab) {
-        m_lastViewedTab->disconnectNavigators();
         m_lastViewedTab->setActive(false);
-    }
-    if (tabPage->splitViewEnabled() && !m_navigatorsWidget->secondaryUrlNavigator()) {
-        m_navigatorsWidget->createSecondaryUrlNavigator();
     }
     DolphinViewContainer *viewContainer = tabPage->activeViewContainer();
     Q_EMIT activeViewChanged(viewContainer);
     Q_EMIT currentUrlChanged(viewContainer->url());
     tabPage->setActive(true);
-    tabPage->connectNavigators(m_navigatorsWidget);
-    m_navigatorsWidget->setSecondaryNavigatorVisible(tabPage->splitViewEnabled());
     m_lastViewedTab = tabPage;
 }
 
@@ -631,15 +617,13 @@ QString DolphinTabWidget::tabName(DolphinTabPage *tabPage) const
     }
     // clang-format off
     QString name;
-    if (tabPage->splitViewEnabled()) {
-        if (tabPage->primaryViewActive()) {
-            // i18n: %1 is the primary view and %2 the secondary view. For left to right languages the primary view is on the left so we also want it to be on the
-            // left in the tab name. In right to left languages the primary view would be on the right so the tab name should match.
-            name = i18nc("@title:tab Active primary view | (Inactive secondary view)", "%1 | (%2)", tabPage->primaryViewContainer()->caption(), tabPage->secondaryViewContainer()->caption());
+    const auto panes = tabPage->viewContainers();
+    if (panes.size() == 2) {
+        if (tabPage->activeViewContainer() == panes.at(0)) {
+            // i18n: %1 is the active pane, %2 the other one
+            name = i18nc("@title:tab Active primary view | (Inactive secondary view)", "%1 | (%2)", panes.at(0)->caption(), panes.at(1)->caption());
         } else {
-            // i18n: %1 is the primary view and %2 the secondary view. For left to right languages the primary view is on the left so we also want it to be on the
-            // left in the tab name. In right to left languages the primary view would be on the right so the tab name should match.
-            name = i18nc("@title:tab (Inactive primary view) | Active secondary view", "(%1) | %2", tabPage->primaryViewContainer()->caption(), tabPage->secondaryViewContainer()->caption());
+            name = i18nc("@title:tab (Inactive primary view) | Active secondary view", "(%1) | %2", panes.at(0)->caption(), panes.at(1)->caption());
         }
     } else {
         name = tabPage->activeViewContainer()->caption();
@@ -657,7 +641,7 @@ DolphinViewContainer *DolphinTabWidget::viewContainerAt(DolphinTabWidget::ViewIn
     if (!tabPage) {
         return nullptr;
     }
-    return viewIndex.isInPrimaryView ? tabPage->primaryViewContainer() : tabPage->secondaryViewContainer();
+    return tabPage->paneAt(viewIndex.position);
 }
 
 DolphinViewContainer *DolphinTabWidget::activateViewContainerAt(DolphinTabWidget::ViewIndex viewIndex)
@@ -681,12 +665,10 @@ const std::optional<const DolphinTabWidget::ViewIndex> DolphinTabWidget::viewOpe
     // loop over the tabs starting from the current one
     do {
         const auto tabPage = tabPageAt(i);
-        if (tabPage->primaryViewContainer()->url() == directory) {
-            return std::optional(ViewIndex{i, true});
-        }
-
-        if (tabPage->splitViewEnabled() && tabPage->secondaryViewContainer()->url() == directory) {
-            return std::optional(ViewIndex{i, false});
+        for (DolphinViewContainer *pane : tabPage->viewContainers()) {
+            if (pane->url() == directory) {
+                return std::optional(ViewIndex{i, tabPage->positionOf(pane)});
+            }
         }
 
         i = (i + 1) % count();
@@ -718,17 +700,12 @@ const std::optional<const DolphinTabWidget::ViewIndex> DolphinTabWidget::viewSho
     // loop over the tabs starting from the current one
     do {
         const auto tabPage = tabPageAt(i);
-        if (tabPage->primaryViewContainer()->url().isParentOf(item)) {
-            const KFileItem fileItemContainingItem = tabPage->primaryViewContainer()->view()->items().findByUrl(dirContainingItem);
-            if (!fileItemContainingItem.isNull() && tabPage->primaryViewContainer()->view()->isExpanded(fileItemContainingItem)) {
-                return std::optional(ViewIndex{i, true});
-            }
-        }
-
-        if (tabPage->splitViewEnabled() && tabPage->secondaryViewContainer()->url().isParentOf(item)) {
-            const KFileItem fileItemContainingItem = tabPage->secondaryViewContainer()->view()->items().findByUrl(dirContainingItem);
-            if (!fileItemContainingItem.isNull() && tabPage->secondaryViewContainer()->view()->isExpanded(fileItemContainingItem)) {
-                return std::optional(ViewIndex{i, false});
+        for (DolphinViewContainer *pane : tabPage->viewContainers()) {
+            if (pane->url().isParentOf(item)) {
+                const KFileItem fileItemContainingItem = pane->view()->items().findByUrl(dirContainingItem);
+                if (!fileItemContainingItem.isNull() && pane->view()->isExpanded(fileItemContainingItem)) {
+                    return std::optional(ViewIndex{i, tabPage->positionOf(pane)});
+                }
             }
         }
 

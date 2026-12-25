@@ -29,6 +29,7 @@ namespace Admin
 {
 class Bar;
 }
+class DolphinPaneBar;
 class FilterBar;
 class QAction;
 class QGridLayout;
@@ -151,6 +152,9 @@ public:
      *                      this view.
      */
     void connectUrlNavigator(DolphinUrlNavigator *urlNavigator);
+
+    /** Height of the toolbar at the top of the pane. It lies in the top margin, outside the layout. */
+    int paneBarHeight() const;
 
     /**
      * Disconnects the navigator that is currently controlling the view.
@@ -547,6 +551,7 @@ protected:
 
 private:
     QGridLayout *m_topLayout;
+    DolphinPaneBar *m_paneBar;
 
     /**
      * The internal UrlNavigator which is never visible to the user.

@@ -14,8 +14,8 @@
 #include "dolphincontextmenu.h"
 #include "dolphindockwidget.h"
 #include "dolphinmainwindowadaptor.h"
-#include "dolphinnavigatorswidgetaction.h"
 #include "dolphinnewfilemenu.h"
+#include "dolphinpanebar.h"
 #include "dolphinplacesmodelsingleton.h"
 #include "dolphinrecenttabsmenu.h"
 #include "dolphintabpage.h"
@@ -94,6 +94,7 @@
 #include <QSharedPointer>
 #include <QShowEvent>
 #include <QStandardPaths>
+#include <QSystemTrayIcon>
 #include <QTabBar>
 #include <QTimer>
 #include <QToolButton>
@@ -175,9 +176,7 @@ DolphinMainWindow::DolphinMainWindow()
 
     setAcceptDrops(true);
 
-    auto *navigatorsWidgetAction = new DolphinNavigatorsWidgetAction(this);
-    actionCollection()->addAction(QStringLiteral("url_navigators"), navigatorsWidgetAction);
-    m_tabWidget = new DolphinTabWidget(navigatorsWidgetAction, this);
+    m_tabWidget = new DolphinTabWidget(this);
     m_tabWidget->setObjectName("tabWidget");
     connect(m_tabWidget, &DolphinTabWidget::activeViewChanged, this, &DolphinMainWindow::activeViewChanged);
     connect(m_tabWidget, &DolphinTabWidget::tabCountChanged, this, &DolphinMainWindow::tabCountChanged);
@@ -258,8 +257,17 @@ DolphinMainWindow::DolphinMainWindow()
         addHamburgerMenuToToolbar();
     }
 
-    updateAllowedToolbarAreas();
-    updateNavigatorsBackground();
+    moveFolderButtonsToPaneBar();
+    connect(
+        m_tabWidget,
+        &DolphinTabWidget::panesChanged,
+        this,
+        [this] {
+            updateViewActions();
+            updateSplitActions();
+            m_viewTabs->refresh();
+        },
+        Qt::QueuedConnection);
 
     // enable middle-click on back/forward/up to open in a new tab
     auto *middleClickEventFilter = new MiddleClickActionEventFilter(this);
@@ -302,10 +310,7 @@ QVector<DolphinViewContainer *> DolphinMainWindow::viewContainers() const
     for (int i = 0; i < m_tabWidget->count(); ++i) {
         DolphinTabPage *tabPage = m_tabWidget->tabPageAt(i);
 
-        viewContainers << tabPage->primaryViewContainer();
-        if (tabPage->splitViewEnabled()) {
-            viewContainers << tabPage->secondaryViewContainer();
-        }
+        viewContainers << tabPage->viewContainers();
     }
     return viewContainers;
 }
@@ -327,9 +332,9 @@ void DolphinMainWindow::foldWindowTabs()
                 continue;
             }
             others << page;
-            folders << page->primaryViewContainer()->url();
-            if (page->splitViewEnabled()) {
-                folders << page->secondaryViewContainer()->url();
+            const auto panes = page->viewContainers();
+            for (const DolphinViewContainer *pane : panes) {
+                folders << pane->url();
             }
         }
         for (DolphinTabPage *page : std::as_const(others)) {
@@ -443,6 +448,7 @@ void DolphinMainWindow::openFiles(const QStringList &files, bool splitView)
 
 void DolphinMainWindow::activateWindow(const QString &activationToken)
 {
+    showFromTray();
     window()->setAttribute(Qt::WA_NativeWindow, true);
 
     if (KWindowSystem::isPlatformWayland()) {
@@ -737,8 +743,69 @@ void DolphinMainWindow::showEvent(QShowEvent *event)
     }
 }
 
+bool DolphinMainWindow::closesToTray() const
+{
+    // Quitting and the end of the session really close. So does closing one of several windows:
+    // only the last one stays behind, in the tray.
+    return !m_quitting && !qApp->isSavingSession() && GeneralSettings::closeToTray() && QSystemTrayIcon::isSystemTrayAvailable()
+        && Dolphin::dolphinGuiInstances(QString()).isEmpty();
+}
+
+void DolphinMainWindow::hideToTray()
+{
+    if (!m_trayIcon) {
+        m_trayIcon = new QSystemTrayIcon(qApp->windowIcon(), this);
+        m_trayIcon->setToolTip(QGuiApplication::applicationDisplayName());
+        auto menu = new QMenu(this);
+        menu->addAction(QIcon::fromTheme(QStringLiteral("window")),
+                        i18nc("@action:inmenu %1 is the name of the application", "Open %1", QGuiApplication::applicationDisplayName()),
+                        this,
+                        [this] {
+                            showFromTray();
+                        });
+        menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), i18nc("@action:inmenu", "Quit"), this, &DolphinMainWindow::quit);
+        m_trayIcon->setContextMenu(menu);
+        connect(m_trayIcon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+            if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
+                showFromTray();
+            }
+        });
+    }
+    if (GeneralSettings::rememberOpenedTabs() && m_sessionSaveTimer) {
+        m_sessionSaveTimer->stop(); // now rather than later
+        slotSaveSession();
+    }
+    GeneralSettings::self()->save();
+    // Other windows, such as that of a file's properties, may close while this one is away
+    qApp->setQuitOnLastWindowClosed(false);
+    m_trayIcon->show();
+    hide();
+}
+
+void DolphinMainWindow::showFromTray()
+{
+    if (!isInTray()) {
+        return;
+    }
+    show();
+    qApp->setQuitOnLastWindowClosed(true);
+    m_trayIcon->hide();
+    raise();
+    QWidget::activateWindow();
+}
+
+bool DolphinMainWindow::isInTray()
+{
+    return m_trayIcon && m_trayIcon->isVisible();
+}
+
 void DolphinMainWindow::closeEvent(QCloseEvent *event)
 {
+    if (closesToTray()) {
+        event->ignore();
+        hideToTray();
+        return;
+    }
     // Find out if Dolphin is closed directly by the user or
     // by the session manager because the session is closed
     bool closedByUser = true;
@@ -889,11 +956,7 @@ void DolphinMainWindow::slotSaveSession()
 
 void DolphinMainWindow::slotClickViewBackground()
 {
-    auto navigators = static_cast<DolphinNavigatorsWidgetAction *>(actionCollection()->action(QStringLiteral("url_navigators")));
-    // clang-format off
-    KUrlNavigator *navigator =
-        m_tabWidget->currentTabPage()->primaryViewActive() ? navigators->primaryUrlNavigator() : navigators->secondaryUrlNavigator();
-    // clang-format on
+    KUrlNavigator *navigator = m_activeViewContainer->urlNavigator();
 
     if (navigator->isUrlEditable() && !GeneralSettings::editableUrl()) {
         navigator->setUrlEditable(false);
@@ -969,7 +1032,14 @@ void DolphinMainWindow::createFile()
 
 void DolphinMainWindow::quit()
 {
-    close();
+    const bool wasInTray = isInTray();
+    showFromTray(); // so that a question about quitting can be seen
+    m_quitting = true;
+    if (!close()) {
+        m_quitting = false; // the question was answered with "no"
+    } else if (wasInTray) {
+        qApp->quit();
+    }
 }
 
 void DolphinMainWindow::showErrorMessage(const QString &message)
@@ -1201,17 +1271,38 @@ void DolphinMainWindow::invertSelection()
 
 void DolphinMainWindow::toggleSplitView()
 {
+    DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
+    if (tabPage->splitViewEnabled()) {
+        closePane(paneToClose());
+        return;
+    }
+
     QUrl newSplitViewUrl;
     const KFileItemList list = m_activeViewContainer->view()->selectedItems();
     if (list.count() == 1) {
         const KFileItem &item = list.first();
         newSplitViewUrl = DolphinView::openItemAsFolderUrl(item);
     }
+    tabPage->setSplitViewEnabled(true, WithAnimation, newSplitViewUrl);
+}
 
-    DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
-    tabPage->setSplitViewEnabled(!tabPage->splitViewEnabled(), WithAnimation, newSplitViewUrl);
-    m_tabWidget->updateTabName(m_tabWidget->indexOf(tabPage));
-    updateViewActions();
+DolphinViewContainer *DolphinMainWindow::paneToClose() const
+{
+    const DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
+    using Choice = GeneralSettings::EnumCloseSplitViewChoice;
+    switch (GeneralSettings::closeSplitViewChoice()) {
+    case Choice::ActiveView:
+        return tabPage->activeViewContainer();
+    case Choice::InactiveView:
+        return tabPage->inactiveViewContainer();
+    default:
+        return tabPage->viewContainers().constLast();
+    }
+}
+
+void DolphinMainWindow::closePane(DolphinViewContainer *container)
+{
+    m_tabWidget->currentTabPage()->closePane(container);
 }
 
 void DolphinMainWindow::popoutSplitView()
@@ -1219,23 +1310,9 @@ void DolphinMainWindow::popoutSplitView()
     DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
     if (!tabPage->splitViewEnabled())
         return;
-    using Choice = GeneralSettings::EnumCloseSplitViewChoice;
-    switch (GeneralSettings::closeSplitViewChoice()) {
-    case Choice::ActiveView:
-        openNewWindow(tabPage->activeViewContainer()->url());
-        break;
-    case Choice::InactiveView:
-        openNewWindow(tabPage->inactiveViewContainer()->url());
-        break;
-    case Choice::RightView:
-        openNewWindow(tabPage->secondaryViewContainer()->url());
-        break;
-    default:
-        Q_UNREACHABLE();
-    }
-
-    tabPage->setSplitViewEnabled(false, WithAnimation);
-    updateSplitActions();
+    DolphinViewContainer *pane = paneToClose();
+    openNewWindow(pane->url());
+    closePane(pane);
 }
 
 void DolphinMainWindow::moveSplitViewToTabs()
@@ -1253,8 +1330,11 @@ void DolphinMainWindow::moveSplitViewToTabs()
 void DolphinMainWindow::toggleSplitStash()
 {
     DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
-    tabPage->setSplitViewEnabled(false, WithAnimation);
-    tabPage->setSplitViewEnabled(true, WithAnimation, QUrl("stash:/"));
+    if (tabPage->splitViewEnabled()) {
+        tabPage->inactiveViewContainer()->setUrl(QUrl("stash:/"));
+    } else {
+        tabPage->setSplitViewEnabled(true, WithAnimation, QUrl("stash:/"));
+    }
 }
 
 void DolphinMainWindow::copyToInactiveSplitView()
@@ -1765,6 +1845,7 @@ void DolphinMainWindow::updateHamburgerMenu()
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::SwitchApplicationLanguage)));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::KeyBindings)));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::ConfigureToolbars)));
+    configureMenu->addAction(ac->action(QStringLiteral("configure_pane_toolbar")));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::Preferences)));
     hamburgerMenu->hideActionsOf(configureMenu);
 }
@@ -1807,11 +1888,7 @@ void DolphinMainWindow::activeViewChanged(DolphinViewContainer *viewContainer)
         oldViewContainer->disconnect(this);
         oldViewContainer->view()->disconnect(this);
         oldViewContainer->urlNavigatorInternalWithHistory()->disconnect(this);
-        auto navigators = static_cast<DolphinNavigatorsWidgetAction *>(actionCollection()->action(QStringLiteral("url_navigators")));
-        navigators->primaryUrlNavigator()->disconnect(this);
-        if (auto secondaryUrlNavigator = navigators->secondaryUrlNavigator()) {
-            secondaryUrlNavigator->disconnect(this);
-        }
+        oldViewContainer->urlNavigator()->disconnect(this);
         // The two connections below have the menu as their sender, so they are removed
         // this way round. Disconnecting the container as a sender left them in place.
         m_diskSpaceUsageMenu->disconnect(oldViewContainer);
@@ -1991,7 +2068,7 @@ void DolphinMainWindow::setupActions()
                                  "the whole window instead."));
 
     QAction *quitAction = KStandardAction::quit(this, &DolphinMainWindow::quit, actionCollection());
-    quitAction->setWhatsThis(i18nc("@info:whatsthis quit", "This closes this window."));
+    quitAction->setWhatsThis(i18nc("@info:whatsthis quit", "This closes this window and does not leave it in the system tray."));
 
     // setup 'Edit' menu
     KStandardAction::undo(this, &DolphinMainWindow::undo, actionCollection());
@@ -2174,12 +2251,55 @@ void DolphinMainWindow::setupActions()
     m_splitViewMenuAction = actionCollection()->addAction(QStringLiteral("split_view_menu"));
 
     m_splitViewAction->setWhatsThis(xi18nc("@info:whatsthis split",
-                                           "<para>This presents "
-                                           "a second view side-by-side with the current view, so you can see "
-                                           "the contents of two folders at once and easily move items between "
-                                           "them.</para><para>The view that is not \"in focus\" will be dimmed. "
-                                           "</para>Click this button again to close one of the views."));
-    m_splitViewMenuAction->setWhatsThis(m_splitViewAction->whatsThis());
+                                           "<para>Chooses how many panes there are and how they are arranged: "
+                                           "one, two side by side, two on top of each other, or four.</para>"));
+    m_splitViewAction->setIconText(i18nc("@action:intoolbar Arrangement of panes", "Layout"));
+    m_splitViewAction->setText(i18nc("@action Name in configuration dialogs", "Pane Layout"));
+    m_splitViewAction->setPopupMode(QToolButton::InstantPopup);
+
+    auto layouts = new QActionGroup(this);
+    const auto addLayout = [this, layouts](const QString &name, DolphinPaneBar::Symbol symbol, const QString &text, DolphinTabPage::Layout layout) {
+        QAction *action = actionCollection()->addAction(name);
+        action->setIcon(DolphinPaneBar::icon(symbol));
+        action->setText(text);
+        action->setCheckable(true);
+        action->setData(int(layout));
+        layouts->addAction(action);
+        m_splitViewAction->addAction(action);
+        connect(action, &QAction::triggered, this, [this, layout] {
+            m_tabWidget->currentTabPage()->setLayoutMode(layout);
+        });
+    };
+    addLayout(QStringLiteral("layout_single"), DolphinPaneBar::Symbol::OnePane, i18nc("@action:inmenu", "One Pane"), DolphinTabPage::Single);
+    addLayout(QStringLiteral("layout_side_by_side"), DolphinPaneBar::Symbol::SideBySide, i18nc("@action:inmenu", "Side by Side"), DolphinTabPage::SideBySide);
+    addLayout(QStringLiteral("layout_stacked"), DolphinPaneBar::Symbol::Stacked, i18nc("@action:inmenu", "Stacked"), DolphinTabPage::Stacked);
+    addLayout(QStringLiteral("layout_four"), DolphinPaneBar::Symbol::FourPanes, i18nc("@action:inmenu", "Four Panes"), DolphinTabPage::Four);
+    m_splitViewAction->addSeparator();
+
+    const auto addSwap = [this](const QString &name, DolphinPaneBar::Symbol symbol, const QString &text, Qt::Orientation direction) {
+        QAction *action = actionCollection()->addAction(name);
+        action->setIcon(DolphinPaneBar::icon(symbol));
+        action->setText(text);
+        connect(action, &QAction::triggered, this, [this, direction] {
+            m_tabWidget->currentTabPage()->swapPanes(direction);
+        });
+    };
+    addSwap(QStringLiteral("swap_panes_horizontally"), DolphinPaneBar::Symbol::SwapLeftRight, i18nc("@action", "Swap Left and Right"), Qt::Horizontal);
+    addSwap(QStringLiteral("swap_panes_vertically"), DolphinPaneBar::Symbol::SwapTopBottom, i18nc("@action", "Swap Top and Bottom"), Qt::Vertical);
+
+    QAction *closePaneAction = actionCollection()->addAction(QStringLiteral("close_pane"));
+    closePaneAction->setIcon(DolphinPaneBar::icon(DolphinPaneBar::Symbol::ClosePane));
+    closePaneAction->setText(i18nc("@action", "Close Pane"));
+    connect(closePaneAction, &QAction::triggered, this, [this] {
+        closePane(m_activeViewContainer);
+    });
+
+    QAction *configurePaneBar = actionCollection()->addAction(QStringLiteral("configure_pane_toolbar"));
+    configurePaneBar->setIcon(QIcon::fromTheme(QStringLiteral("configure-toolbars")));
+    configurePaneBar->setText(i18nc("@action", "Configure Pane Toolbar…"));
+    connect(configurePaneBar, &QAction::triggered, this, [this] {
+        DolphinPaneBar::configure(this);
+    });
 
     // only set it for the menu version
     actionCollection()->setDefaultShortcut(m_splitViewMenuAction, Qt::Key_F3);
@@ -2201,6 +2321,8 @@ void DolphinMainWindow::setupActions()
     popoutSplit->setIcon(QIcon::fromTheme(QStringLiteral("window-new")));
     actionCollection()->setDefaultShortcut(popoutSplit, Qt::SHIFT | Qt::Key_F3);
     connect(popoutSplit, &QAction::triggered, this, &DolphinMainWindow::popoutSplitView);
+    m_splitViewAction->addAction(moveToNewTabsSplit);
+    m_splitViewAction->addAction(popoutSplit);
 
     QAction *stashSplit = actionCollection()->addAction(QStringLiteral("split_stash"));
     actionCollection()->setDefaultShortcut(stashSplit, Qt::CTRL | Qt::Key_S);
@@ -2712,13 +2834,20 @@ void DolphinMainWindow::setupDockWidgets()
     ViewTabs::Host host;
     host.view = [this](int side) -> QWidget * {
         DolphinTabPage *page = m_tabWidget->currentTabPage();
-        if (!page) {
-            return nullptr;
+        return page ? page->paneAt(side) : nullptr;
+    };
+    host.otherSide = [this](int side) {
+        // The pane beside this one, else the one above or below it, else a new one.
+        DolphinTabPage *page = m_tabWidget->currentTabPage();
+        for (const int other : {side ^ 1, side ^ 2, side ^ 3}) {
+            if (page && page->paneAt(other)) {
+                return other;
+            }
         }
-        if (side == 0) {
-            return page->primaryViewContainer();
-        }
-        return page->splitViewEnabled() ? page->secondaryViewContainer() : nullptr;
+        return side == 0 ? 1 : 0;
+    };
+    host.topHeight = [](QWidget *view) {
+        return static_cast<DolphinViewContainer *>(view)->paneBarHeight();
     };
     host.url = [](QWidget *view) {
         return static_cast<DolphinViewContainer *>(view)->url();
@@ -2764,25 +2893,16 @@ void DolphinMainWindow::setupDockWidgets()
     };
     host.activeSide = [this] {
         DolphinTabPage *page = m_tabWidget->currentTabPage();
-        return page && page->splitViewEnabled() && !page->primaryViewActive() ? 1 : 0;
+        return page ? std::max(0, page->positionOf(page->activeViewContainer())) : 0;
     };
     host.split = [this] {
         toggleSplitView();
     };
     host.closeSide = [this](int side) {
         DolphinTabPage *page = m_tabWidget->currentTabPage();
-        if (!page || !page->splitViewEnabled()) {
-            return;
+        if (page && page->paneAt(side)) {
+            closePane(page->paneAt(side));
         }
-        // Close it the way the toolbar's Close button would, but always this side,
-        // whatever "close split view" is set to.
-        (side == 0 ? page->primaryViewContainer() : page->secondaryViewContainer())->setActive(true);
-        const auto choice = GeneralSettings::closeSplitViewChoice();
-        GeneralSettings::setCloseSplitViewChoice(GeneralSettings::EnumCloseSplitViewChoice::ActiveView);
-        page->setSplitViewEnabled(false, WithAnimation);
-        GeneralSettings::setCloseSplitViewChoice(choice);
-        m_tabWidget->updateTabName(m_tabWidget->indexOf(page));
-        updateViewActions();
     };
     host.activate = [](QWidget *view) {
         static_cast<DolphinViewContainer *>(view)->setActive(true);
@@ -3019,11 +3139,7 @@ void DolphinMainWindow::updateFileAndEditActions()
         DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
         KFileItem capabilitiesDestination;
 
-        if (tabPage->primaryViewActive()) {
-            capabilitiesDestination = tabPage->secondaryViewContainer()->rootItem();
-        } else {
-            capabilitiesDestination = tabPage->primaryViewContainer()->rootItem();
-        }
+        capabilitiesDestination = tabPage->inactiveViewContainer()->rootItem();
 
         const auto destUrl = capabilitiesDestination.url();
         const bool allNotTargetOrigin = std::all_of(list.cbegin(), list.cend(), [destUrl](const KFileItem &item) {
@@ -3144,9 +3260,7 @@ void DolphinMainWindow::connectViewSignals(DolphinViewContainer *container)
     connect(container->urlNavigatorInternalWithHistory(), &KUrlNavigator::urlChanged, this, &DolphinMainWindow::changeUrl);
     connect(container->urlNavigatorInternalWithHistory(), &KUrlNavigator::historyChanged, this, &DolphinMainWindow::updateHistory);
 
-    auto navigators = static_cast<DolphinNavigatorsWidgetAction *>(actionCollection()->action(QStringLiteral("url_navigators")));
-    const KUrlNavigator *navigator =
-        m_tabWidget->currentTabPage()->primaryViewActive() ? navigators->primaryUrlNavigator() : navigators->secondaryUrlNavigator();
+    const KUrlNavigator *navigator = container->urlNavigator();
 
     QAction *editableLocactionAction = actionCollection()->action(QStringLiteral("editable_location"));
     editableLocactionAction->setChecked(navigator->isUrlEditable());
@@ -3163,123 +3277,33 @@ void DolphinMainWindow::connectViewSignals(DolphinViewContainer *container)
 
 void DolphinMainWindow::updateSplitActions()
 {
-    QAction *moveToTabsAction = actionCollection()->action(QStringLiteral("move_to_tabs_split_view"));
-    QAction *popoutSplitAction = actionCollection()->action(QStringLiteral("popout_split_view"));
-
-    auto setActionPopupMode = [this](KActionMenu *action, QToolButton::ToolButtonPopupMode popupMode) {
-        action->setPopupMode(popupMode);
-        if (auto *buttonForAction = qobject_cast<QToolButton *>(toolBar()->widgetForAction(action))) {
-            buttonForAction->setPopupMode(popupMode);
-        }
-    };
-
     const DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
-    if (tabPage->splitViewEnabled()) {
-        using Choice = GeneralSettings::EnumCloseSplitViewChoice;
-        switch (GeneralSettings::closeSplitViewChoice()) {
-        case Choice::ActiveView:
-            if (tabPage->primaryViewActive()) {
-                m_splitViewAction->setIconText(i18nc("@action:intoolbar Close left view", "Close"));
-                m_splitViewAction->setText(i18nc("@action Split view name in configuration dialogs", "Split View: Close Left Pane"));
-                m_splitViewAction->setToolTip(i18nc("@info View refer here to split view", "Close Left View"));
-                m_splitViewAction->setIcon(QIcon::fromTheme(QStringLiteral("view-left-close")));
-                m_splitViewMenuAction->setText(i18nc("@action:inmenu View refer here to split view", "Close Left View"));
+    const bool split = tabPage->splitViewEnabled();
+    const DolphinTabPage::Layout layout = tabPage->layoutMode();
 
-                popoutSplitAction->setText(i18nc("@action:intoolbar Move left split view to a new window", "Pop out Left View"));
-                popoutSplitAction->setToolTip(i18nc("@info View refer here to split view", "Move left split view to a new window"));
-            } else {
-                m_splitViewAction->setIconText(i18nc("@action:intoolbar Close right view", "Close"));
-                m_splitViewAction->setText(i18nc("@action Split view name in configuration dialogs", "Split View: Close Right Pane"));
-                m_splitViewAction->setToolTip(i18nc("@info View refer here to split view", "Close Right View"));
-                m_splitViewAction->setIcon(QIcon::fromTheme(QStringLiteral("view-right-close")));
-                m_splitViewMenuAction->setText(i18nc("@action:inmenu View refer here to split view", "Close Right View"));
-
-                popoutSplitAction->setText(i18nc("@action:intoolbar Move right split view to a new window", "Pop out Right View"));
-                popoutSplitAction->setToolTip(i18nc("@info View refer here to split view", "Move right split view to a new window"));
-            }
-            break;
-        case Choice::InactiveView:
-            if (!tabPage->primaryViewActive()) {
-                m_splitViewAction->setIconText(i18nc("@action:intoolbar Close left view", "Close"));
-                m_splitViewAction->setText(i18nc("@action Split view name in configuration dialogs", "Split View: Close Left Pane"));
-                m_splitViewAction->setToolTip(i18nc("@info View refer here to split view", "Close Left View"));
-                m_splitViewAction->setIcon(QIcon::fromTheme(QStringLiteral("view-left-close")));
-                m_splitViewMenuAction->setText(i18nc("@action:inmenu View refer here to split view", "Close Left View"));
-
-                popoutSplitAction->setText(i18nc("@action:intoolbar Move left split view to a new window", "Pop out Left View"));
-                popoutSplitAction->setToolTip(i18nc("@info View refer here to split view", "Move left split view to a new window"));
-            } else {
-                m_splitViewAction->setIconText(i18nc("@action:intoolbar Close right view", "Close"));
-                m_splitViewAction->setText(i18nc("@action Split view name in configuration dialogs", "Split View: Close Right Pane"));
-                m_splitViewAction->setToolTip(i18nc("@info View refer here to split view", "Close Right View"));
-                m_splitViewAction->setIcon(QIcon::fromTheme(QStringLiteral("view-right-close")));
-                m_splitViewMenuAction->setText(i18nc("@action:inmenu View refer here to split view", "Close Right View"));
-
-                popoutSplitAction->setText(i18nc("@action:intoolbar Move right split view to a new window", "Pop out Right View"));
-                popoutSplitAction->setToolTip(i18nc("@info View refer here to split view", "Move right split view to a new window"));
-            }
-            break;
-        case Choice::RightView:
-            m_splitViewAction->setIconText(i18nc("@action:intoolbar Close right view", "Close"));
-            m_splitViewAction->setText(i18nc("@action Split view name in configuration dialogs", "Split View: Close Right Pane"));
-            m_splitViewAction->setToolTip(i18nc("@info View refer here to split view", "Close Right View"));
-            m_splitViewAction->setIcon(QIcon::fromTheme(QStringLiteral("view-right-close")));
-            m_splitViewMenuAction->setText(i18nc("@action:inmenu View refer here to split view", "Close Right View"));
-
-            popoutSplitAction->setText(i18nc("@action:intoolbar Move right split view to a new window", "Pop out Right View"));
-            popoutSplitAction->setToolTip(i18nc("@info View refer here to split view", "Move right split view to a new window"));
-            break;
-        default:
-            Q_UNREACHABLE();
-        }
-        moveToTabsAction->setEnabled(true);
-        popoutSplitAction->setEnabled(true);
-
-        if (!m_splitViewAction->menu()) {
-            setActionPopupMode(m_splitViewAction, QToolButton::MenuButtonPopup);
-            m_splitViewAction->setMenu(new QMenu(this));
-            m_splitViewAction->addAction(moveToTabsAction);
-            m_splitViewAction->addAction(popoutSplitAction);
-        }
-    } else {
-        m_splitViewAction->setIconText(i18nc("@action:intoolbar Split view", "Split"));
-        m_splitViewAction->setText(i18nc("@action Split view name in configuration dialogs", "Split View"));
-        m_splitViewMenuAction->setText(m_splitViewAction->iconText());
-        m_splitViewAction->setToolTip(i18nc("@info", "Split view"));
-        m_splitViewAction->setIcon(QIcon::fromTheme(QStringLiteral("view-split-left-right")));
-        popoutSplitAction->setText(i18nc("@action:intoolbar Move view in focus to a new window", "Pop out"));
-        moveToTabsAction->setEnabled(false);
-        popoutSplitAction->setEnabled(false);
-        if (m_splitViewAction->menu()) {
-            m_splitViewAction->removeAction(popoutSplitAction);
-            m_splitViewAction->menu()->deleteLater();
-            m_splitViewAction->setMenu(nullptr);
-            setActionPopupMode(m_splitViewAction, QToolButton::DelayedPopup);
+    QIcon icon;
+    for (const char *name : {"layout_single", "layout_side_by_side", "layout_stacked", "layout_four"}) {
+        QAction *action = actionCollection()->action(QString::fromLatin1(name));
+        const bool current = action->data().toInt() == layout;
+        action->setChecked(current);
+        if (current) {
+            icon = action->icon();
         }
     }
+    m_splitViewAction->setIcon(icon);
+    m_splitViewAction->setToolTip(i18nc("@info:tooltip", "Pane layout"));
 
-    // Update state from toolbar action
-    m_splitViewMenuAction->setToolTip(m_splitViewAction->toolTip());
-    m_splitViewMenuAction->setIcon(m_splitViewAction->icon());
-}
+    actionCollection()->action(QStringLiteral("move_to_tabs_split_view"))->setEnabled(split);
+    QAction *popout = actionCollection()->action(QStringLiteral("popout_split_view"));
+    popout->setText(i18nc("@action:intoolbar Move a pane to a new window", "Pop out Pane"));
+    popout->setEnabled(split);
+    actionCollection()->action(QStringLiteral("close_pane"))->setEnabled(split);
+    actionCollection()->action(QStringLiteral("swap_panes_horizontally"))->setEnabled(tabPage->canSwap(Qt::Horizontal));
+    actionCollection()->action(QStringLiteral("swap_panes_vertically"))->setEnabled(tabPage->canSwap(Qt::Vertical));
 
-void DolphinMainWindow::updateAllowedToolbarAreas()
-{
-    auto navigators = static_cast<DolphinNavigatorsWidgetAction *>(actionCollection()->action(QStringLiteral("url_navigators")));
-    if (toolBar()->actions().contains(navigators)) {
-        toolBar()->setAllowedAreas(Qt::TopToolBarArea | Qt::BottomToolBarArea);
-        if (toolBarArea(toolBar()) == Qt::LeftToolBarArea || toolBarArea(toolBar()) == Qt::RightToolBarArea) {
-            addToolBar(Qt::TopToolBarArea, toolBar());
-        }
-    } else {
-        toolBar()->setAllowedAreas(Qt::AllToolBarAreas);
-    }
-}
-
-void DolphinMainWindow::updateNavigatorsBackground()
-{
-    auto navigators = static_cast<DolphinNavigatorsWidgetAction *>(actionCollection()->action(QStringLiteral("url_navigators")));
-    navigators->setBackgroundEnabled(navigators->isInToolbar());
+    m_splitViewMenuAction->setText(split ? i18nc("@action:inmenu", "Close Pane") : i18nc("@action:inmenu", "Split View"));
+    m_splitViewMenuAction->setIcon(QIcon::fromTheme(split ? QStringLiteral("view-right-close") : QStringLiteral("view-split-left-right")));
+    m_splitViewMenuAction->setToolTip(m_splitViewMenuAction->text());
 }
 
 bool DolphinMainWindow::isKompareInstalled() const
@@ -3427,6 +3451,50 @@ bool DolphinMainWindow::addHamburgerMenuToToolbar()
     // whenever this method is removed (maybe in the year ~2026).
 }
 
+// Folder buttons live on the toolbar of each pane. A main toolbar which was set up before
+// that was so still has them, so they are moved over once. Everything else stays.
+void DolphinMainWindow::moveFolderButtonsToPaneBar()
+{
+    KConfigGroup state = KSharedConfig::openStateConfig()->group(QStringLiteral("PaneToolbar"));
+    if (state.readEntry("MainToolbarMoved", false)) {
+        return;
+    }
+    state.writeEntry("MainToolbarMoved", true);
+
+    QDomDocument document = KXMLGUIClient::domDocument();
+    QDomElement toolbar = document.documentElement().firstChildElement(QStringLiteral("ToolBar"));
+    while (!toolbar.isNull() && toolbar.attribute(QStringLiteral("name")) != QLatin1String("mainToolBar")) {
+        toolbar = toolbar.nextSiblingElement(QStringLiteral("ToolBar"));
+    }
+
+    const QStringList available = DolphinPaneBar::availableItems();
+    QStringList paneItems = DolphinPaneBar::items();
+    bool moved = false;
+    QDomElement action = toolbar.firstChildElement(QStringLiteral("Action"));
+    while (!action.isNull()) {
+        const QDomElement next = action.nextSiblingElement(QStringLiteral("Action"));
+        const QString name = action.attribute(QStringLiteral("name"));
+        const bool forPanes = name == QLatin1String("url_navigators") || (available.contains(name) && name != QLatin1String("|"));
+        if (forPanes) {
+            toolbar.removeChild(action);
+            moved = true;
+            // The view mode buttons do what the view menu did, and the location bar is there
+            if (name != QLatin1String("url_navigators") && name != QLatin1String("view_settings") && !paneItems.contains(name)) {
+                const int before = paneItems.indexOf(QStringLiteral("close_pane"));
+                paneItems.insert(before < 0 ? paneItems.size() : before, name);
+            }
+        }
+        action = next;
+    }
+    if (!moved) {
+        return;
+    }
+    DolphinPaneBar::setItems(paneItems);
+    KXMLGUIFactory::saveConfigFile(document, xmlFile());
+    reloadXML();
+    createGUI();
+}
+
 // Set a sane initial window size
 QSize DolphinMainWindow::sizeHint() const
 {
@@ -3438,12 +3506,6 @@ void DolphinMainWindow::saveNewToolbarConfig()
     KXmlGuiWindow::saveNewToolbarConfig(); // Applies the new config. This has to be called first
                                            // because the rest of this method decides things
                                            // based on the new config.
-    auto navigators = static_cast<DolphinNavigatorsWidgetAction *>(actionCollection()->action(QStringLiteral("url_navigators")));
-
-    m_tabWidget->currentTabPage()->insertNavigatorsWidget(navigators);
-
-    updateAllowedToolbarAreas();
-    updateNavigatorsBackground();
     (static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu))))->hideActionsOf(toolBar());
 }
 

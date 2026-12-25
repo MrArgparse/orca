@@ -2,7 +2,7 @@
 
 # Orca
 
-My fork of [Dolphin](https://apps.kde.org/dolphin/), KDE's file manager, based on version 26.12.0. It has the things I kept missing: tabs for each side of a split view, and a way to color and mark folders.
+My fork of [Dolphin](https://apps.kde.org/dolphin/), KDE's file manager, based on version 26.12.0. It has the things I kept missing: up to four panes with their own tabs, and a way to color and mark folders.
 
 This is a personal project, not affiliated with or supported by KDE. Please report problems with it here, not on KDE's bug tracker.
 
@@ -10,12 +10,21 @@ This is a personal project, not affiliated with or supported by KDE. Please repo
 
 ## What's different
 
-### Tabs for each side of the split
+### Up to four panes
 
-Each side of a split view has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in the panels menu and choose left or right.
+A window can be split side by side, stacked, or into four. Pick the layout with the first button on the main toolbar; F3 still splits and closes.
+
+- Each pane has its own toolbar with the view modes, Back, Forward, Up, the location bar, search and a close button. Right-click it and choose **Configure Pane Toolbar** to add or remove buttons. Cut, copy, paste and New Folder are among the ones you can add.
+- The ⇆ and ⇅ buttons swap panes. A pane takes its tabs, history and selection with it.
+- Closing one of four leaves one tall pane and two stacked ones.
+- The main toolbar keeps what applies to the whole window. If you had folder buttons on it, they move to the pane toolbar the first time.
+
+### Tabs for each pane
+
+Each pane has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in the panels menu and choose left or right.
 
 - Switching tabs doesn't reload the folder, and your selection and scroll position stay put.
-- Right-click a tab to pin, lock, rename, color or duplicate it, move it to the other side, or detach it.
+- Right-click a tab to pin, lock, rename, color or duplicate it, move it to another pane, or detach it.
 - A locked tab keeps its folder. Opening another folder from it opens a new tab.
 - Select several tabs with Ctrl or Shift to move, sort or close them together.
 - Folders opened from other programs go to a new tab on the active side instead of undoing your split. This needs the setting that opens new folders in tabs.
@@ -39,8 +48,13 @@ Press Ctrl+F in any folder and type. Orca keeps its own list of file names, so r
 - Add the folders you search most under **Configure Orca → Search**. Their lists are saved, and changes are picked up while Orca is running. Any other folder is scanned when you search it.
 - The **Filter** button has Match case, Match whole words, Match path, Regular expression, a file type and a date.
 - Words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path.
-- On network shares, changes made from other computers are only found by rescanning. You can have a folder rescanned every so often.
+- Changes made on this computer are picked up, by Orca or any other program, as long as Orca is running.
+- On network shares, changes made from other computers are only found by rescanning. A folder you haven't added is rescanned each time you open search in it. An added one can be rescanned every so often.
 - Searching in file contents still reads the files, and starts when you press Enter. It is faster with `ripgrep`, and `ripgrep-all` adds PDFs, documents and subtitles.
+
+### Closing to the tray
+
+Closing the last window leaves Orca in the system tray, so it keeps noticing changes to your folders. Click the icon, or start Orca again, to get the window back. **Quit** in the icon's menu, or Ctrl+Q, ends it. You can turn this off under **Configure Orca → Interface**, on the Folders & Tabs page. Orca doesn't start by itself when you log in.
 
 ### Tags on several items
 

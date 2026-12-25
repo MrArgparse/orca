@@ -417,6 +417,8 @@ private:
     int m_startX = 0;
 };
 
+constexpr const char *SettingsGroups[] = {"Left/", "Right/", "BottomLeft/", "BottomRight/"};
+
 bool sameFolder(const QUrl &a, const QUrl &b)
 {
     return a.matches(b, QUrl::StripTrailingSlash);
@@ -468,9 +470,9 @@ void ViewTabs::load()
         }
         return;
     }
-    for (int side = 0; side < 2; ++side) {
+    for (int side = 0; side < SideCount; ++side) {
         Side &s = m_side[side];
-        const QString group = side == 0 ? QStringLiteral("Left/") : QStringLiteral("Right/");
+        const QString group = QString::fromLatin1(SettingsGroups[side]);
         s.width = m_settings->value(group + QStringLiteral("Width"), 200).toInt();
         const QByteArray json = m_settings->value(group + QStringLiteral("Tabs")).toByteArray();
         const QJsonArray array = QJsonDocument::fromJson(json).array();
@@ -512,9 +514,9 @@ void ViewTabs::save()
     if (!m_persist) {
         return;
     }
-    for (int side = 0; side < 2; ++side) {
+    for (int side = 0; side < SideCount; ++side) {
         const Side &s = m_side[side];
-        const QString group = side == 0 ? QStringLiteral("Left/") : QStringLiteral("Right/");
+        const QString group = QString::fromLatin1(SettingsGroups[side]);
         QJsonArray array;
         for (const Tab &tab : s.tabs) {
             array << toJson(tab);
@@ -539,15 +541,20 @@ void ViewTabs::later()
 
 void ViewTabs::refresh()
 {
-    followClosedSide();
-    update(0);
-    update(1);
+    followPanes();
+    for (int side = 0; side < SideCount; ++side) {
+        update(side);
+    }
     frameActiveSide();
 }
 
 bool ViewTabs::isSplit() const
 {
-    return m_host.view(0) && m_host.view(1);
+    int views = 0;
+    for (int side = 0; side < SideCount; ++side) {
+        views += m_host.view(side) ? 1 : 0;
+    }
+    return views > 1;
 }
 
 bool ViewTabs::canClose(int side) const
@@ -555,39 +562,72 @@ bool ViewTabs::canClose(int side) const
     return m_side[side].tabs.size() > 1 || isSplit();
 }
 
-// When the left view is closed, the right one takes its place: its tabs go with it.
-// The closed side's tabs are kept for the next split, as when the right one is closed.
-void ViewTabs::followClosedSide()
+void ViewTabs::setTabMargins(QWidget *view, const QMargins &margins) const
 {
-    Side &left = m_side[0];
-    Side &right = m_side[1];
-    QWidget *view = m_host.view(0);
-    if (m_host.view(1) || !view || !right.host || right.host != view) {
+    const QMargins wanted = margins + QMargins(0, m_host.topHeight ? m_host.topHeight(view) : 0, 0, 0);
+    if (view->contentsMargins() != wanted) {
+        view->setContentsMargins(wanted);
+    }
+}
+
+// Panes get new places when they are swapped, when another one closes and when the layout
+// changes. Their tabs go along. Those of a closed pane are kept for the next one opened.
+void ViewTabs::followPanes()
+{
+    int target[SideCount]; // where the data of each side belongs now
+    bool taken[SideCount] = {};
+    bool moved = false;
+    for (int side = 0; side < SideCount; ++side) {
+        target[side] = -1;
+        for (int position = 0; m_side[side].host && position < SideCount; ++position) {
+            if (m_host.view(position) == m_side[side].host) {
+                target[side] = position;
+                taken[position] = true;
+                moved = moved || position != side;
+            }
+        }
+    }
+    if (!moved) {
         return;
     }
-    std::swap(left.tabs, right.tabs);
-    std::swap(left.closed, right.closed);
-    std::swap(left.current, right.current);
-    std::swap(left.width, right.width);
-    std::swap(left.seen, right.seen);
-    for (Side *s : {&left, &right}) {
-        s->selected.clear();
-        s->anchor = 0;
-        delete s->panel.data();
-        delete s->frame.data();
-        if (s->host) {
-            s->host->setContentsMargins(0, 0, 0, 0);
+    for (int side = 0; side < SideCount; ++side) { // the rest stays put where it can
+        if (target[side] < 0 && !taken[side]) {
+            target[side] = side;
+            taken[side] = true;
         }
-        s->host = nullptr;
+    }
+    for (int side = 0, position = 0; side < SideCount; ++side) {
+        if (target[side] < 0) {
+            while (taken[position]) {
+                ++position;
+            }
+            target[side] = position;
+            taken[position] = true;
+        }
+    }
+
+    Side moving[SideCount];
+    for (int side = 0; side < SideCount; ++side) {
+        Side &s = m_side[side];
+        if (target[side] != side) { // the panel's connections know its side
+            delete s.panel.data();
+            delete s.frame.data();
+            s.selected.clear();
+            s.anchor = 0;
+        }
+        moving[target[side]] = std::move(s);
+    }
+    for (int side = 0; side < SideCount; ++side) {
+        m_side[side] = std::move(moving[side]);
     }
     save();
 }
 
 void ViewTabs::frameActiveSide()
 {
-    const bool split = m_host.view(0) && m_host.view(1);
+    const bool split = isSplit();
     const int active = m_host.activeSide();
-    for (int side = 0; side < 2; ++side) {
+    for (int side = 0; side < SideCount; ++side) {
         Side &s = m_side[side];
         QWidget *view = m_host.view(side);
         if (s.frame && s.frame->parentWidget() != view) {
@@ -612,7 +652,7 @@ void ViewTabs::update(int side)
     const bool vertical = m_vertical->isChecked();
 
     if (s.host && s.host != view) {
-        s.host->setContentsMargins(0, 0, 0, 0);
+        setTabMargins(s.host, {});
         if (s.panel && s.panel->parentWidget() == s.host) {
             delete s.panel.data();
         }
@@ -794,28 +834,29 @@ void ViewTabs::place(int side)
     }
     if (s.tabs.size() < 2 && !m_host.alwaysShow()) {
         panel->hide();
-        view->setContentsMargins(0, 0, 0, 0);
+        setTabMargins(view, {});
         return;
     }
     panel->show();
+    const int top = m_host.topHeight ? m_host.topHeight(view) : 0;
     QMargins margins;
     QRect geometry;
     if (s.vertical) {
         const int width = s.width;
         margins = QMargins(m_onRight ? 0 : width, 0, m_onRight ? width : 0, 0);
-        geometry = QRect(m_onRight ? view->width() - width : 0, 0, width, view->height());
+        geometry = QRect(m_onRight ? view->width() - width : 0, top, width, view->height() - top);
         panel->layout()->setContentsMargins(m_onRight ? 4 : 0, 0, m_onRight ? 0 : 4, 0); // room for the handle
         const int header = m_host.headerHeight();
         s.header->setFixedHeight(header > 0 ? header : panel->fontMetrics().height() + 8);
         const int footer = qMax(17, m_host.footerHeight(view));
         s.plus->setFixedHeight(footer - 1);
         static_cast<TabPanel *>(panel)->setFooter(footer, m_onRight, m_host.frameContrast ? m_host.frameContrast() : 0.2);
-        s.handle->setGeometry(m_onRight ? 0 : width - 4, 0, 4, view->height());
+        s.handle->setGeometry(m_onRight ? 0 : width - 4, 0, 4, view->height() - top);
         s.handle->raise();
     } else {
         const int height = qMax(s.bar->sizeHint().height(), s.plus->sizeHint().height());
         margins = QMargins(0, height, 0, 0);
-        geometry = QRect(0, 0, view->width(), height);
+        geometry = QRect(0, top, view->width(), height);
         const int plusWidth = s.plus->sizeHint().width();
         const int available = qMax(0, view->width() - plusWidth);
         const bool spans = m_host.tabStyle() == 1;
@@ -823,9 +864,7 @@ void ViewTabs::place(int side)
         s.bar->setGeometry(0, 0, barWidth, height);
         s.plus->setGeometry(barWidth, 0, plusWidth, height);
     }
-    if (view->contentsMargins() != margins) {
-        view->setContentsMargins(margins);
-    }
+    setTabMargins(view, margins);
     if (panel->geometry() != geometry) {
         panel->setGeometry(geometry);
     }
@@ -946,7 +985,11 @@ void ViewTabs::showCurrent(int side, int leavingId)
 void ViewTabs::discardClosed()
 {
     for (auto it = m_kept.begin(); it != m_kept.end();) {
-        if (indexOfId(0, it.key()) >= 0 || indexOfId(1, it.key()) >= 0) {
+        bool alive = false;
+        for (int side = 0; side < SideCount; ++side) {
+            alive = alive || indexOfId(side, it.key()) >= 0;
+        }
+        if (alive) {
             ++it;
             continue;
         }
@@ -1024,6 +1067,7 @@ void ViewTabs::close(int side, int index)
 
 void ViewTabs::addTab(const QUrl &url, bool activateIt)
 {
+    followPanes();
     const int side = m_host.activeSide();
     update(side);
     insert(side, m_host.openAfterLast() ? m_side[side].tabs.size() : m_side[side].current + 1, Tab{0, url, {}, {}, false, false}, activateIt);
@@ -1031,6 +1075,7 @@ void ViewTabs::addTab(const QUrl &url, bool activateIt)
 
 void ViewTabs::adoptTab(const QUrl &url)
 {
+    followPanes();
     const int side = m_host.activeSide();
     update(side);
     for (const Side &s : m_side) {
@@ -1056,14 +1101,16 @@ bool ViewTabs::closeActiveTab()
 
 bool ViewTabs::hasClosedTab() const
 {
-    return !m_side[0].closed.isEmpty() || !m_side[1].closed.isEmpty();
+    return std::any_of(std::begin(m_side), std::end(m_side), [](const Side &s) {
+        return !s.closed.isEmpty();
+    });
 }
 
 void ViewTabs::reopenClosedTab()
 {
     int side = m_host.activeSide();
-    if (m_side[side].closed.isEmpty()) {
-        side = 1 - side;
+    for (int step = 0; step < SideCount && m_side[side].closed.isEmpty(); ++step) {
+        side = step;
     }
     if (!m_side[side].closed.isEmpty() && m_side[side].host) {
         insert(side, m_side[side].tabs.size(), m_side[side].closed.takeLast(), true);
@@ -1184,7 +1231,7 @@ void ViewTabs::closeTabs(int side, const QList<int> &ids)
 
 void ViewTabs::toOther(int side, const QList<int> &ids, bool keep)
 {
-    const int other = 1 - side;
+    const int other = m_host.otherSide(side);
     QList<Tab> tabs;
     for (const Tab &tab : std::as_const(m_side[side].tabs)) {
         if (ids.contains(tab.id)) {
@@ -1525,7 +1572,7 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
 
 bool ViewTabs::eventFilter(QObject *watched, QEvent *event)
 {
-    for (int side = 0; side < 2; ++side) {
+    for (int side = 0; side < SideCount; ++side) {
         Side &s = m_side[side];
         // A widget being destroyed still sends events, but is no longer a list or a bar.
         const auto owner = qobject_cast<QListWidget *>(watched->parent());

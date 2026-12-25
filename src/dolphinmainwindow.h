@@ -47,6 +47,8 @@ class KJob;
 class KNewFileMenu;
 class KRecentFilesAction;
 class KToolBarPopupAction;
+class KUrlNavigator;
+class QSystemTrayIcon;
 class QToolButton;
 class PlacesPanel;
 class TerminalPanel;
@@ -140,6 +142,9 @@ public:
     bool isInformationPanelEnabled() const;
     bool isSplitViewEnabledInCurrentTab() const;
 
+    /** Closes a pane of the current tab. The last one stays. */
+    void closePane(DolphinViewContainer *container);
+
     /**
      * Activates a user set action when double clicking the view's background.
      */
@@ -170,6 +175,9 @@ public Q_SLOTS:
     void activateWindow(const QString &activationToken);
 
     bool isActiveWindow();
+
+    /** @return whether the window was closed and waits in the system tray. */
+    bool isInTray();
 
     /**
      * Determines if a URL is open in any tab.
@@ -734,16 +742,15 @@ private:
      */
     void updateSplitActions();
 
-    /**
-     * Sets the window sides the toolbar may be moved to based on toolbar contents.
-     */
-    void updateAllowedToolbarAreas();
+    /** @return the pane which F3 and "Pop out" act on, following the "close split view" setting. */
+    DolphinViewContainer *paneToClose() const;
 
-    /**
-     * Sets the background of the location bar(s) on if they are inside the toolbar,
-     * or off if they are outside the toolbar.
-     */
-    void updateNavigatorsBackground();
+    void moveFolderButtonsToPaneBar();
+
+    /** @return whether closing the window should only put it away. */
+    bool closesToTray() const;
+    void hideToTray();
+    void showFromTray();
 
     bool isKompareInstalled() const;
 
@@ -826,6 +833,8 @@ private:
     KRecentFilesAction *m_recentFiles = nullptr;
 
     friend class DolphinMainWindowTest;
+    QSystemTrayIcon *m_trayIcon = nullptr;
+    bool m_quitting = false; // closing for good, not just to the tray
 };
 
 inline DolphinViewContainer *DolphinMainWindow::activeViewContainer() const

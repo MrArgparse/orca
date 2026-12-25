@@ -7,7 +7,6 @@
 #ifndef DOLPHIN_TAB_WIDGET_H
 #define DOLPHIN_TAB_WIDGET_H
 
-#include "dolphinnavigatorswidgetaction.h"
 #include "dolphintabpage.h"
 
 #include <QTabWidget>
@@ -27,7 +26,7 @@ public:
      * @param navigatorsWidget The navigatorsWidget which is always going to be connected
      *                         to the active tabPage.
      */
-    explicit DolphinTabWidget(DolphinNavigatorsWidgetAction *navigatorsWidget, QWidget *parent);
+    explicit DolphinTabWidget(QWidget *parent);
 
     /**
      * Where a newly opened tab should be placed.
@@ -87,6 +86,9 @@ public:
     bool isItemVisibleInAnyView(const QUrl &urlOfItem) const;
 
 Q_SIGNALS:
+    /** Panes of a tab were opened, closed or moved. */
+    void panesChanged();
+
     /**
      * Is emitted when the active view has been changed, by changing the current
      * tab or by activating another view when split view is enabled in the current
@@ -259,7 +261,7 @@ private:
 
     struct ViewIndex {
         const int tabIndex;
-        const bool isInPrimaryView;
+        const int position; // the pane's place in the tab
     };
 
     /**
@@ -296,7 +298,6 @@ private:
 
 private:
     QPointer<DolphinTabPage> m_lastViewedTab;
-    QPointer<DolphinNavigatorsWidgetAction> m_navigatorsWidget;
 };
 
 #endif

@@ -52,6 +52,9 @@
             <Action name="view_properties" />
             <Separator/>
             <Action name="split_view_menu" />
+            <Action name="split_view" />
+            <Action name="swap_panes_horizontally" />
+            <Action name="swap_panes_vertically" />
             <Action name="move_to_tabs_split_view" />
             <Action name="popout_split_view" />
             <Action name="focus_inactive_split_view" />
@@ -80,6 +83,7 @@
         </Menu>
         <Menu name="settings">
             <Action name="window_color_sheme"/>
+            <Action name="configure_pane_toolbar"/>
         </Menu>
     </MenuBar>
     <State name="new_file" >
@@ -109,13 +113,12 @@
     </State>
     <ToolBar noMerge="1" name="mainToolBar" >
         <text context="@title:menu">Main Toolbar</text>
-        <Action name="go_back" />
-        <Action name="go_forward" />
-        <Action name="view_settings" />
-        <Action name="url_navigators" />
         <Action name="split_view" />
         <Action name="split_stash" />
-        <Action name="toggle_search" />
+        <Action name="edit_undo" />
+        <Action name="file_new" />
+        <Action name="show_terminal_panel" />
+        <Action name="options_configure" />
         <Action name="hamburger_menu" />
     </ToolBar>
     <ActionProperties scheme="Default">

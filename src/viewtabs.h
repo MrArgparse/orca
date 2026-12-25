@@ -1,4 +1,4 @@
-/* Local addition: separate tabs for each split view, horizontal or vertical. */
+/* Local addition: separate tabs for each pane, horizontal or vertical. */
 #pragma once
 
 #include <QColor>
@@ -16,6 +16,7 @@ class QBoxLayout;
 class QJsonObject;
 class QLabel;
 class QListWidget;
+class QMargins;
 class QSettings;
 class QTabBar;
 class QToolButton;
@@ -24,9 +25,15 @@ class QWidget;
 class ViewTabs : public QObject
 {
 public:
-    /** What the tabs need from the window. Side 0 is the left view, side 1 the right one. */
+    /** Panes have fixed places: 0 top left, 1 top right, 2 bottom left, 3 bottom right.
+     *  Each is a "side" here, with tabs of its own. */
+    static constexpr int SideCount = 4;
+
+    /** What the tabs need from the window. */
     struct Host {
         std::function<QWidget *(int side)> view; // nullptr if that view doesn't exist
+        std::function<int(int side)> otherSide; // where "to the other panel" goes
+        std::function<int(QWidget *view)> topHeight; // room the view needs above its tabs
         std::function<QUrl(QWidget *view)> url;
         std::function<void(QWidget *view, const QUrl &url)> setUrl;
         /** Calls \a then once the view has finished loading the folder it is
@@ -98,7 +105,8 @@ private:
     void place(int side);
     void draw(int side);
     void frameActiveSide();
-    void followClosedSide();
+    void followPanes(); // tabs stay with their pane when it moves
+    void setTabMargins(QWidget *view, const QMargins &margins) const;
     bool isSplit() const;
     bool canClose(int side) const; // also the only tab of a split: that closes its side
     void later();
@@ -134,7 +142,7 @@ private:
     QPointer<QAction> m_left;
     QPointer<QAction> m_right;
     std::unique_ptr<QSettings> m_settings;
-    Side m_side[2];
+    Side m_side[SideCount];
     QHash<int, QPointer<QWidget>> m_kept; // tab id -> its loaded view, while another tab shows
     QByteArray m_detached; // tabs handed to a detached window
     bool m_onRight = false;

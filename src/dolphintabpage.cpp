@@ -10,28 +10,23 @@
 #include "dolphin_generalsettings.h"
 #include "dolphinviewcontainer.h"
 
-#include <QFrame>
 #include <QGridLayout>
+#include <QHash>
 #include <QStyle>
-#include <QVariantAnimation>
 
 namespace
 {
 void resetSplitterSizes(QSplitter *splitter)
 {
-    // Equal, oversized requests are scaled down to two halves. Zeros would share the
-    // width in proportion to each view's minimum width, which can differ.
-    splitter->setSizes({100000, 100000});
+    // Equal, oversized requests are scaled down to equal parts. Zeros would share the
+    // space in proportion to each view's minimum size, which can differ.
+    splitter->setSizes(QList<int>(splitter->count(), 100000));
 }
 }
 
 DolphinTabPage::DolphinTabPage(const QUrl &primaryUrl, const QUrl &secondaryUrl, QWidget *parent)
     : QWidget(parent)
-    , m_expandingContainer{nullptr}
-    , m_primaryViewActive(true)
-    , m_splitViewEnabled(false)
     , m_active(true)
-    , m_splitterLastPosition(0)
 {
     QGridLayout *layout = new QGridLayout(this);
     layout->setSpacing(0);
@@ -39,255 +34,382 @@ DolphinTabPage::DolphinTabPage(const QUrl &primaryUrl, const QUrl &secondaryUrl,
 
     m_splitter = new DolphinTabPageSplitter(Qt::Horizontal, this);
     m_splitter->setChildrenCollapsible(false);
-    connect(m_splitter, &QSplitter::splitterMoved, this, &DolphinTabPage::splitterMoved);
-    layout->addWidget(m_splitter, 2, 0, 1, 2);
-    layout->setRowStretch(2, 1);
-
-    // Create a new primary view
-    m_primaryViewContainer = createViewContainer(primaryUrl);
-    connect(m_primaryViewContainer->view(), &DolphinView::urlChanged, this, &DolphinTabPage::activeViewUrlChanged);
-
-    m_splitter->addWidget(m_primaryViewContainer);
-    m_primaryViewContainer->show();
-
-    if (secondaryUrl.isValid() || GeneralSettings::splitView()) {
-        // Provide a secondary view, if the given secondary url is valid or if the
-        // startup settings are set this way (use the url of the primary view).
-        m_splitViewEnabled = true;
-        const QUrl &url = secondaryUrl.isValid() ? secondaryUrl : primaryUrl;
-        m_secondaryViewContainer = createViewContainer(url);
-        m_splitter->addWidget(m_secondaryViewContainer);
-        m_secondaryViewContainer->show();
+    layout->addWidget(m_splitter, 0, 0);
+    for (auto &column : m_columns) {
+        column = new DolphinTabPageSplitter(Qt::Vertical, m_splitter);
+        column->setChildrenCollapsible(false);
+        m_splitter->addWidget(column);
     }
 
-    m_primaryViewContainer->setActive(true);
-}
-
-bool DolphinTabPage::primaryViewActive() const
-{
-    return m_primaryViewActive;
+    addPane(0, primaryUrl);
+    if (secondaryUrl.isValid() || GeneralSettings::splitView()) {
+        // Provide a second pane, if the given secondary url is valid or if the
+        // startup settings are set this way (use the url of the first one).
+        addPane(1, secondaryUrl.isValid() ? secondaryUrl : primaryUrl);
+    }
+    arrange(true);
+    connect(m_panes[0]->view(), &DolphinView::urlChanged, this, &DolphinTabPage::activeViewUrlChanged);
+    m_panes[0]->setActive(true);
 }
 
 bool DolphinTabPage::splitViewEnabled() const
 {
-    return m_splitViewEnabled;
+    return viewContainers().size() > 1;
 }
 
-void DolphinTabPage::splitterMoved(int pos)
+QList<DolphinViewContainer *> DolphinTabPage::viewContainers() const
 {
-    m_splitterLastPosition = pos;
+    QList<DolphinViewContainer *> containers;
+    for (const auto &pane : m_panes) {
+        if (pane) {
+            containers.append(pane);
+        }
+    }
+    return containers;
 }
 
-void DolphinTabPage::setSplitViewEnabled(bool enabled, Animated animated, const QUrl &secondaryUrl)
+DolphinViewContainer *DolphinTabPage::paneAt(int position) const
 {
-    if (m_splitViewEnabled == enabled) {
-        return;
-    }
+    return position >= 0 && position < PaneCount ? m_panes[position] : nullptr;
+}
 
-    m_splitViewEnabled = enabled;
-    if (animated == WithAnimation
-        && (style()->styleHint(QStyle::SH_Widget_Animation_Duration, nullptr, this) < 1 || GlobalConfig::animationDurationFactor() <= 0.0)) {
-        animated = WithoutAnimation;
-    }
-    if (m_expandViewAnimation) {
-        m_expandViewAnimation->stop(); // deletes because of QAbstractAnimation::DeleteWhenStopped.
-        if (animated == WithoutAnimation) {
-            slotAnimationFinished();
+int DolphinTabPage::positionOf(const QWidget *container) const
+{
+    for (int i = 0; i < PaneCount; ++i) {
+        if (m_panes[i] && m_panes[i] == container) {
+            return i;
         }
     }
-
-    if (enabled) {
-        QList<int> splitterSizes = m_splitter->sizes();
-        const QUrl &url = (secondaryUrl.isEmpty()) ? m_primaryViewContainer->url() : secondaryUrl;
-        m_secondaryViewContainer = createViewContainer(url);
-
-        auto secondaryNavigator = m_navigatorsWidget->secondaryUrlNavigator();
-        if (!secondaryNavigator) {
-            m_navigatorsWidget->createSecondaryUrlNavigator();
-            secondaryNavigator = m_navigatorsWidget->secondaryUrlNavigator();
-        }
-        m_secondaryViewContainer->connectUrlNavigator(secondaryNavigator);
-        m_navigatorsWidget->setSecondaryNavigatorVisible(true);
-        m_navigatorsWidget->followViewContainersGeometry(m_primaryViewContainer, m_secondaryViewContainer);
-
-        m_splitter->addWidget(m_secondaryViewContainer);
-        m_secondaryViewContainer->setActive(true);
-
-        if (animated == WithAnimation) {
-            m_secondaryViewContainer->setMinimumWidth(1);
-            splitterSizes.append(1);
-            m_splitter->setSizes(splitterSizes);
-            startExpandViewAnimation(m_secondaryViewContainer);
-        } else {
-            resetSplitterSizes(m_splitter);
-        }
-        m_secondaryViewContainer->show();
-    } else {
-        m_navigatorsWidget->setSecondaryNavigatorVisible(false);
-        m_secondaryViewContainer->disconnectUrlNavigator();
-
-        DolphinViewContainer *view;
-
-        auto swapActiveView = [this]() {
-            m_primaryViewContainer->disconnectUrlNavigator();
-            m_secondaryViewContainer->connectUrlNavigator(m_navigatorsWidget->primaryUrlNavigator());
-
-            // If the primary view is active, we have to swap the pointers
-            // because the secondary view will be the new primary view.
-            std::swap(m_primaryViewContainer, m_secondaryViewContainer);
-            m_primaryViewActive = !m_primaryViewActive;
-        };
-        using Choice = GeneralSettings::EnumCloseSplitViewChoice;
-        switch (GeneralSettings::closeSplitViewChoice()) {
-        case Choice::ActiveView:
-            view = activeViewContainer();
-            if (m_primaryViewActive) {
-                swapActiveView();
-            }
-            break;
-        case Choice::InactiveView:
-            view = m_primaryViewActive ? m_secondaryViewContainer : m_primaryViewContainer;
-            if (!m_primaryViewActive) {
-                swapActiveView();
-            }
-            break;
-        case Choice::RightView:
-            view = m_secondaryViewContainer;
-            break;
-        default:
-            Q_UNREACHABLE();
-        }
-        m_primaryViewContainer->setActive(true);
-        m_navigatorsWidget->followViewContainersGeometry(m_primaryViewContainer, nullptr);
-
-        if (animated == WithoutAnimation) {
-            view->close();
-            view->deleteLater();
-        } else {
-            // Kill it but keep it as a zombie for the closing animation.
-            m_secondaryViewContainer = nullptr;
-            view->blockSignals(true);
-            view->view()->blockSignals(true);
-            view->setDisabled(true);
-            startExpandViewAnimation(m_primaryViewContainer);
-        }
-
-        m_primaryViewContainer->slotSplitTabDisabled();
-    }
+    return -1;
 }
 
 DolphinViewContainer *DolphinTabPage::primaryViewContainer() const
 {
-    return m_primaryViewContainer;
-}
-
-DolphinViewContainer *DolphinTabPage::secondaryViewContainer() const
-{
-    return m_secondaryViewContainer;
+    return viewContainers().value(0);
 }
 
 DolphinViewContainer *DolphinTabPage::activeViewContainer() const
 {
-    return m_primaryViewActive ? m_primaryViewContainer : m_secondaryViewContainer;
+    return m_panes[m_activePane];
 }
 
 DolphinViewContainer *DolphinTabPage::inactiveViewContainer() const
 {
-    if (!splitViewEnabled()) {
-        return nullptr;
+    if (m_previousPane != m_activePane && m_panes[m_previousPane]) {
+        return m_panes[m_previousPane];
+    }
+    for (int i = 0; i < PaneCount; ++i) {
+        if (i != m_activePane && m_panes[i]) {
+            return m_panes[i];
+        }
+    }
+    return nullptr;
+}
+
+DolphinViewContainer *DolphinTabPage::addPane(int position, const QUrl &url)
+{
+    m_panes[position] = createViewContainer(url);
+    m_columns[position % 2]->addWidget(m_panes[position]);
+    m_panes[position]->show();
+    return m_panes[position];
+}
+
+void DolphinTabPage::arrange(bool resetSizes)
+{
+    for (int column = 0; column < 2; ++column) {
+        int index = 0;
+        for (int position = column; position < PaneCount; position += 2) {
+            if (m_panes[position]) {
+                if (m_columns[column]->indexOf(m_panes[position]) != index) {
+                    m_columns[column]->insertWidget(index, m_panes[position]);
+                }
+                m_panes[position]->show();
+                ++index;
+            }
+        }
+        m_columns[column]->setVisible(index > 0);
+    }
+    if (resetSizes) {
+        resetSplitterSizes(m_splitter);
+        for (auto column : m_columns) {
+            resetSplitterSizes(column);
+        }
+    }
+}
+
+void DolphinTabPage::makeActive(int position)
+{
+    if (!m_panes[position]) {
+        return;
+    }
+    const DolphinView *oldView = m_panes[m_activePane] ? m_panes[m_activePane]->view() : nullptr;
+    if (position != m_activePane) {
+        m_previousPane = m_activePane;
+        m_activePane = position;
+        if (m_panes[m_previousPane]) {
+            m_panes[m_previousPane]->setActive(false);
+        }
+    }
+    const DolphinView *newView = m_panes[position]->view();
+    if (newView == oldView) {
+        return;
+    }
+    if (oldView) {
+        disconnect(oldView, &DolphinView::urlChanged, this, &DolphinTabPage::activeViewUrlChanged);
+    }
+    connect(newView, &DolphinView::urlChanged, this, &DolphinTabPage::activeViewUrlChanged);
+    Q_EMIT activeViewChanged(m_panes[position]);
+    Q_EMIT activeViewUrlChanged(m_panes[position]->url());
+}
+
+void DolphinTabPage::removePane(int position)
+{
+    DolphinViewContainer *pane = m_panes[position];
+    if (!pane) {
+        return;
+    }
+    // Something else has to be active before the pane goes
+    if (position == m_activePane) {
+        const int next = positionOf(inactiveViewContainer());
+        if (next < 0) {
+            return; // the last one stays
+        }
+        makeActive(next);
+        m_panes[next]->setActive(true);
+    }
+    m_panes[position] = nullptr;
+    pane->blockSignals(true);
+    pane->view()->blockSignals(true);
+    pane->setParent(nullptr);
+    pane->close();
+    pane->deleteLater();
+    if (m_previousPane == position) {
+        m_previousPane = m_activePane;
+    }
+}
+
+int DolphinTabPage::positionToKeep() const
+{
+    using Choice = GeneralSettings::EnumCloseSplitViewChoice;
+    switch (GeneralSettings::closeSplitViewChoice()) {
+    case Choice::ActiveView: // is the one which closes
+        return positionOf(inactiveViewContainer());
+    case Choice::InactiveView:
+        return m_activePane;
+    default: // the right one closes
+        return positionOf(primaryViewContainer());
+    }
+}
+
+void DolphinTabPage::setSplitViewEnabled(bool enabled, Animated animated, const QUrl &secondaryUrl)
+{
+    Q_UNUSED(animated)
+    if (splitViewEnabled() == enabled) {
+        return;
+    }
+    if (enabled) {
+        setLayoutMode(SideBySide, secondaryUrl);
+        return;
+    }
+    const int keep = positionToKeep();
+    for (int i = 0; i < PaneCount; ++i) {
+        if (i != keep) {
+            removePane(i);
+        }
+    }
+    // The pane which is left takes the first place
+    if (keep != 0) {
+        m_panes[0] = m_panes[keep];
+        m_panes[keep] = nullptr;
+        m_activePane = m_previousPane = 0;
+    }
+    arrange(true);
+    m_panes[0]->setActive(true);
+    m_panes[0]->slotSplitTabDisabled();
+    Q_EMIT panesChanged();
+}
+
+DolphinTabPage::Layout DolphinTabPage::layoutMode() const
+{
+    const bool right = m_panes[1] || m_panes[3];
+    const bool left = m_panes[0] || m_panes[2];
+    const bool stacked = (m_panes[0] && m_panes[2]) || (m_panes[1] && m_panes[3]);
+    if (!stacked) {
+        return left && right ? SideBySide : Single;
+    }
+    return left && right ? Four : Stacked;
+}
+
+void DolphinTabPage::setLayoutMode(Layout layout, const QUrl &newUrl)
+{
+    QList<int> places;
+    switch (layout) {
+    case Single:
+        places = {0};
+        break;
+    case SideBySide:
+        places = {0, 1};
+        break;
+    case Stacked:
+        places = {0, 2};
+        break;
+    case Four:
+        places = {0, 1, 2, 3};
+        break;
+    }
+    const QUrl url = newUrl.isValid() ? newUrl : activeViewContainer()->url();
+
+    // Too many panes: the active one stays, and as many of the others as fit, in their order
+    DolphinViewContainer *const current = activeViewContainer();
+    for (int i = PaneCount - 1; i >= 0 && viewContainers().size() > places.size(); --i) {
+        if (m_panes[i] && m_panes[i] != current) {
+            removePane(i);
+        }
     }
 
-    return primaryViewActive() ? secondaryViewContainer() : primaryViewContainer();
+    const QList<DolphinViewContainer *> panes = viewContainers();
+    DolphinViewContainer *const previous = inactiveViewContainer();
+    QHash<DolphinViewContainer *, int> placesBefore;
+    for (DolphinViewContainer *pane : panes) {
+        placesBefore.insert(pane, positionOf(pane));
+    }
+    for (auto &pane : m_panes) {
+        pane = nullptr;
+    }
+    // Panes stay where they are if the new layout has their place
+    QList<DolphinViewContainer *> homeless;
+    for (DolphinViewContainer *pane : panes) {
+        const int position = placesBefore.value(pane, -1);
+        if (places.contains(position) && !m_panes[position]) {
+            m_panes[position] = pane;
+        } else {
+            homeless.append(pane);
+        }
+    }
+    DolphinViewContainer *added = nullptr;
+    for (int position : std::as_const(places)) {
+        if (!m_panes[position]) {
+            if (!homeless.isEmpty()) {
+                m_panes[position] = homeless.takeFirst();
+            } else {
+                DolphinViewContainer *pane = addPane(position, url);
+                added = added ? added : pane;
+            }
+        }
+    }
+    m_activePane = positionOf(current);
+    m_previousPane = std::max(0, positionOf(previous));
+    arrange(true);
+    if (added) {
+        makeActive(positionOf(added));
+        added->setActive(true);
+    } else if (current) {
+        current->setActive(true);
+    }
+    if (!splitViewEnabled()) {
+        activeViewContainer()->slotSplitTabDisabled();
+    }
+    Q_EMIT panesChanged();
+}
+
+void DolphinTabPage::closePane(DolphinViewContainer *container)
+{
+    const int position = positionOf(container);
+    if (position < 0 || !splitViewEnabled()) {
+        return;
+    }
+    removePane(position);
+    if (viewContainers().size() == 1 && !m_panes[0]) {
+        const int left = positionOf(primaryViewContainer());
+        m_panes[0] = m_panes[left];
+        m_panes[left] = nullptr;
+        m_activePane = m_previousPane = 0;
+    }
+    // One column with one pane on each row left over shows as that: no sizes to keep
+    arrange(true);
+    activeViewContainer()->setActive(true);
+    if (!splitViewEnabled()) {
+        activeViewContainer()->slotSplitTabDisabled();
+    }
+    Q_EMIT panesChanged();
+}
+
+bool DolphinTabPage::canSwap(Qt::Orientation direction) const
+{
+    if (direction == Qt::Horizontal) {
+        return (m_panes[0] || m_panes[2]) && (m_panes[1] || m_panes[3]);
+    }
+    return (m_panes[0] && m_panes[2]) || (m_panes[1] && m_panes[3]);
+}
+
+void DolphinTabPage::swapPanes(Qt::Orientation direction)
+{
+    if (!canSwap(direction)) {
+        return;
+    }
+    DolphinViewContainer *const current = activeViewContainer();
+    DolphinViewContainer *const previous = inactiveViewContainer();
+    const std::pair<int, int> pairs[2] = {direction == Qt::Horizontal ? std::pair{0, 1} : std::pair{0, 2},
+                                          direction == Qt::Horizontal ? std::pair{2, 3} : std::pair{1, 3}};
+    for (const auto &[first, second] : pairs) {
+        // A column with a single pane has nothing to trade between top and bottom
+        if (direction == Qt::Vertical && !(m_panes[first] && m_panes[second])) {
+            continue;
+        }
+        std::swap(m_panes[first], m_panes[second]);
+    }
+    m_activePane = positionOf(current);
+    m_previousPane = std::max(0, positionOf(previous));
+
+    // The sizes belong to the places, so the panes trade them as well
+    const QList<int> widths = m_splitter->sizes();
+    const QList<int> heights[2] = {m_columns[0]->sizes(), m_columns[1]->sizes()};
+    arrange(false);
+    m_splitter->setSizes(widths);
+    for (int column = 0; column < 2; ++column) {
+        const int count = m_columns[column]->count();
+        m_columns[column]->setSizes(heights[column].size() == count ? heights[column] : heights[1 - column]);
+    }
+    current->setActive(true);
+    Q_EMIT panesChanged();
 }
 
 KFileItemList DolphinTabPage::selectedItems() const
 {
-    KFileItemList items = m_primaryViewContainer->view()->selectedItems();
-    if (m_splitViewEnabled) {
-        items += m_secondaryViewContainer->view()->selectedItems();
+    KFileItemList items;
+    for (DolphinViewContainer *pane : viewContainers()) {
+        items += pane->view()->selectedItems();
     }
     return items;
 }
 
 int DolphinTabPage::selectedItemsCount() const
 {
-    int selectedItemsCount = m_primaryViewContainer->view()->selectedItemsCount();
-    if (m_splitViewEnabled) {
-        selectedItemsCount += m_secondaryViewContainer->view()->selectedItemsCount();
+    int count = 0;
+    for (DolphinViewContainer *pane : viewContainers()) {
+        count += pane->view()->selectedItemsCount();
     }
-    return selectedItemsCount;
-}
-
-void DolphinTabPage::connectNavigators(DolphinNavigatorsWidgetAction *navigatorsWidget)
-{
-    insertNavigatorsWidget(navigatorsWidget);
-    m_navigatorsWidget = navigatorsWidget;
-    auto primaryNavigator = navigatorsWidget->primaryUrlNavigator();
-    m_primaryViewContainer->connectUrlNavigator(primaryNavigator);
-    if (m_splitViewEnabled) {
-        auto secondaryNavigator = navigatorsWidget->secondaryUrlNavigator();
-        m_secondaryViewContainer->connectUrlNavigator(secondaryNavigator);
-    }
-    m_navigatorsWidget->followViewContainersGeometry(m_primaryViewContainer, m_secondaryViewContainer);
-}
-
-void DolphinTabPage::disconnectNavigators()
-{
-    m_navigatorsWidget = nullptr;
-    m_navigatorSeparator = nullptr;
-    m_primaryViewContainer->disconnectUrlNavigator();
-    if (m_splitViewEnabled) {
-        m_secondaryViewContainer->disconnectUrlNavigator();
-    }
-}
-
-void DolphinTabPage::insertNavigatorsWidget(DolphinNavigatorsWidgetAction *navigatorsWidget)
-{
-    QGridLayout *gridLayout = static_cast<QGridLayout *>(layout());
-    if (navigatorsWidget->isInToolbar()) {
-        if (m_navigatorSeparator) {
-            m_navigatorSeparator->setFrameStyle(QFrame::NoFrame);
-            gridLayout->removeWidget(m_navigatorSeparator.get());
-        }
-        gridLayout->setRowMinimumHeight(0, 0);
-    } else {
-        // We set a row minimum height, so the height does not visibly change whenever
-        // navigatorsWidget is inserted which happens every time the current tab is changed.
-        gridLayout->setRowMinimumHeight(0, navigatorsWidget->primaryUrlNavigator()->height());
-        gridLayout->setRowMinimumHeight(1, 1);
-
-        gridLayout->addWidget(navigatorsWidget->requestWidget(this), 0, 0);
-        if (!m_navigatorSeparator) {
-            m_navigatorSeparator = std::make_unique<QFrame>(this);
-        }
-        m_navigatorSeparator->setFrameStyle(QFrame::HLine);
-        m_navigatorSeparator->setFixedHeight(1);
-        m_navigatorSeparator->setContentsMargins(0, 0, 0, 0);
-        gridLayout->addWidget(m_navigatorSeparator.get(), 1, 0);
-    }
+    return count;
 }
 
 void DolphinTabPage::markUrlsAsSelected(const QList<QUrl> &urls)
 {
-    m_primaryViewContainer->view()->markUrlsAsSelected(urls);
-    if (m_splitViewEnabled) {
-        m_secondaryViewContainer->view()->markUrlsAsSelected(urls);
+    for (DolphinViewContainer *pane : viewContainers()) {
+        pane->view()->markUrlsAsSelected(urls);
     }
 }
 
 void DolphinTabPage::markUrlAsCurrent(const QUrl &url)
 {
-    m_primaryViewContainer->view()->markUrlAsCurrent(url);
-    if (m_splitViewEnabled) {
-        m_secondaryViewContainer->view()->markUrlAsCurrent(url);
+    for (DolphinViewContainer *pane : viewContainers()) {
+        pane->view()->markUrlAsCurrent(url);
     }
 }
 
 void DolphinTabPage::refreshViews()
 {
-    m_primaryViewContainer->readSettings();
-    if (m_splitViewEnabled) {
-        m_secondaryViewContainer->readSettings();
+    for (DolphinViewContainer *pane : viewContainers()) {
+        pane->readSettings();
     }
 }
 
@@ -296,25 +418,22 @@ QByteArray DolphinTabPage::saveState() const
     QByteArray state;
     QDataStream stream(&state, QIODevice::WriteOnly);
 
-    stream << quint32(4); // Tab state version
+    stream << quint32(5); // Tab state version
 
-    stream << m_splitViewEnabled;
-
-    stream << m_primaryViewContainer->urlNavigatorInternalWithHistory()->isUrlEditable();
-    m_primaryViewContainer->view()->saveState(stream);
-
-    if (m_splitViewEnabled) {
-        stream << m_secondaryViewContainer->urlNavigatorInternalWithHistory()->isUrlEditable();
-        m_secondaryViewContainer->view()->saveState(stream);
+    quint8 places = 0;
+    for (int i = 0; i < PaneCount; ++i) {
+        places |= m_panes[i] ? 1 << i : 0;
     }
-
-    stream << m_primaryViewActive;
-    stream << m_splitter->saveState();
-    stream << m_splitterLastPosition;
-
-    if (!m_customLabel.isEmpty()) {
-        stream << m_customLabel;
+    stream << places;
+    for (DolphinViewContainer *pane : viewContainers()) {
+        // The session keeps the folders of the first two panes only
+        stream << pane->url();
+        stream << pane->urlNavigatorInternalWithHistory()->isUrlEditable();
+        pane->view()->saveState(stream);
     }
+    stream << quint8(m_activePane);
+    stream << m_splitter->saveState() << m_columns[0]->saveState() << m_columns[1]->saveState();
+    stream << m_customLabel;
 
     return state;
 }
@@ -331,84 +450,90 @@ void DolphinTabPage::restoreState(const QByteArray &state)
     // Read the version number of the tab state and check if the version is supported.
     quint32 version = 0;
     stream >> version;
-    if (version < 2 || version > 4) {
+    if (version < 4 || version > 5) {
         // The version of the tab state isn't supported, we can't restore it.
         return;
     }
 
-    bool isSplitViewEnabled = false;
-    stream >> isSplitViewEnabled;
-    if (stream.status() != QDataStream::Ok) {
-        // The state is shorter than it was written, which is what a session file that could not
-        // hold it all gives back.
+    quint8 places = 1;
+    if (version == 4) { // one or two panes
+        bool isSplit = false;
+        stream >> isSplit;
+        places = isSplit ? 3 : 1;
+    } else {
+        stream >> places;
+    }
+    // A state which is shorter than it was written is what a session file that could not
+    // hold it all gives back.
+    if (stream.status() != QDataStream::Ok || places == 0 || places > 15) {
         return;
     }
-    setSplitViewEnabled(isSplitViewEnabled, WithoutAnimation);
-
-    // Up to version 3 the urls were part of this state. From version 4 on they belong to the
-    // session state of the tab widget, and this state carries everything else.
-    if (version <= 3) {
-        QUrl primaryUrl;
-        stream >> primaryUrl;
-        if (stream.status() != QDataStream::Ok) {
-            return;
+    const QUrl url = activeViewContainer()->url();
+    for (int i = 0; i < PaneCount; ++i) {
+        if ((places & (1 << i)) && !m_panes[i]) {
+            addPane(i, url);
         }
-        m_primaryViewContainer->setUrl(primaryUrl);
     }
-    bool primaryUrlEditable;
-    stream >> primaryUrlEditable;
-    m_primaryViewContainer->urlNavigatorInternalWithHistory()->setUrlEditable(primaryUrlEditable);
-    m_primaryViewContainer->restoreViewState(stream);
+    m_activePane = 0;
+    while (!m_panes[m_activePane]) {
+        ++m_activePane;
+    }
+    for (int i = 0; i < PaneCount; ++i) {
+        if (!(places & (1 << i))) {
+            removePane(i);
+        }
+    }
+    arrange(true);
 
-    if (isSplitViewEnabled) {
-        if (version <= 3) {
-            // A session from before version 4 that was cut short within the primary view state
-            // has no secondary url left.
-            QUrl secondaryUrl;
-            stream >> secondaryUrl;
+    for (DolphinViewContainer *pane : viewContainers()) {
+        if (version >= 5) {
+            QUrl paneUrl;
+            stream >> paneUrl;
             if (stream.status() != QDataStream::Ok) {
                 return;
             }
-            m_secondaryViewContainer->setUrl(secondaryUrl);
+            if (paneUrl != pane->url()) {
+                pane->setUrl(paneUrl);
+            }
         }
-        bool secondaryUrlEditable;
-        stream >> secondaryUrlEditable;
-        m_secondaryViewContainer->urlNavigatorInternalWithHistory()->setUrlEditable(secondaryUrlEditable);
-        m_secondaryViewContainer->restoreViewState(stream);
+        bool isEditable = false;
+        stream >> isEditable;
+        pane->urlNavigatorInternalWithHistory()->setUrlEditable(isEditable);
+        pane->restoreViewState(stream);
     }
 
-    bool primaryViewActive = true;
-    stream >> primaryViewActive;
-    if (stream.status() != QDataStream::Ok) {
-        return;
-    }
-    // The secondary view exists in a split view only, so a state that names it as the active one
-    // while the split view is off leaves the primary view active.
-    m_primaryViewActive = primaryViewActive || !m_splitViewEnabled;
-    if (m_primaryViewActive) {
-        if (m_splitViewEnabled) {
-            m_secondaryViewContainer->setActive(false);
-        }
-        m_primaryViewContainer->setActive(true);
+    int active = 0;
+    if (version == 4) {
+        bool primaryActive = true;
+        stream >> primaryActive;
+        active = primaryActive || !m_panes[1] ? 0 : 1;
     } else {
-        m_primaryViewContainer->setActive(false);
-        m_secondaryViewContainer->setActive(true);
+        quint8 position = 0;
+        stream >> position;
+        active = position;
     }
-
-    QByteArray splitterState;
-    stream >> splitterState;
     if (stream.status() != QDataStream::Ok) {
         return;
     }
-    m_splitter->restoreState(splitterState);
-    if (m_splitViewEnabled) {
-        resetSplitterSizes(m_splitter); // a split always starts out even
+    if (paneAt(active)) {
+        for (DolphinViewContainer *pane : viewContainers()) {
+            pane->setActive(false);
+        }
+        m_activePane = active;
+        paneAt(active)->setActive(true);
     }
-    if (version >= 3) {
-        stream >> m_splitterLastPosition;
-    }
+    Q_EMIT panesChanged();
 
-    if (!stream.atEnd()) {
+    // Panes start out equal, so the sizes which follow are not used
+    QByteArray sizes;
+    stream >> sizes;
+    if (version == 5) {
+        stream >> sizes >> sizes;
+    } else {
+        int lastPosition = 0;
+        stream >> lastPosition;
+    }
+    if (stream.status() == QDataStream::Ok && !stream.atEnd()) {
         QString tabTitle;
         stream >> tabTitle;
         if (stream.status() == QDataStream::Ok) {
@@ -423,10 +548,14 @@ void DolphinTabPage::setActive(bool active)
         m_active = active;
     } else {
         // we should bypass changing active view in split mode
-        m_active = !m_splitViewEnabled;
+        m_active = !splitViewEnabled();
     }
-    if (active && m_splitViewEnabled) {
-        inactiveViewContainer()->setActive(false);
+    if (active) {
+        for (DolphinViewContainer *pane : viewContainers()) {
+            if (pane != activeViewContainer()) {
+                pane->setActive(false);
+            }
+        }
     }
     activeViewContainer()->setActive(active);
 }
@@ -441,105 +570,17 @@ QString DolphinTabPage::customLabel() const
     return m_customLabel;
 }
 
-void DolphinTabPage::slotAnimationFinished()
-{
-    for (int i = 0; i < m_splitter->count(); ++i) {
-        QWidget *viewContainer = m_splitter->widget(i);
-        if (viewContainer != m_primaryViewContainer && viewContainer != m_secondaryViewContainer) {
-            viewContainer->close();
-            viewContainer->deleteLater();
-        }
-    }
-    for (int i = 0; i < m_splitter->count(); ++i) {
-        QWidget *viewContainer = m_splitter->widget(i);
-        viewContainer->setMinimumWidth(viewContainer->minimumSizeHint().width());
-    }
-    if (m_splitViewEnabled) {
-        resetSplitterSizes(m_splitter);
-    }
-    m_expandingContainer = nullptr;
-}
-
-void DolphinTabPage::slotAnimationValueChanged(const QVariant &value)
-{
-    Q_ASSERT(m_expandingContainer);
-    const int indexOfExpandingContainer = m_splitter->indexOf(m_expandingContainer);
-    int indexOfNonExpandingContainer = -1;
-    if (m_expandingContainer == m_primaryViewContainer) {
-        indexOfNonExpandingContainer = m_splitter->indexOf(m_secondaryViewContainer);
-    } else {
-        indexOfNonExpandingContainer = m_splitter->indexOf(m_primaryViewContainer);
-    }
-    std::vector<QWidget *> widgetsToRemove;
-    const QList<int> oldSplitterSizes = m_splitter->sizes();
-    QList<int> newSplitterSizes{oldSplitterSizes};
-    int expansionWidthNeeded = value.toInt() - oldSplitterSizes.at(indexOfExpandingContainer);
-
-    // Reduce the size of the other widgets to make space for the expandingContainer.
-    for (int i = m_splitter->count() - 1; i >= 0; --i) {
-        if (m_splitter->widget(i) == m_primaryViewContainer || m_splitter->widget(i) == m_secondaryViewContainer) {
-            continue;
-        }
-        newSplitterSizes[i] = oldSplitterSizes.at(i) - expansionWidthNeeded;
-        expansionWidthNeeded = 0;
-        if (indexOfNonExpandingContainer != -1) {
-            // Make sure every zombie container is at least slightly reduced in size
-            // so it doesn't seem like they are here to stay.
-            newSplitterSizes[i]--;
-            newSplitterSizes[indexOfNonExpandingContainer]++;
-        }
-        if (newSplitterSizes.at(i) <= 0) {
-            expansionWidthNeeded -= newSplitterSizes.at(i);
-            newSplitterSizes[i] = 0;
-            widgetsToRemove.emplace_back(m_splitter->widget(i));
-        }
-    }
-    if (expansionWidthNeeded > 1 && indexOfNonExpandingContainer != -1) {
-        Q_ASSERT(m_splitViewEnabled);
-        newSplitterSizes[indexOfNonExpandingContainer] -= expansionWidthNeeded;
-    }
-    newSplitterSizes[indexOfExpandingContainer] = value.toInt();
-    m_splitter->setSizes(newSplitterSizes);
-    while (!widgetsToRemove.empty()) {
-        widgetsToRemove.back()->close();
-        widgetsToRemove.back()->deleteLater();
-        widgetsToRemove.pop_back();
-    }
-}
-
 void DolphinTabPage::slotViewActivated()
 {
-    const DolphinView *oldActiveView = activeViewContainer()->view();
-
-    // Set the view, which was active before, to inactive
-    // and update the active view type, if tab is active
-    if (m_active) {
-        if (m_splitViewEnabled) {
-            // Switch to the view that emitted activated().
-            // m_primaryViewActive might be for another tab
-            const bool primaryActivated = sender() == m_primaryViewContainer->view();
-            if (primaryActivated != m_primaryViewActive) {
-                activeViewContainer()->setActive(false);
-                m_primaryViewActive = primaryActivated;
-            }
-        } else {
-            m_primaryViewActive = true;
-            if (m_secondaryViewContainer) {
-                m_secondaryViewContainer->setActive(false);
-            }
-        }
-    }
-
-    const DolphinView *newActiveView = activeViewContainer()->view();
-
-    if (newActiveView == oldActiveView) {
+    // Switch to the pane of the view that emitted activated(). m_activePane might be for another tab.
+    if (!m_active) {
         return;
     }
-
-    disconnect(oldActiveView, &DolphinView::urlChanged, this, &DolphinTabPage::activeViewUrlChanged);
-    connect(newActiveView, &DolphinView::urlChanged, this, &DolphinTabPage::activeViewUrlChanged);
-    Q_EMIT activeViewChanged(activeViewContainer());
-    Q_EMIT activeViewUrlChanged(activeViewContainer()->url());
+    for (int i = 0; i < PaneCount; ++i) {
+        if (m_panes[i] && m_panes[i]->view() == sender()) {
+            makeActive(i);
+        }
+    }
 }
 
 void DolphinTabPage::slotViewUrlRedirection(const QUrl &oldUrl, const QUrl &newUrl)
@@ -550,13 +591,12 @@ void DolphinTabPage::slotViewUrlRedirection(const QUrl &oldUrl, const QUrl &newU
 
 void DolphinTabPage::switchActiveView()
 {
-    if (!m_splitViewEnabled) {
-        return;
-    }
-    if (m_primaryViewActive) {
-        m_secondaryViewContainer->setActive(true);
-    } else {
-        m_primaryViewContainer->setActive(true);
+    // Goes around the panes: along the top row, then the bottom one
+    for (int step = 1; step < PaneCount; ++step) {
+        if (auto pane = m_panes[(m_activePane + step) % PaneCount]) {
+            pane->setActive(true);
+            return;
+        }
     }
 }
 
@@ -585,31 +625,6 @@ DolphinViewContainer *DolphinTabPage::createViewContainer(const QUrl &url)
     });
 
     return container;
-}
-
-void DolphinTabPage::startExpandViewAnimation(DolphinViewContainer *expandingContainer)
-{
-    Q_ASSERT(expandingContainer);
-    Q_ASSERT(expandingContainer == m_primaryViewContainer || expandingContainer == m_secondaryViewContainer);
-    m_expandingContainer = expandingContainer;
-
-    m_expandViewAnimation = new QVariantAnimation(m_splitter);
-    m_expandViewAnimation->setDuration(2 * style()->styleHint(QStyle::SH_Widget_Animation_Duration, nullptr, this) * GlobalConfig::animationDurationFactor());
-    for (int i = 0; i < m_splitter->count(); ++i) {
-        m_splitter->widget(i)->setMinimumWidth(1);
-    }
-    connect(m_expandViewAnimation, &QAbstractAnimation::finished, this, &DolphinTabPage::slotAnimationFinished);
-    connect(m_expandViewAnimation, &QVariantAnimation::valueChanged, this, &DolphinTabPage::slotAnimationValueChanged);
-
-    m_expandViewAnimation->setStartValue(expandingContainer->width());
-    if (m_splitViewEnabled) { // A new viewContainer is being opened.
-        m_expandViewAnimation->setEndValue(m_splitter->width() / 2);
-        m_expandViewAnimation->setEasingCurve(QEasingCurve::OutCubic);
-    } else { // A viewContainer is being closed.
-        m_expandViewAnimation->setEndValue(m_splitter->width());
-        m_expandViewAnimation->setEasingCurve(QEasingCurve::InCubic);
-    }
-    m_expandViewAnimation->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
 DolphinTabPageSplitterHandle::DolphinTabPageSplitterHandle(Qt::Orientation orientation, QSplitter *parent)

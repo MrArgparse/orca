@@ -14,6 +14,7 @@
 #include "dolphin_generalsettings.h"
 #include "dolphin_iconsmodesettings.h"
 #include "dolphindebug.h"
+#include "dolphinpanebar.h"
 #include "dolphinplacesmodelsingleton.h"
 #include "filterbar/filterbar.h"
 #include "global.h"
@@ -74,6 +75,7 @@ constexpr LayoutStructure positionFor;
 DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     : QWidget(parent)
     , m_topLayout(nullptr)
+    , m_paneBar(nullptr)
     , m_urlNavigator{new DolphinUrlNavigator(url)}
     , m_urlNavigatorConnected{nullptr}
     , m_searchBar(nullptr)
@@ -192,6 +194,15 @@ DolphinViewContainer::DolphinViewContainer(const QUrl &url, QWidget *parent)
     // Update the view with the current state of the filter bar (from the state config)
     m_view->setFilterMode(m_filterBar->filterMode());
     m_view->setFilterCaseSensitive(m_filterBar->isCaseSensitive());
+
+    m_paneBar = new DolphinPaneBar(this);
+    connectUrlNavigator(m_paneBar->urlNavigator());
+    setContentsMargins(0, paneBarHeight(), 0, 0);
+}
+
+int DolphinViewContainer::paneBarHeight() const
+{
+    return m_paneBar ? m_paneBar->sizeHint().height() : 0;
 }
 
 DolphinViewContainer::~DolphinViewContainer() = default;
@@ -1609,6 +1620,9 @@ void DolphinViewContainer::updateStatusBarGeometry()
 
 bool DolphinViewContainer::eventFilter(QObject *object, QEvent *event)
 {
+    if (object == this && m_paneBar && event->type() == QEvent::Resize) {
+        m_paneBar->setGeometry(0, 0, width(), paneBarHeight());
+    }
     if (GeneralSettings::showStatusBar() == GeneralSettings::EnumShowStatusBar::Small && object == m_view) {
         switch (event->type()) {
         case QEvent::Move: // the side tabs appeared, left or changed width

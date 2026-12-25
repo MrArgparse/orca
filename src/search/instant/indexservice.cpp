@@ -382,7 +382,7 @@ std::vector<std::shared_ptr<IndexService::Keeper>> IndexService::keepersFor(cons
     }
     Folder folder;
     folder.path = target;
-    folder.monitor = false;
+    folder.monitor = true; // so that changes made on this computer show in later searches
     folder.scanOnStart = true;
     m_temporary.push_front(startKeeper(folder));
     if (m_temporary.size() > 3) {

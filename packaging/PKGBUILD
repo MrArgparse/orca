@@ -1,7 +1,7 @@
 # Builds the source tree this file is part of:  cd packaging && makepkg -si
 pkgname=orca-files
 pkgver=26.12.0
-pkgrel=7
+pkgrel=8
 pkgdesc="Orca, a fork of the Dolphin file manager with side tabs and folder labels"
 arch=(x86_64 aarch64)
 url="https://github.com/MrArgparse/orca"

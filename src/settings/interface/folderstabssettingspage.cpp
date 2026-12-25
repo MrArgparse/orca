@@ -43,6 +43,7 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     , m_splitView(nullptr)
     , m_filterBar(nullptr)
     , m_showFullPathInTitlebar(nullptr)
+    , m_closeToTray(nullptr)
     , m_openExternallyCalledFolderInNewTab(nullptr)
     , m_closeSplitComboBox(nullptr)
 {
@@ -115,6 +116,9 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     m_showFullPathInTitlebar = new QCheckBox(i18nc("@option:check Startup Settings", "Show full path in title bar"));
     windowLabel->setAccessibleName(m_showFullPathInTitlebar->text());
     topLayout->addRow(windowLabel, m_showFullPathInTitlebar);
+    m_closeToTray = new QCheckBox(i18nc("@option:check Window Settings", "Closing the window keeps Orca running in the system tray"));
+    m_closeToTray->setToolTip(i18nc("@info:tooltip", "Changes to indexed folders go on being noticed. Quit from the tray icon, or with Ctrl+Q."));
+    topLayout->addRow(QString(), m_closeToTray);
     m_filterBar = new QCheckBox(i18nc("@option:check Window Startup Settings", "Show filter bar"));
     topLayout->addRow(QString(), m_filterBar);
 
@@ -178,6 +182,7 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
 
     connect(m_openExternallyCalledFolderInNewTab, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
     connect(m_showFullPathInTitlebar, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
+    connect(m_closeToTray, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
 
     connect(m_closeSplitComboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &FoldersTabsSettingsPage::changed);
 
@@ -227,6 +232,7 @@ void FoldersTabsSettingsPage::applySettings()
     settings->setFilterBar(m_filterBar->isChecked());
     settings->setOpenExternallyCalledFolderInNewTab(m_openExternallyCalledFolderInNewTab->isChecked());
     settings->setShowFullPathInTitlebar(m_showFullPathInTitlebar->isChecked());
+    settings->setCloseToTray(m_closeToTray->isChecked());
 
     settings->setAlwaysShowTabBar(m_alwaysShowTabBar->isChecked());
     settings->setShowCloseButtonOnTabs(m_showCloseButtonOnTabs->isChecked());
@@ -313,6 +319,7 @@ void FoldersTabsSettingsPage::loadSettings()
     m_splitView->setChecked(GeneralSettings::splitView());
     m_filterBar->setChecked(GeneralSettings::filterBar());
     m_showFullPathInTitlebar->setChecked(GeneralSettings::showFullPathInTitlebar());
+    m_closeToTray->setChecked(GeneralSettings::closeToTray());
     m_openExternallyCalledFolderInNewTab->setChecked(GeneralSettings::openExternallyCalledFolderInNewTab());
 
     m_closeSplitComboBox->setCurrentIndex(GeneralSettings::closeSplitViewChoice());

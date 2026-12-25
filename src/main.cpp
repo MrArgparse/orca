@@ -13,6 +13,7 @@
 #include "dolphin_version.h"
 #include "dolphindebug.h"
 #include "dolphinmainwindow.h"
+#include "dolphinmainwindowinterface.h"
 #include "global.h"
 #include "search/instant/instantsearch.h"
 #include <KAboutData>
@@ -302,6 +303,19 @@ int main(int argc, char **argv)
 #if HAVE_X11
             token = QX11Info::nextStartupId();
 #endif
+        }
+
+        // Started with nothing to open while a window waits in the tray: bring that one back
+        if (urls.isEmpty() && !app.isSessionRestored()) {
+            const auto instances = Dolphin::dolphinGuiInstances(QString());
+            for (const auto &instance : instances) {
+                auto inTray = instance.first->isInTray();
+                inTray.waitForFinished();
+                if (!inTray.isError() && inTray.value()) {
+                    instance.first->activateWindow(token).waitForFinished();
+                    return 0;
+                }
+            }
         }
 
         if (Dolphin::attachToExistingInstance(urls, openFiles, splitView, QString(), token)) {

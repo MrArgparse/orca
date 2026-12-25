@@ -95,6 +95,10 @@
             <label>Browse through archives</label>
             <default>false</default>
         </entry>
+        <entry name="CloseToTray" type="Bool">
+            <label>Keep running in the system tray when the window is closed.</label>
+            <default>true</default>
+        </entry>
         <entry name="ConfirmClosingMultipleTabs" type="Bool">
             <label>Ask for confirmation when closing windows with multiple tabs.</label>
             <default>true</default>

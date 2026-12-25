@@ -15,9 +15,7 @@
 #include <QUrl>
 #include <QWidget>
 
-class DolphinNavigatorsWidgetAction;
 class DolphinViewContainer;
-class QVariantAnimation;
 class KFileItemList;
 class DolphinTabPageSplitter;
 
@@ -28,38 +26,48 @@ class DolphinTabPage : public QWidget
 public:
     explicit DolphinTabPage(const QUrl &primaryUrl, const QUrl &secondaryUrl = QUrl(), QWidget *parent = nullptr);
 
-    /**
-     * @return True if primary view is the active view in this tab.
-     */
-    bool primaryViewActive() const;
+    /** How panes are arranged. After closing one of four, three remain. */
+    enum Layout {
+        Single,
+        SideBySide,
+        Stacked,
+        Four,
+    };
+
+    /** Panes have fixed places: 0 top left, 1 top right, 2 bottom left, 3 bottom right. */
+    static constexpr int PaneCount = 4;
 
     /**
-     * @return True if split view is enabled.
+     * @return True if there is more than one pane.
      */
     bool splitViewEnabled() const;
 
     /**
      * Enables or disables the split view mode.
      *
-     * @param enabled      If true, creates a secondary viewContainer in this tab.
-     *                     Otherwise deletes it.
-     * @param animated     Decides whether the effects of this method call should
-     *                     happen instantly or be transitioned to smoothly.
-     * @param secondaryUrl If \p enabled is true, the new viewContainer will be opened at this
-     *                     parameter. The default value will set the Url of the new viewContainer
-     *                     to be the same as the existing one.
+     * @param enabled      If true, opens a second pane beside the only one.
+     *                     Otherwise only one pane stays, as the "close split view" setting says.
+     * @param secondaryUrl The folder of the new pane, by default that of the existing one.
      */
     void setSplitViewEnabled(bool enabled, Animated animated, const QUrl &secondaryUrl = QUrl());
 
-    /**
-     * @return The primary view container.
-     */
-    DolphinViewContainer *primaryViewContainer() const;
+    /** Arranges the panes, opening new ones at the folder of the active pane or closing some. */
+    void setLayoutMode(Layout layout, const QUrl &newUrl = QUrl());
+    Layout layoutMode() const;
+    void closePane(DolphinViewContainer *container);
+    /** Trades places between left and right, or between top and bottom. */
+    void swapPanes(Qt::Orientation direction);
+    bool canSwap(Qt::Orientation direction) const;
+
+    /** @return all panes, in the order of their places. */
+    QList<DolphinViewContainer *> viewContainers() const;
+    DolphinViewContainer *paneAt(int position) const;
+    int positionOf(const QWidget *container) const;
 
     /**
-     * @return The secondary view container, can be 0 if split view is disabled.
+     * @return The first pane.
      */
-    DolphinViewContainer *secondaryViewContainer() const;
+    DolphinViewContainer *primaryViewContainer() const;
 
     /**
      * @return DolphinViewContainer of the active view
@@ -67,8 +75,8 @@ public:
     DolphinViewContainer *activeViewContainer() const;
 
     /**
-     * @return DolphinViewContainer of the inactive view
-     * if split view is enabled, or nullptr otherwise.
+     * @return the pane which was active before the current one, the target for copying
+     * and moving to the other side, or nullptr if there is only one.
      */
     DolphinViewContainer *inactiveViewContainer() const;
 
@@ -83,21 +91,6 @@ public:
      * invoking selectedItems().count()).
      */
     int selectedItemsCount() const;
-
-    /**
-     * Connects a navigatorsWidget to this. It will be connected to the DolphinViewContainers
-     * managed by this tab. For alignment purposes this will from now on notify the
-     * navigatorsWidget when this tab or its viewContainers are resized.
-     */
-    void connectNavigators(DolphinNavigatorsWidgetAction *navigatorsWidget);
-
-    /**
-     * Makes it so this tab and its DolphinViewContainers aren't controlled by any
-     * UrlNavigators anymore.
-     */
-    void disconnectNavigators();
-
-    void insertNavigatorsWidget(DolphinNavigatorsWidgetAction *navigatorsWidget);
 
     /**
      * Marks the items indicated by \p urls to get selected after the
@@ -155,24 +148,10 @@ public:
 Q_SIGNALS:
     void activeViewChanged(DolphinViewContainer *viewContainer);
     void activeViewUrlChanged(const QUrl &url);
+    /** Panes were opened, closed or moved. */
+    void panesChanged();
 
 private Q_SLOTS:
-    /**
-     * Saves splitter position to be able to restore it on split mode OFF->ON
-     */
-    void splitterMoved(int pos);
-
-    /**
-     * Deletes all zombie viewContainers that were used for the animation
-     * and resets the minimum size of the others to a sane value.
-     */
-    void slotAnimationFinished();
-
-    /**
-     * This method is called for every frame of the m_expandViewAnimation.
-     */
-    void slotAnimationValueChanged(const QVariant &value);
-
     /**
      * Handles the view activated event.
      *
@@ -195,39 +174,29 @@ private:
     DolphinViewContainer *createViewContainer(const QUrl &url);
 
     /**
-     * Starts an animation that transitions between split view mode states.
-     *
-     * One of the viewContainers is always being expanded when toggling so
-     * this method can animate both opening and closing of viewContainers.
-     * @param expandingContainer The container that will increase in size
-     *                           over the course of the animation.
-     */
-    void startExpandViewAnimation(DolphinViewContainer *expandingContainer);
-
-    /**
      * Connects the signals of @p container's view that this tab page reacts to.
      * Called again whenever the container replaces its view.
      */
     void connectToContainerView(DolphinViewContainer *container) const;
 
+    /** Puts the panes into the splitters according to their places. */
+    void arrange(bool resetSizes);
+    void makeActive(int position);
+    void removePane(int position);
+    DolphinViewContainer *addPane(int position, const QUrl &url);
+    /** @return the pane to stay when only one is wanted. */
+    int positionToKeep() const;
+
 private:
-    DolphinTabPageSplitter *m_splitter;
+    DolphinTabPageSplitter *m_splitter; // the two columns, side by side
+    DolphinTabPageSplitter *m_columns[2];
+    QPointer<DolphinViewContainer> m_panes[PaneCount];
 
-    QPointer<DolphinNavigatorsWidgetAction> m_navigatorsWidget;
-    QPointer<DolphinViewContainer> m_primaryViewContainer;
-    QPointer<DolphinViewContainer> m_secondaryViewContainer;
-
-    DolphinViewContainer *m_expandingContainer;
-    QPointer<QVariantAnimation> m_expandViewAnimation;
-
-    std::unique_ptr<QFrame> m_navigatorSeparator;
-
-    bool m_primaryViewActive;
-    bool m_splitViewEnabled;
+    int m_activePane = 0;
+    int m_previousPane = 0;
     bool m_active;
     /** @see setCustomLabel(). */
     QString m_customLabel;
-    int m_splitterLastPosition = 0;
 };
 
 class DolphinTabPageSplitterHandle : public QSplitterHandle
