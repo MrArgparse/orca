@@ -33,15 +33,15 @@ Each pane has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in
 
 ### Folder colors and statuses
 
-A folder can have a color and one status: Checked, Important, Flagged or Pinned. Both show up as columns you can sort by (details view, right-click the column header). Pinned folders stay at the top no matter how you sort.
+A folder can have a color and one status. Both show up as columns you can sort by (details view, right-click the column header).
 
-The colors are Orca's own, picked to be easy to tell apart. Your icon theme is left as it is.
+The colors to start with are your icon theme's own folder colors, and the statuses are Checked, Important, Flagged and Pinned. Under **Configure Orca → Interface**, Colors & Statuses, you can rename, reorder, add and remove both. A new color can be any color; a new status takes an icon from your system or an image of yours, and can keep its folders at the top no matter how you sort, as Pinned does. Removing one returns its folders to normal. Each list has its own **Restore Defaults**.
 
 ![Color and Status columns](screenshots/columns.png)
 
 ![Folder Color and Folder Status menus](screenshots/menus.png)
 
-Labels are saved in `~/.local/share/orca-files/folder-labels.json`. Colors are also written to the folder's `.directory` file, so other file managers show your theme's version of the same color. Labels follow renames and moves on the same drive done from KDE programs. Moving a folder to another drive, or renaming it from a terminal or another computer, loses them.
+Labels are saved in `~/.local/share/orca-files/folder-labels.json`, and your own list of colors and statuses next to it. Colors are also written to the folder's `.directory` file. Other file managers show your theme's version of a built-in color; a color of your own is an icon stored in your home folder, so it only shows on this computer. Labels follow renames and moves on the same drive done from KDE programs. Moving a folder to another drive, or renaming it from a terminal or another computer, loses them.
 
 ### Search as you type
 
@@ -132,4 +132,4 @@ Replace `vOLD` with the version this is currently based on and `vNEW` with the n
 
 ## License
 
-Same as Dolphin. See the `LICENSES` folder and the headers in each file. The folder icons are recolored from KDE's Breeze icons (LGPL).
+Same as Dolphin. See the `LICENSES` folder and the headers in each file. The folder shape used for your own colors comes from KDE's Breeze icons (LGPL).

@@ -2659,7 +2659,7 @@ int KFileItemModel::sortRoleCompare(const ItemData *a, const ItemData *b, const 
         const QStringList order = isColor ? FolderLabels::colors() : FolderLabels::statuses();
         const QByteArray role = isColor ? QByteArrayLiteral("folderColor") : QByteArrayLiteral("folderStatus");
         const auto rank = [&](const ItemData *data) {
-            const int index = order.indexOf(data->values.value(role).toString().toLower());
+            const int index = order.indexOf(FolderLabels::idForName(data->values.value(role).toString(), isColor));
             return index < 0 ? order.size() : index; // unlabeled last
         };
         result = rank(a) - rank(b);

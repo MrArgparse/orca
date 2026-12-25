@@ -454,14 +454,14 @@ void KStandardItemListWidget::paint(QPainter *painter, const QStyleOptionGraphic
         painter->drawStaticText(textInfo->pos, textInfo->staticText);
 
         if (m_layout == DetailsLayout && (role == "folderColor" || role == "folderStatus")) {
-            const QString id = data().value(role).toString().toLower();
+            const QString id = FolderLabels::idForName(data().value(role).toString(), role == "folderColor");
             if (!id.isEmpty()) {
                 const int extent = m_customizedFontMetrics.height();
                 const qreal left = layoutDirection() == Qt::LeftToRight
                     ? textInfo->pos.x() - extent - itemListStyleOption.padding
                     : textInfo->pos.x() + textInfo->staticText.size().width() + itemListStyleOption.padding;
                 // Small folder icons are drawn as outlines, which shows little of the color: scale a large one down.
-                const QIcon icon = QIcon::fromTheme(FolderLabels::decorationIcon(id));
+                const QIcon icon = FolderLabels::icon(FolderLabels::decorationIcon(id));
                 const int size = role == "folderColor" ? 64 : extent;
                 const QPixmap pixmap = icon.pixmap(QSize(size, size), painter->device()->devicePixelRatioF());
                 painter->setRenderHint(QPainter::SmoothPixmapTransform);

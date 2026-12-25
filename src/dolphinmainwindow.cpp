@@ -3078,7 +3078,7 @@ void DolphinMainWindow::setupDockWidgets()
         kept->deleteLater();
     };
     host.icon = [](const QUrl &url) {
-        return QIcon::fromTheme(FolderLabels::instance()->iconNameForUrl(url));
+        return FolderLabels::icon(FolderLabels::instance()->iconNameForUrl(url));
     };
     host.activeSide = [this] {
         DolphinTabPage *page = m_tabWidget->currentTabPage();

@@ -5,6 +5,7 @@
  */
 
 #include "interfacesettingspage.h"
+#include "labelssettingspage.h"
 
 #include "confirmationssettingspage.h"
 #include "folderstabssettingspage.h"
@@ -50,11 +51,17 @@ InterfaceSettingsPage::InterfaceSettingsPage(QWidget *parent)
     connect(panelPage, &PanelSettingsPage::changed, this, &InterfaceSettingsPage::changed);
 
     // initialize 'Status & location bars' tab
+    // Colors and statuses of folders
+    LabelsSettingsPage *labelsPage = new LabelsSettingsPage(tabWidget);
+    tabWidget->addTab(labelsPage, i18nc("@title:tab", "Colors && Statuses"));
+    connect(labelsPage, &LabelsSettingsPage::changed, this, &InterfaceSettingsPage::changed);
+
     StatusAndLocationBarsSettingsPage *statusAndLocationBarsPage = new StatusAndLocationBarsSettingsPage(tabWidget, foldersTabsPage);
     tabWidget->addTab(statusAndLocationBarsPage, i18nc("@title:tab Status & Location bars settings", "Status && Location bars"));
     connect(statusAndLocationBarsPage, &StatusAndLocationBarsSettingsPage::changed, this, &InterfaceSettingsPage::changed);
 
     m_pages.append(foldersTabsPage);
+    m_pages.append(labelsPage);
     m_pages.append(previewsPage);
     m_pages.append(confirmationsPage);
     m_pages.append(panelPage);

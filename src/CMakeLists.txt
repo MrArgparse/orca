@@ -230,6 +230,7 @@ target_link_libraries(
     KF6::I18n
     KF6::GuiAddons
     KF6::IconThemes
+    KF6::IconWidgets
     KF6::KIOCore
     KF6::KIOWidgets
     KF6::KIOFileWidgets
@@ -340,6 +341,7 @@ target_sources(dolphinstatic PRIVATE
     selectionmode/bottombarcontentscontainer.cpp
     selectionmode/topbar.cpp
     settings/interface/folderstabssettingspage.cpp
+    settings/interface/labelssettingspage.cpp
     settings/interface/statusandlocationbarssettingspage.cpp
     settings/interface/confirmationssettingspage.cpp
     settings/interface/interfacesettingspage.cpp

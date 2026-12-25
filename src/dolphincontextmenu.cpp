@@ -603,7 +603,7 @@ static QIcon rosetteIcon()
  */
 static QIcon menuIcon(const QString &id)
 {
-    const QIcon icon = QIcon::fromTheme(FolderLabels::decorationIcon(id));
+    const QIcon icon = FolderLabels::icon(FolderLabels::decorationIcon(id));
     if (!FolderLabels::colors().contains(id)) {
         return icon;
     }
@@ -644,7 +644,7 @@ void DolphinContextMenu::addFolderLabelActions()
         // Radio buttons: one choice at a time, and clicking the current one doesn't look like undoing it.
         auto group = new QActionGroup(menu);
         for (const QString &id : ids) {
-            QAction *action = menu->addAction(menuIcon(id), FolderLabels::displayName(id));
+            QAction *action = menu->addAction(menuIcon(id), FolderLabels::displayName(id).replace(QLatin1Char('&'), QLatin1String("&&")));
             action->setCheckable(true);
             group->addAction(action);
             action->setChecked(id == current);
@@ -667,10 +667,9 @@ void DolphinContextMenu::addFolderLabelActions()
          }),
          i18nc("@action:inmenu", "Default Color"),
          &FolderLabels::setColor);
-    // Checked first: the order in the menu, not the order used for sorting.
     fill(i18nc("@title:menu", "Folder Status"),
          rosetteIcon(),
-         {QStringLiteral("checked"), QStringLiteral("important"), QStringLiteral("flagged"), QStringLiteral("pinned")},
+         FolderLabels::statuses(),
          common([labels](const KFileItem &item) {
              return labels->status(item.url());
          }),

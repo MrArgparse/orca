@@ -16,6 +16,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QIcon>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
@@ -27,35 +29,219 @@ FolderLabels *FolderLabels::instance()
     return s_instance;
 }
 
+QList<FolderLabels::Style> FolderLabels::defaultColors()
+{
+    // The folder colors that come with the icon theme
+    QList<Style> list;
+    for (const QString &id : QStringLiteral("red orange yellow green cyan blue violet magenta brown grey black").split(QLatin1Char(' '))) {
+        list << Style{id, id.at(0).toUpper() + id.mid(1), QString()};
+    }
+    return list;
+}
+
+QList<FolderLabels::Style> FolderLabels::defaultStatuses()
+{
+    return {{QStringLiteral("checked"), QStringLiteral("Checked"), QStringLiteral("emblem-success")},
+            {QStringLiteral("important"), QStringLiteral("Important"), QStringLiteral("emblem-important")},
+            {QStringLiteral("flagged"), QStringLiteral("Flagged"), QStringLiteral("flag-red")},
+            {QStringLiteral("pinned"), QStringLiteral("Pinned"), QStringLiteral("window-pin"), true}};
+}
+
+QList<FolderLabels::Style> FolderLabels::colorStyles() const
+{
+    return m_colors;
+}
+
+QList<FolderLabels::Style> FolderLabels::statusStyles() const
+{
+    return m_statuses;
+}
+
+static QStringList ids(const QList<FolderLabels::Style> &styles)
+{
+    QStringList list;
+    for (const FolderLabels::Style &style : styles) {
+        list << style.id;
+    }
+    return list;
+}
+
 QStringList FolderLabels::colors()
 {
-    static const QStringList list = QStringLiteral("red orange yellow green cyan blue violet magenta brown grey black").split(QLatin1Char(' '));
-    return list;
+    return ids(instance()->m_colors);
 }
 
 QStringList FolderLabels::statuses()
 {
-    static const QStringList list = QStringLiteral("pinned important flagged checked").split(QLatin1Char(' '));
-    return list;
+    return ids(instance()->m_statuses);
+}
+
+const FolderLabels::Style *FolderLabels::find(const QString &id, bool isColor) const
+{
+    for (const Style &style : isColor ? m_colors : m_statuses) {
+        if (style.id == id) {
+            return &style;
+        }
+    }
+    return nullptr;
 }
 
 QString FolderLabels::displayName(const QString &id)
 {
-    return id.isEmpty() ? id : id.at(0).toUpper() + id.mid(1);
+    const Style *style = instance()->find(id, true);
+    if (!style) {
+        style = instance()->find(id, false);
+    }
+    return style ? style->name : QString();
+}
+
+QString FolderLabels::idForName(const QString &name, bool isColor)
+{
+    for (const Style &style : isColor ? instance()->m_colors : instance()->m_statuses) {
+        if (style.name == name) {
+            return style.id;
+        }
+    }
+    return QString();
+}
+
+/** The SVG of a folder in the given color. */
+static QByteArray folderSvg(const QString &color)
+{
+    QFile file(QStringLiteral(":/orca/folder-template.svg"));
+    file.open(QIODevice::ReadOnly);
+    return file.readAll().replace("#da4453", color.toLatin1());
+}
+
+/** Where the icon of an own color is, writing it if needed. */
+QString FolderLabels::iconFor(const Style &style, bool isColor) const
+{
+    if (!isColor) {
+        return style.look;
+    }
+    if (style.look.isEmpty()) {
+        return QLatin1String("folder-") + style.id;
+    }
+    // The color is part of the name, so that a changed color is not served from an icon cache
+    const QString file = m_iconDir + style.id + QLatin1Char('-') + style.look.mid(1) + QLatin1String(".svg");
+    if (!QFileInfo::exists(file)) {
+        QDir().mkpath(m_iconDir);
+        QSaveFile svg(file);
+        if (svg.open(QIODevice::WriteOnly)) {
+            svg.write(folderSvg(style.look));
+            svg.commit();
+        }
+    }
+    return file;
 }
 
 QString FolderLabels::decorationIcon(const QString &id)
 {
-    if (id == QLatin1String("pinned")) {
-        return QStringLiteral("window-pin");
-    } else if (id == QLatin1String("important")) {
-        return QStringLiteral("emblem-important");
-    } else if (id == QLatin1String("flagged")) {
-        return QStringLiteral("flag-red");
-    } else if (id == QLatin1String("checked")) {
-        return QStringLiteral("emblem-success");
+    const FolderLabels *labels = instance();
+    if (const Style *style = labels->find(id, true)) {
+        return labels->iconFor(*style, true);
     }
-    return QLatin1String("orca-folder-") + id; // Orca's own shades, built in
+    const Style *style = labels->find(id, false);
+    return style ? labels->iconFor(*style, false) : QString();
+}
+
+QIcon FolderLabels::icon(const QString &name)
+{
+    return QDir::isAbsolutePath(name) ? QIcon(name) : QIcon::fromTheme(name);
+}
+
+QIcon FolderLabels::preview(const Style &style, bool isColor)
+{
+    if (!isColor) {
+        return icon(style.look);
+    }
+    if (style.look.isEmpty()) {
+        return QIcon::fromTheme(QLatin1String("folder-") + style.id);
+    }
+    QPixmap pixmap;
+    pixmap.loadFromData(folderSvg(style.look), "SVG");
+    return QIcon(pixmap);
+}
+
+int FolderLabels::folderCount(const QString &id, bool isColor) const
+{
+    int count = 0;
+    for (const Label &label : m_labels) {
+        count += (isColor ? label.color : label.status) == id;
+    }
+    return count;
+}
+
+static QList<FolderLabels::Style> readStyles(const QJsonValue &value, const QList<FolderLabels::Style> &fallback)
+{
+    if (!value.isArray()) {
+        return fallback;
+    }
+    QList<FolderLabels::Style> styles;
+    for (const QJsonValue &v : value.toArray()) {
+        const QJsonObject o = v.toObject();
+        const FolderLabels::Style style{o.value(QLatin1String("id")).toString(),
+                                        o.value(QLatin1String("name")).toString(),
+                                        o.value(QLatin1String("look")).toString(),
+                                        o.value(QLatin1String("top")).toBool()};
+        if (!style.id.isEmpty() && !style.name.isEmpty()) {
+            styles << style;
+        }
+    }
+    return styles;
+}
+
+static QJsonArray writeStyles(const QList<FolderLabels::Style> &styles)
+{
+    QJsonArray array;
+    for (const FolderLabels::Style &style : styles) {
+        array.append(QJsonObject{{QStringLiteral("id"), style.id},
+                                 {QStringLiteral("name"), style.name},
+                                 {QStringLiteral("look"), style.look},
+                                 {QStringLiteral("top"), style.top}});
+    }
+    return array;
+}
+
+bool FolderLabels::loadStyles()
+{
+    QJsonObject root;
+    QFile file(m_stylesFile);
+    if (file.open(QIODevice::ReadOnly)) {
+        root = QJsonDocument::fromJson(file.readAll()).object();
+    }
+    const QList<Style> colors = readStyles(root.value(QLatin1String("colors")), defaultColors());
+    const QList<Style> statuses = readStyles(root.value(QLatin1String("statuses")), defaultStatuses());
+    if (colors == m_colors && statuses == m_statuses) {
+        return false;
+    }
+    m_colors = colors;
+    m_statuses = statuses;
+    return true;
+}
+
+void FolderLabels::saveStyles() const
+{
+    // Untouched lists are not written, so that they stay the defaults
+    if (m_colors == defaultColors() && m_statuses == defaultStatuses()) {
+        QFile::remove(m_stylesFile);
+        return;
+    }
+    QSaveFile file(m_stylesFile);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(
+            QJsonDocument(QJsonObject{{QStringLiteral("colors"), writeStyles(m_colors)}, {QStringLiteral("statuses"), writeStyles(m_statuses)}}).toJson());
+        file.commit();
+    }
+}
+
+void FolderLabels::countPins()
+{
+    m_pins = 0;
+    for (const Label &label : std::as_const(m_labels)) {
+        const Style *style = find(label.status, false);
+        m_pins += style && style->top;
+    }
 }
 
 QString FolderLabels::iconNameForUrl(const QUrl &url) const
@@ -72,7 +258,10 @@ FolderLabels::FolderLabels()
     , m_watcher(new QFileSystemWatcher(this))
 {
     const QString dir = QFileInfo(m_file).absolutePath();
+    m_stylesFile = dir + QLatin1String("/label-styles.json");
+    m_iconDir = dir + QLatin1String("/icons/");
     QDir().mkpath(dir);
+    loadStyles();
     load();
     // The file is replaced on every save, so watch its directory to see other windows' changes.
     m_watcher->addPath(dir);
@@ -101,6 +290,7 @@ QUrl FolderLabels::urlForKey(const QString &key)
 
 void FolderLabels::load()
 {
+    const bool restyled = loadStyles();
     QHash<QString, Label> labels;
     QFile file(m_file);
     if (file.open(QIODevice::ReadOnly)) {
@@ -110,13 +300,13 @@ void FolderLabels::load()
             labels.insert(it.key(), Label{entry.value(QLatin1String("color")).toString(), entry.value(QLatin1String("status")).toString()});
         }
     }
-    if (labels == m_labels) {
+    if (labels == m_labels && !restyled) {
         return;
     }
 
     QList<QUrl> different;
     for (auto it = labels.cbegin(); it != labels.cend(); ++it) {
-        if (m_labels.value(it.key()) != it.value()) {
+        if (restyled || m_labels.value(it.key()) != it.value()) {
             different << urlForKey(it.key());
         }
     }
@@ -126,16 +316,13 @@ void FolderLabels::load()
         }
     }
     m_labels = labels;
-    m_pins = 0;
-    for (const Label &label : std::as_const(m_labels)) {
-        m_pins += label.status == QLatin1String("pinned");
-    }
+    countPins();
     Q_EMIT changed(different);
 }
 
 void FolderLabels::save()
 {
-    m_pins = 0;
+    countPins();
     QJsonObject root;
     for (auto it = m_labels.cbegin(); it != m_labels.cend(); ++it) {
         QJsonObject entry;
@@ -144,7 +331,6 @@ void FolderLabels::save()
         }
         if (!it->status.isEmpty()) {
             entry.insert(QLatin1String("status"), it->status);
-            m_pins += it->status == QLatin1String("pinned");
         }
         root.insert(it.key(), entry);
     }
@@ -184,7 +370,8 @@ bool FolderLabels::hasPins() const
 
 bool FolderLabels::isPinned(const QUrl &url) const
 {
-    return status(url) == QLatin1String("pinned");
+    const Style *style = find(status(url), false);
+    return style && style->top;
 }
 
 QString FolderLabels::iconName(const KFileItem &item) const
@@ -243,7 +430,7 @@ void FolderLabels::setColor(const QList<QUrl> &folders, const QString &color)
             m_labels.insert(k, label);
         }
         if (url.isLocalFile()) {
-            writeDirectoryIcon(url.toLocalFile(), color.isEmpty() ? QString() : QLatin1String("folder-") + color);
+            writeDirectoryIcon(url.toLocalFile(), color.isEmpty() ? QString() : decorationIcon(color));
         }
         touched << url.toString();
     }
@@ -271,6 +458,59 @@ void FolderLabels::setStatus(const QList<QUrl> &folders, const QString &status)
     save();
     Q_EMIT changed(folders);
     org::kde::KDirNotify::emitFilesChanged(folders);
+}
+
+void FolderLabels::setStyles(const QList<Style> &colors, const QList<Style> &statuses)
+{
+    load();
+    if (colors == m_colors && statuses == m_statuses) {
+        return;
+    }
+    const QList<Style> oldColors = m_colors;
+    m_colors = colors;
+    m_statuses = statuses;
+
+    QList<QUrl> folders;
+    for (auto it = m_labels.begin(); it != m_labels.end();) {
+        const QUrl url = urlForKey(it.key());
+        folders << url;
+        const QString color = it->color;
+        if (!color.isEmpty()) {
+            const Style *now = find(color, true);
+            const auto before = std::find_if(oldColors.cbegin(), oldColors.cend(), [&](const Style &s) {
+                return s.id == color;
+            });
+            if (url.isLocalFile() && (!now || before == oldColors.cend() || before->look != now->look)) {
+                writeDirectoryIcon(url.toLocalFile(), now ? iconFor(*now, true) : QString());
+            }
+            if (!now) {
+                it->color.clear();
+            }
+        }
+        if (!it->status.isEmpty() && !find(it->status, false)) {
+            it->status.clear();
+        }
+        it = *it == Label{} ? m_labels.erase(it) : std::next(it);
+    }
+    // Icons of colors that are gone or changed
+    QStringList wanted;
+    for (const Style &style : std::as_const(m_colors)) {
+        if (!style.look.isEmpty()) {
+            wanted << QFileInfo(iconFor(style, true)).fileName();
+        }
+    }
+    for (const Style &style : oldColors) {
+        const QString file = style.id + QLatin1Char('-') + style.look.mid(1) + QLatin1String(".svg");
+        if (!style.look.isEmpty() && !wanted.contains(file)) {
+            QFile::remove(m_iconDir + file);
+        }
+    }
+    saveStyles();
+    save();
+    Q_EMIT changed(folders);
+    if (!folders.isEmpty()) {
+        org::kde::KDirNotify::emitFilesChanged(folders);
+    }
 }
 
 void FolderLabels::moved(const QUrl &from, const QUrl &to)

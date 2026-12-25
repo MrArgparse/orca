@@ -14,6 +14,7 @@
 #include <QUrl>
 
 class KFileItem;
+class QIcon;
 class QFileSystemWatcher;
 
 /**
@@ -26,13 +27,36 @@ class DOLPHIN_EXPORT FolderLabels : public QObject
     Q_OBJECT
 
 public:
+    /** A color or a status the user can give to folders. */
+    struct Style {
+        QString id;
+        QString name;
+        /** Colors: "#rrggbb", or empty for the icon theme's own. Statuses: an icon name or an image file. */
+        QString look;
+        bool top = false; // statuses: keeps the folder above the others
+        bool operator==(const Style &other) const = default;
+    };
+
     static FolderLabels *instance();
+
+    static QList<Style> defaultColors();
+    static QList<Style> defaultStatuses();
+    QList<Style> colorStyles() const;
+    QList<Style> statusStyles() const;
+    /** Replaces both lists. Folders that had a color or status that is gone lose it. */
+    void setStyles(const QList<Style> &colors, const QList<Style> &statuses);
+    int folderCount(const QString &id, bool isColor) const;
 
     static QStringList colors(); // ids, in sort order
     static QStringList statuses(); // ids, in sort order
     static QString displayName(const QString &id);
-    /** Name of the theme icon shown next to a color or status name. */
+    static QString idForName(const QString &name, bool isColor);
+    /** Icon name or file shown for a color or status. */
     static QString decorationIcon(const QString &id);
+    /** QIcon::fromTheme() that also takes a file. */
+    static QIcon icon(const QString &name);
+    /** The icon of a color or status as it would be with this look, without saving anything. */
+    static QIcon preview(const Style &style, bool isColor);
 
     QString color(const KFileItem &item) const; // empty if none
     QString status(const QUrl &url) const; // empty if none
@@ -60,11 +84,20 @@ private:
     static QString key(const QUrl &url);
     static QUrl urlForKey(const QString &key);
     void load();
+    bool loadStyles();
+    void saveStyles() const;
+    void countPins();
+    QString iconFor(const Style &style, bool isColor) const;
+    const Style *find(const QString &id, bool isColor) const;
     void save();
     void moved(const QUrl &from, const QUrl &to);
     void removed(const QStringList &urls);
 
     QString m_file;
+    QString m_stylesFile;
+    QString m_iconDir;
+    QList<Style> m_colors;
+    QList<Style> m_statuses;
     QHash<QString, Label> m_labels;
     int m_pins = 0;
     QFileSystemWatcher *m_watcher;
