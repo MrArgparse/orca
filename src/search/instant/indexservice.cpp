@@ -107,16 +107,9 @@ private:
         m_current = std::move(index);
     }
 
-    void scan()
+    /** Starts watching anew. The hook adds a watch for each folder it is given. */
+    FileIndex::FolderHook watchHook()
     {
-        if (m_inotify >= 0) {
-            close(m_inotify);
-            m_inotify = -1;
-        }
-        {
-            std::lock_guard lock(m_watchMutex);
-            m_watches.clear();
-        }
         if (folder.monitor) {
             m_inotify = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
         }
@@ -134,6 +127,20 @@ private:
                 }
             };
         }
+        return hook;
+    }
+
+    void scan()
+    {
+        if (m_inotify >= 0) {
+            close(m_inotify);
+            m_inotify = -1;
+        }
+        {
+            std::lock_guard lock(m_watchMutex);
+            m_watches.clear();
+        }
+        FileIndex::FolderHook hook = watchHook();
 
         auto index = std::make_shared<FileIndex>(folder.path, FileIndex::Options{folder.oneFileSystem, m_excludes}, std::move(hook));
         bool isFirst;
@@ -163,7 +170,7 @@ private:
                 m_lastScanDate = ::time(nullptr);
             }
         }
-        if (!wasGivenUp) {
+        if (!wasGivenUp && !m_cacheFile.empty()) {
             index->save(m_cacheFile);
         }
         m_lastScan = Clock::now();
@@ -192,8 +199,8 @@ private:
 
     void run()
     {
-        auto saved = std::make_shared<FileIndex>(folder.path);
-        const bool isSaved = saved->load(m_cacheFile);
+        auto saved = std::make_shared<FileIndex>(folder.path, FileIndex::Options{folder.oneFileSystem, m_excludes}, watchHook());
+        const bool isSaved = !m_cacheFile.empty() && saved->load(m_cacheFile);
         if (isSaved) {
             publish(saved);
             struct stat info;
@@ -202,14 +209,20 @@ private:
                 m_lastScanDate = info.st_mtime;
             }
         }
-        saved.reset();
 
-        // A saved list is shown right away, but watching needs a scan
-        if (!isSaved || folder.scanOnStart || folder.monitor) {
+        const bool scanNow = !isSaved || folder.scanOnStart;
+        if (scanNow) {
             m_scanWanted = true;
         }
         m_lastScan = Clock::now();
         m_busy = false;
+        if (!scanNow && folder.monitor) {
+            // Without a scan, the folders of the saved list are watched
+            saved->visitFolders([this] {
+                return !m_stopping && !m_scanWanted;
+            });
+        }
+        saved.reset();
 
         std::set<uint32_t> changed;
         bool isUnsaved = false;
@@ -315,7 +328,6 @@ void IndexService::configure(const std::vector<Folder> &folders, const std::vect
             folder.path = withoutSlash(folder.path);
         }
         old.swap(m_keepers);
-        old.splice(old.end(), m_temporary);
         for (const Folder &folder : m_folders) {
             if (!folder.active) {
                 continue;
@@ -333,7 +345,7 @@ void IndexService::configure(const std::vector<Folder> &folders, const std::vect
     }
 }
 
-std::vector<std::shared_ptr<IndexService::Keeper>> IndexService::keepersFor(const std::string &path, bool scanAgain)
+std::vector<std::shared_ptr<IndexService::Keeper>> IndexService::keepersFor(const std::string &path)
 {
     std::lock_guard lock(m_mutex);
     std::vector<std::shared_ptr<Keeper>> result;
@@ -370,35 +382,37 @@ std::vector<std::shared_ptr<IndexService::Keeper>> IndexService::keepersFor(cons
         return {keeperOf(*best)};
     }
 
-    // Not an indexed folder: scan it on the spot
-    for (auto it = m_temporary.begin(); it != m_temporary.end(); ++it) {
-        if ((*it)->folder.path == target) {
-            m_temporary.splice(m_temporary.begin(), m_temporary, it);
-            if (scanAgain) {
-                m_temporary.front()->requestScan();
-            }
-            return {m_temporary.front()};
-        }
-    }
+    // Only indexed folders are searched this way. A search saved from a folder which has since
+    // been removed still works: it is read once, and nothing of it is kept or watched.
     Folder folder;
     folder.path = target;
-    folder.monitor = true; // so that changes made on this computer show in later searches
+    folder.monitor = false;
     folder.scanOnStart = true;
-    m_temporary.push_front(startKeeper(folder));
-    if (m_temporary.size() > 3) {
-        m_temporary.pop_back();
-    }
-    return {m_temporary.front()};
+    return {std::make_shared<Keeper>(folder, m_excludes, std::string())};
+}
+
+bool IndexService::covers(const std::string &path) const
+{
+    const std::string target = withoutSlash(path);
+    std::lock_guard lock(m_mutex);
+    return std::any_of(m_folders.cbegin(), m_folders.cend(), [&](const Folder &folder) {
+        return folder.active && (path.empty() || isBelow(target, folder.path));
+    });
 }
 
 void IndexService::prepare(const std::string &path)
 {
-    keepersFor(path, true);
+    if (covers(path)) {
+        keepersFor(path);
+    }
 }
 
 void IndexService::rescan(const std::string &path)
 {
-    for (const auto &keeper : keepersFor(path, true)) {
+    if (!covers(path)) {
+        return;
+    }
+    for (const auto &keeper : keepersFor(path)) {
         keeper->requestScan();
     }
 }
@@ -426,8 +440,8 @@ std::vector<std::shared_ptr<IndexService::Keeper>> IndexService::keepersShowing(
     }
     const std::string wanted = withoutSlash(path);
     std::shared_ptr<Keeper> best;
-    for (const auto *list : {&m_keepers, &m_temporary}) {
-        for (const auto &keeper : *list) {
+    {
+        for (const auto &keeper : m_keepers) {
             const std::string &root = keeper->folder.path;
             const bool contains = wanted == root
                 || (wanted.size() > root.size() && wanted.compare(0, root.size(), root) == 0 && (root.back() == '/' || wanted[root.size()] == '/'));
@@ -497,7 +511,6 @@ void IndexService::stop()
     }
     std::lock_guard lock(m_mutex);
     m_keepers.clear();
-    m_temporary.clear();
 }
 
 void IndexService::acceptClients()
@@ -570,7 +583,7 @@ void IndexService::serve(int client)
         size_t next = 0;
     };
     std::vector<Source> sources;
-    for (auto &keeper : keepersFor(folder, false)) {
+    for (auto &keeper : keepersFor(folder)) {
         sources.push_back({keeper, nullptr});
     }
 

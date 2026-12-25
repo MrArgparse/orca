@@ -38,12 +38,11 @@ namespace
  */
 bool isSearchConfigured(const std::shared_ptr<const DolphinQuery> &searchConfiguration)
 {
-    // A type or date alone is enough for the name search, for example to list all
+    // A type or date alone is enough for a search in the file lists, for example to list all
     // videos in a folder
-    const bool isNameSearch =
-        searchConfiguration->searchTool() == SearchTool::Filenamesearch && searchConfiguration->searchThrough() == SearchThrough::FileNames;
     return !searchConfiguration->searchTerm().isEmpty()
-        || (isNameSearch && (searchConfiguration->fileType() != KFileMetaData::Type::Empty || searchConfiguration->modifiedSinceDate().isValid()))
+        || (searchConfiguration->usesFileList()
+            && (searchConfiguration->fileType() != KFileMetaData::Type::Empty || searchConfiguration->modifiedSinceDate().isValid()))
         || (searchConfiguration->searchTool() != SearchTool::Filenamesearch
             && (searchConfiguration->fileType() != KFileMetaData::Type::Empty || searchConfiguration->modifiedSinceDate().isValid()
                 || searchConfiguration->minimumRating() > 0 || !searchConfiguration->requiredTags().isEmpty()));
@@ -237,10 +236,8 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     m_fromHereButton->setToolTip(
         xi18nc("@info:tooltip", "Limit the search to <filename>%1</filename> and its subfolders.", cleanedUrl.toString(QUrl::PreferLocalFile)));
     m_everywhereButton->setToolTip(
-        dolphinQuery->searchTool() == SearchTool::Filenamesearch && dolphinQuery->searchThrough() == SearchThrough::FileNames
-            ? i18nc("@info:tooltip",
-                    "Search all indexed folders, or your home "
-                    "folder if there are none.")
+        dolphinQuery->searchThrough() == SearchThrough::FileNames && dolphinQuery->searchTool() == SearchTool::Filenamesearch && Instant::covers(QUrl())
+            ? i18nc("@info:tooltip", "Search all indexed folders.")
             : dolphinQuery->searchTool() == SearchTool::Filenamesearch
             // clang-format off
             // i18n: The "Everywhere" button makes Orca search all files in "/" recursively.
@@ -270,12 +267,10 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     };
 
     m_fileTypeSelectorChip = updateChip.template operator()<FileTypeSelector>(
-        (dolphinQuery->searchTool() != SearchTool::Filenamesearch || dolphinQuery->searchThrough() == SearchThrough::FileNames)
-            && dolphinQuery->fileType() != KFileMetaData::Type::Empty,
+        (dolphinQuery->searchTool() != SearchTool::Filenamesearch || dolphinQuery->usesFileList()) && dolphinQuery->fileType() != KFileMetaData::Type::Empty,
         m_fileTypeSelectorChip);
     m_modifiedSinceDateSelectorChip = updateChip.template operator()<DateSelector>(
-        (dolphinQuery->searchTool() != SearchTool::Filenamesearch || dolphinQuery->searchThrough() == SearchThrough::FileNames)
-            && dolphinQuery->modifiedSinceDate().isValid(),
+        (dolphinQuery->searchTool() != SearchTool::Filenamesearch || dolphinQuery->usesFileList()) && dolphinQuery->modifiedSinceDate().isValid(),
         m_modifiedSinceDateSelectorChip);
     m_minimumRatingSelectorChip =
         updateChip.template operator()<MinimumRatingSelector>(dolphinQuery->searchTool() != SearchTool::Filenamesearch && dolphinQuery->minimumRating() > 0,
@@ -323,9 +318,9 @@ void Bar::slotSearchTermEdited(const QString &text)
     if (searchConfigurationCopy.searchThrough() == SearchThrough::FileContents && !text.isEmpty()) {
         m_startSearchTimer->stop(); // Reading through files takes long, so it waits for Enter
     } else {
-        // Names are searched as you type. Baloo searches wait for a pause, as
-        // before.
-        m_startSearchTimer->setInterval(searchConfigurationCopy.searchTool() == SearchTool::Filenamesearch ? 120 : 500);
+        // The file lists answer as you type. Other searches read the disk or ask Baloo, so they
+        // wait for a pause, as in Dolphin.
+        m_startSearchTimer->setInterval(searchConfigurationCopy.usesFileList() ? 120 : 500);
         m_startSearchTimer->start();
     }
 }

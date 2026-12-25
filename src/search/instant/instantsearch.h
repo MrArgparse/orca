@@ -25,6 +25,9 @@ void save(const QList<IndexService::Folder> &folders, const QStringList &exclude
 unsigned matchOptions();
 void setMatchOptions(unsigned options);
 
+/** @return whether searches in @p url are answered from the file lists; an empty
+ * url stands for "everywhere". */
+bool covers(const QUrl &url);
 /** Call when a search is about to start in @p url, so that scanning can begin.
  */
 void prepare(const QUrl &url);

@@ -174,9 +174,10 @@ void Popup::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     m_searchInFileContentsRadioButton->setText(i18nc("@option:radio Search in:", "File contents (slower)"));
     m_contentsHelpButton->setVisible(isContents);
 
-    // Filters apply to the name search
-    m_selectorsLayoutWidget->setVisible(!isContents);
-    if (!isContents) {
+    // Filters apply to searches in the file lists
+    const bool fromList = dolphinQuery->usesFileList();
+    m_selectorsLayoutWidget->setVisible(fromList);
+    if (fromList) {
         m_typeSelector->updateStateToMatch(dolphinQuery);
         m_dateSelector->updateStateToMatch(dolphinQuery);
         for (QCheckBox *checkBox : std::as_const(m_matchCheckBoxes)) {

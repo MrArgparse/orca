@@ -43,6 +43,8 @@ public:
      */
     void prepare(const std::string &path);
     void rescan(const std::string &path);
+    /** @return whether @p path is in an active indexed folder; empty asks whether there is any. */
+    bool covers(const std::string &path) const;
     /** @return the number of files known below the indexed folder @p path, or -1.
      */
     long long count(const std::string &path) const;
@@ -63,7 +65,7 @@ public:
 
 private:
     class Keeper;
-    std::vector<std::shared_ptr<Keeper>> keepersFor(const std::string &path, bool scanAgain);
+    std::vector<std::shared_ptr<Keeper>> keepersFor(const std::string &path);
     std::shared_ptr<Keeper> startKeeper(const Folder &folder);
     std::vector<std::shared_ptr<Keeper>> keepersShowing(const std::string &path) const;
     void acceptClients();
@@ -75,7 +77,6 @@ private:
     std::vector<Folder> m_folders;
     std::vector<std::string> m_excludes;
     std::list<std::shared_ptr<Keeper>> m_keepers; // the indexed folders
-    std::list<std::shared_ptr<Keeper>> m_temporary; // other folders searched lately, newest first
 
     std::string m_socketPath;
     int m_socket = -1;

@@ -43,13 +43,13 @@ Labels are saved in `~/.local/share/orca-files/folder-labels.json`. Colors are a
 
 ### Search as you type
 
-Press Ctrl+F in any folder and type. Orca keeps its own list of file names, so results show up as you type, without Baloo.
+Add the folders you search most under **Configure Orca → Search**. Orca keeps its own list of their file names, so Ctrl+F in them shows results as you type, without Baloo. Any other folder is searched the way Dolphin does it: the folder is read while you search, which is slower.
 
-- Add the folders you search most under **Configure Orca → Search**. Their lists are saved, and changes are picked up while Orca is running. Any other folder is scanned when you search it.
-- The **Filter** button has Match case, Match whole words, Match path, Regular expression, a file type and a date.
-- Words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path.
-- Changes made on this computer are picked up, by Orca or any other program, as long as Orca is running.
-- On network shares, changes made from other computers are only found by rescanning. A folder you haven't added is rescanned each time you open search in it. An added one can be rescanned every so often.
+- The lists are saved between runs. **Scan when Orca starts** can be turned off per folder; changes made while Orca was closed then show up at the next rescan.
+- In added folders the **Filter** button has Match case, Match whole words, Match path, Regular expression, a file type and a date.
+- In added folders, words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path.
+- While Orca is running, added folders with **Monitor for changes** on pick up changes made on this computer, by any program.
+- On network shares, changes made from other computers are only found by rescanning. An added share can be rescanned every so often.
 - Searching in file contents still reads the files, and starts when you press Enter. It is faster with `ripgrep`, and `ripgrep-all` adds PDFs, documents and subtitles.
 
 ### Closing to the tray

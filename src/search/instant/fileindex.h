@@ -99,6 +99,10 @@ public:
                   uint32_t under = Root,
                   unsigned options = 0) const;
 
+    /** Gives every folder of the list to the hook, for a list which was loaded rather than
+     * scanned. Stops when @p goOn returns false. */
+    void visitFolders(const std::function<bool()> &goOn);
+
     bool save(const std::string &fileName) const;
     bool load(const std::string &fileName);
 

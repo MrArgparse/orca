@@ -3490,6 +3490,8 @@ void DolphinMainWindow::moveFolderButtonsToPaneBar()
         return;
     }
     DolphinPaneBar::setItems(paneItems);
+    // Kept for going back to a version with the folder buttons on the main toolbar
+    QFile::copy(localXMLFile(), localXMLFile() + QLatin1String(".before-panes"));
     KXMLGUIFactory::saveConfigFile(document, xmlFile());
     reloadXML();
     createGUI();

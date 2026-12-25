@@ -293,6 +293,36 @@ void FileIndex::refresh(const std::set<uint32_t> &folders)
     m_changed.notify_all();
 }
 
+void FileIndex::visitFolders(const std::function<bool()> &goOn)
+{
+    if (!m_hook) {
+        return;
+    }
+    std::vector<std::pair<std::string, uint32_t>> folders{{m_root, Root}};
+    {
+        std::lock_guard lock(m_mutex);
+        std::vector<bool> gone(m_entries.size());
+        for (uint32_t i = 0; i < m_entries.size(); ++i) {
+            const Entry &entry = m_entries[i];
+            // Parents come before their contents
+            gone[i] = (entry.flags & Deleted) || (entry.parent != Root && gone[entry.parent]);
+            if (!gone[i] && entry.isDir && !(entry.flags & Link)) {
+                folders.emplace_back(pathOf(i), i);
+            }
+        }
+    }
+    for (const auto &[path, entry] : folders) {
+        if (!goOn()) {
+            return;
+        }
+        struct stat info;
+        if (m_options.oneFileSystem && entry != Root && (lstat(path.c_str(), &info) != 0 || info.st_dev != m_rootDevice)) {
+            continue;
+        }
+        m_hook(path, entry);
+    }
+}
+
 bool FileIndex::findFolder(const std::string &path, uint32_t &folder) const
 {
     std::string root = m_root;

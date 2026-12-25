@@ -125,6 +125,14 @@ void Search::Instant::save(const QList<IndexService::Folder> &folders, const QSt
     apply();
 }
 
+bool Search::Instant::covers(const QUrl &url)
+{
+    if (!url.isEmpty() && !url.isLocalFile()) {
+        return false;
+    }
+    return s_service && s_service->covers(url.isEmpty() ? std::string() : QFile::encodeName(url.toLocalFile()).toStdString());
+}
+
 void Search::Instant::prepare(const QUrl &url)
 {
     if (s_service && url.isLocalFile()) {

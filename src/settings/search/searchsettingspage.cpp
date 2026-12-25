@@ -92,6 +92,9 @@ SearchSettingsPage::SearchSettingsPage(QWidget *parent)
     options->addWidget(m_title);
     m_monitor = new QCheckBox(i18nc("@option:check", "Monitor for changes"));
     m_scanOnStart = new QCheckBox(i18nc("@option:check", "Scan when Orca starts"));
+    m_scanOnStart->setToolTip(i18nc("@info:tooltip",
+                                    "Without this, the saved list is used as it is. Changes made while Orca "
+                                    "was not running are found by the next rescan."));
     m_oneFileSystem = new QCheckBox(i18nc("@option:check", "Stay on one file system"));
     m_rescan = new QCheckBox(i18nc("@option:check", "Rescan every"));
     for (QCheckBox *box : {m_monitor, m_scanOnStart, m_oneFileSystem, m_rescan}) {
@@ -139,7 +142,7 @@ SearchSettingsPage::SearchSettingsPage(QWidget *parent)
     excludeButtons->addWidget(excludeRemove);
     excludeButtons->addStretch();
 
-    auto footer = new QLabel(i18nc("@info", "Ctrl+F in a folder outside this list scans that folder on the spot."));
+    auto footer = new QLabel(i18nc("@info", "Ctrl+F in a folder outside this list reads it while searching, which is slower and has fewer filters."));
     footer->setWordWrap(true);
     footer->setEnabled(false);
     layout->addWidget(footer);

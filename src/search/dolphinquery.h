@@ -151,6 +151,10 @@ public:
         // but such an export won't happen if the changed DolphinQuery is not a valid search e.g. because the searchTerm().isEmpty() and every other search
         // parameter is not supported by the new search tool.
     };
+    /** @returns whether this is a name search which Orca answers from its file lists, rather than
+     * by reading the folder while searching. */
+    bool usesFileList() const;
+
     /** @returns the search tool to be used for this search. */
     inline SearchTool searchTool() const
     {

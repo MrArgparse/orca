@@ -184,6 +184,12 @@ Search::DolphinQuery::DolphinQuery(const QUrl &url, const QUrl &backupSearchPath
     switchToPreferredSearchTool();
 }
 
+bool DolphinQuery::usesFileList() const
+{
+    return m_searchTool == SearchTool::Filenamesearch && m_searchThrough == SearchThrough::FileNames
+        && Instant::covers(m_searchLocations == SearchLocations::Everywhere ? QUrl() : m_searchPath);
+}
+
 QUrl DolphinQuery::toUrl() const
 {
     // The following pre-conditions are sanity checks on this DolphinQuery object. If they fail, the issue is that we ever allowed the DolphinQuery to be in an
@@ -248,8 +254,8 @@ QUrl DolphinQuery::toUrl() const
 #endif
 
     /// Create Filenamsearch search URL
-    const bool isNameSearch = m_searchThrough == SearchThrough::FileNames;
-    url.setScheme(isNameSearch ? QStringLiteral("orcasearch") : QStringLiteral("filenamesearch"));
+    const bool fromList = usesFileList();
+    url.setScheme(fromList ? QStringLiteral("orcasearch") : QStringLiteral("filenamesearch"));
 
     QUrlQuery qUrlQuery;
     qUrlQuery.addQueryItem(QStringLiteral("search"), QUrl::toPercentEncoding(m_searchTerm));
@@ -263,13 +269,13 @@ QUrl DolphinQuery::toUrl() const
         // Search in root which is considered searching "everywhere".
         qUrlQuery.addQueryItem(QStringLiteral("url"), QUrl::toPercentEncoding(filenamesearchEverywherePath));
     }
-    if (isNameSearch && m_fileType != KFileMetaData::Type::Empty) {
+    if (fromList && m_fileType != KFileMetaData::Type::Empty) {
         qUrlQuery.addQueryItem(QStringLiteral("type"), fileTypeName(m_fileType));
     }
-    if (isNameSearch && m_matchOptions) {
+    if (fromList && m_matchOptions) {
         qUrlQuery.addQueryItem(QStringLiteral("match"), QString::number(m_matchOptions));
     }
-    if (isNameSearch && m_modifiedSinceDate.isValid()) {
+    if (fromList && m_modifiedSinceDate.isValid()) {
         qUrlQuery.addQueryItem(QStringLiteral("since"), m_modifiedSinceDate.toString(Qt::ISODate));
     }
     qUrlQuery.addQueryItem(QStringLiteral("title"), QUrl::toPercentEncoding(title()));
