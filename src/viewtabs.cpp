@@ -15,7 +15,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QKeyEvent>
-#include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QMouseEvent>
@@ -96,50 +96,40 @@ protected:
     }
 };
 
-// The sidebar. Its bottom cell is outlined with the same line as the status bar beside it.
+// The sidebar. The cell with the + is set off with the same line as the status bar.
 class TabPanel : public QWidget
 {
 public:
     using QWidget::QWidget;
 
-    QPointer<QAbstractButton> button; // the + in the bottom cell
+    QPointer<QAbstractButton> button; // the + under the last tab
 
-    void setFooter(int height, bool onRight, qreal contrast)
+    void setFooter(qreal contrast)
     {
-        if (height != m_height || onRight != m_onRight || contrast != m_contrast) {
-            m_height = height;
-            m_onRight = onRight;
-            m_contrast = contrast;
-            update();
-        }
+        m_contrast = contrast;
+        update();
     }
 
 protected:
     void paintEvent(QPaintEvent *) override
     {
-        if (m_height <= 0) {
+        if (m_contrast < 0 || !button) {
             return;
         }
         QPainter painter(this);
         const QColor line = mix(palette().color(QPalette::WindowText), palette().color(QPalette::Window), m_contrast);
-        const int top = height() - m_height;
-        const bool down = button && button->isDown();
-        const bool lit = down || (button && button->underMouse());
-        if (down) {
-            painter.fillRect(0, top, width(), m_height, mix(palette().color(QPalette::WindowText), palette().color(QPalette::Window), 0.09));
+        const QRect cell(0, button->y() - 1, width(), button->height() + 1);
+        if (button->isDown()) {
+            painter.fillRect(cell, mix(palette().color(QPalette::WindowText), palette().color(QPalette::Window), 0.09));
         }
-        painter.fillRect(0, top, width(), 1, line);
-        // The edge facing the view; the other one already has the splitter's line.
-        painter.fillRect(m_onRight ? 0 : width() - 1, top, 1, m_height, line);
-        if (lit) {
-            painter.fillRect(0, top, width(), 2, palette().color(QPalette::Highlight));
+        painter.fillRect(cell.x(), cell.y(), cell.width(), 1, line);
+        if (button->isDown() || button->underMouse()) {
+            painter.fillRect(cell.x(), cell.y(), cell.width(), 2, palette().color(QPalette::Highlight));
         }
     }
 
 private:
-    int m_height = 0;
-    bool m_onRight = false;
-    qreal m_contrast = 0.2;
+    qreal m_contrast = -1; // unset for tabs across the top
 };
 
 // Drawn over a view, without getting in the way of the mouse.
@@ -731,7 +721,7 @@ void ViewTabs::update(int side)
         }
     }
 
-    if (!s.panel || s.vertical != vertical || s.panel->parentWidget() != view) {
+    if (!s.panel || s.vertical != vertical || s.panel->parentWidget() != view || (vertical && m_host.searchBox() != bool(s.search))) {
         delete s.panel.data();
         s.vertical = vertical;
         build(side);
@@ -770,12 +760,35 @@ void ViewTabs::build(int side)
         auto layout = new QVBoxLayout(panel);
         layout->setSpacing(0);
 
-        // "Tabs" header, tinted with the theme's accent color to set it apart from Places.
-        auto header = new QLabel(QStringLiteral("Tabs"), panel);
-        const QColor accent = panel->palette().color(QPalette::Highlight);
-        header->setStyleSheet(
-            QStringLiteral("background-color: rgba(%1, %2, %3, 45); padding-left: 6px;").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
-        s.header = header;
+        if (m_host.searchBox()) {
+            auto search = new QLineEdit(panel);
+            search->setPlaceholderText(i18nc("@info:placeholder", "Search tabs…"));
+            search->setAccessibleName(search->placeholderText());
+            search->addAction(QIcon::fromTheme(QStringLiteral("edit-find")), QLineEdit::LeadingPosition);
+            search->setClearButtonEnabled(true);
+            search->setFocusPolicy(Qt::ClickFocus);
+            search->setText(s.filter);
+            search->installEventFilter(this);
+            connect(search, &QLineEdit::textChanged, this, [this, side](const QString &text) {
+                setFilter(side, text);
+            });
+            connect(search, &QLineEdit::returnPressed, this, [this, side] {
+                Side &s = m_side[side];
+                for (int i = 0; i < s.tabs.size(); ++i) {
+                    if (!s.filter.isEmpty() && isShown(side, i)) { // the first match
+                        s.search->clear();
+                        activate(side, i);
+                        if (s.host) {
+                            s.host->setFocus();
+                        }
+                        return;
+                    }
+                }
+            });
+            s.search = search;
+        } else {
+            s.filter.clear();
+        }
 
         auto list = new QListWidget(panel);
         list->setItemDelegate(new RowDelegate(list));
@@ -807,12 +820,18 @@ void ViewTabs::build(int side)
             },
             Qt::QueuedConnection);
 
-        // The + sits in a strip of its own, as tall as the status bar next to it.
+        // The + sits in a cell of its own, right under the last tab. The list takes
+        // what its tabs need and scrolls once that is more than there is.
         plus->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        layout->addWidget(header);
-        layout->addWidget(list, 1);
+        list->setMinimumHeight(0);
+        if (s.search) {
+            layout->addWidget(s.search);
+            layout->addSpacing(2);
+        }
+        layout->addWidget(list, 1000);
         layout->addSpacing(1); // the line above the +
         layout->addWidget(plus);
+        layout->addStretch(1);
 
         auto handle = new ResizeHandle(panel);
         handle->setCursor(Qt::SplitHCursor);
@@ -878,11 +897,12 @@ void ViewTabs::place(int side)
         margins = QMargins(m_onRight ? 0 : width, 0, m_onRight ? width : 0, 0);
         geometry = QRect(m_onRight ? view->width() - width : 0, top, width, view->height() - top);
         panel->layout()->setContentsMargins(m_onRight ? 4 : 0, 0, m_onRight ? 0 : 4, 0); // room for the handle
-        const int header = m_host.headerHeight();
-        s.header->setFixedHeight(header > 0 ? header : panel->fontMetrics().height() + 8);
+        if (s.search) {
+            s.search->setFixedHeight(qMax(s.search->sizeHint().height(), m_host.headerHeight()));
+        }
         const int footer = qMax(17, m_host.footerHeight(view));
         s.plus->setFixedHeight(footer - 1);
-        static_cast<TabPanel *>(panel)->setFooter(footer, m_onRight, m_host.frameContrast ? m_host.frameContrast() : 0.2);
+        static_cast<TabPanel *>(panel)->setFooter(m_host.frameContrast ? m_host.frameContrast() : 0.2);
         s.handle->setGeometry(m_onRight ? 0 : width - 4, 0, 4, view->height() - top);
         s.handle->raise();
     } else {
@@ -958,6 +978,7 @@ void ViewTabs::draw(int side)
             item->setData(SelectedRole, s.selected.contains(tab.id));
         }
         s.list->setCurrentRow(s.current);
+        applyFilter(side);
         s.list->scrollToItem(s.list->currentItem());
     } else if (s.bar) {
         const QSignalBlocker blocker(s.bar);
@@ -979,6 +1000,41 @@ void ViewTabs::draw(int side)
         }
         s.bar->setElideMode(Qt::ElideRight); // lays the tabs out again, now that pins are known
         s.bar->setCurrentIndex(s.current);
+    }
+}
+
+bool ViewTabs::isShown(int side, int index) const
+{
+    const Side &s = m_side[side];
+    return s.filter.isEmpty() || title(s.tabs[index]).contains(s.filter, Qt::CaseInsensitive);
+}
+
+void ViewTabs::setFilter(int side, const QString &text)
+{
+    Side &s = m_side[side];
+    if (s.filter != text) {
+        s.filter = text;
+        clearSelection(side); // nothing hidden stays picked
+        applyFilter(side);
+    }
+}
+
+void ViewTabs::applyFilter(int side)
+{
+    Side &s = m_side[side];
+    if (!s.list) {
+        return;
+    }
+    int height = 2 * s.list->frameWidth();
+    for (int i = 0; i < s.list->count() && i < s.tabs.size(); ++i) {
+        const bool shown = isShown(side, i);
+        s.list->setRowHidden(i, !shown);
+        height += shown ? s.list->sizeHintForRow(i) : 0;
+    }
+    s.list->setDragDropMode(s.filter.isEmpty() ? QAbstractItemView::InternalMove : QAbstractItemView::NoDragDrop);
+    s.list->setMaximumHeight(height);
+    if (s.panel) {
+        s.panel->update(); // the line above the + moves with it
     }
 }
 
@@ -1053,6 +1109,10 @@ void ViewTabs::insert(int side, int index, Tab tab, bool activateIt)
     Side &s = m_side[side];
     tab.id = m_nextId++;
     tab.accessed = QDateTime::currentMSecsSinceEpoch();
+    if (s.search) {
+        s.search->clear(); // the new tab must not be filtered out
+    }
+    s.filter.clear();
     int pinned = 0;
     while (pinned < s.tabs.size() && s.tabs[pinned].pinned) {
         ++pinned;
@@ -1395,7 +1455,9 @@ void ViewTabs::select(int side, int index, Qt::KeyboardModifiers modifiers)
             s.selected.clear();
         }
         for (int i = qMin(from, index); i <= qMax(from, index); ++i) {
-            s.selected.insert(s.tabs[i].id);
+            if (isShown(side, i)) {
+                s.selected.insert(s.tabs[i].id);
+            }
         }
     } else { // Ctrl: toggle one; the current tab is part of a new selection
         if (s.selected.isEmpty()) {
@@ -1414,8 +1476,10 @@ void ViewTabs::select(int side, int index, Qt::KeyboardModifiers modifiers)
 void ViewTabs::selectAll(int side)
 {
     Side &s = m_side[side];
-    for (const Tab &tab : std::as_const(s.tabs)) {
-        s.selected.insert(tab.id);
+    for (int i = 0; i < s.tabs.size(); ++i) {
+        if (isShown(side, i)) {
+            s.selected.insert(s.tabs[i].id);
+        }
     }
     later();
 }
@@ -1635,6 +1699,24 @@ bool ViewTabs::eventFilter(QObject *watched, QEvent *event)
 {
     for (int side = 0; side < SideCount; ++side) {
         Side &s = m_side[side];
+        if (s.search && watched == s.search) {
+            if (event->type() == QEvent::FocusIn && side != m_host.activeSide()) {
+                activateSide(side);
+                QTimer::singleShot(0, s.search.data(), qOverload<>(&QWidget::setFocus)); // activating focuses the view
+            } else if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)
+                       && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
+                if (event->type() == QEvent::ShortcutOverride) {
+                    event->accept();
+                } else {
+                    s.search->clear();
+                    if (s.host) {
+                        s.host->setFocus();
+                    }
+                }
+                return true;
+            }
+            return false;
+        }
         // A widget being destroyed still sends events, but is no longer a list or a bar.
         const auto owner = qobject_cast<QListWidget *>(watched->parent());
         const bool isList = owner && s.list && owner == s.list && watched == owner->viewport();

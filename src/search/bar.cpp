@@ -366,5 +366,9 @@ QString Bar::queryTitle() const
 
 int Bar::preferredHeight() const
 {
-    return m_secondRowLayout->geometry().y() + m_secondRowLayout->sizeHint().height() + Dolphin::LAYOUT_SPACING_SMALL;
+    // The second row's place and size come from the widgets' geometry, which there is none of
+    // before the first layout: the bar then stayed cut off below its first row.
+    const int rowY = m_topLayout->contentsMargins().top() + m_topLayout->itemAt(0)->sizeHint().height() + m_topLayout->spacing();
+    const int rowHeight = std::max(m_secondRowLayout->sizeHint().height(), m_everywhereButton->sizeHint().height());
+    return std::max(m_secondRowLayout->geometry().y(), rowY) + rowHeight + Dolphin::LAYOUT_SPACING_SMALL;
 }

@@ -179,6 +179,9 @@ public Q_SLOTS:
     /** @return whether the window was closed and waits in the system tray. */
     bool isInTray();
 
+    /** Quits this window shortly. Called by the tray icon of another Orca process. */
+    void quitSoon();
+
     /**
      * Determines if a URL is open in any tab.
      * @note Use of QString instead of QUrl is required to be callable via DBus.
@@ -218,6 +221,11 @@ public Q_SLOTS:
 
     /** Stores all settings and quits Dolphin. */
     void quit();
+
+    /** Quits this window and every other Orca window. */
+    void quitAll();
+
+    void configureToolbars() override;
 
     /**
      * Opens a new tab in the background showing the URL \a url.
@@ -752,6 +760,7 @@ private:
     void hideToTray();
     /** Shows the tray icon while the window waits there, or all the time if asked for. */
     void updateTrayIcon();
+    void updatePanelHeaders();
     void slotTrayIconNameOwned(const QString &name);
     void showFromTray();
 

@@ -512,6 +512,8 @@ target_sources(dolphin PRIVATE
     dbusinterface.cpp
     dbusinterface.h
     main.cpp
+    transferwindowguard.cpp
+    transferwindowguard.h
 )
 
 if(FLATPAK)
@@ -537,6 +539,10 @@ target_link_libraries(dolphin
     dolphinstatic
     KF6::Crash
 )
+
+# Keeping "File Already Exists" above the transfer windows
+find_package(Wayland REQUIRED COMPONENTS Client)
+target_link_libraries(dolphin PRIVATE Qt::GuiPrivate Wayland::Client)
 
 if (HAVE_X11)
     target_link_libraries(dolphin PRIVATE Qt::GuiPrivate)

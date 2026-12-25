@@ -1,7 +1,7 @@
 # Builds the source tree this file is part of:  cd packaging && makepkg -si
 pkgname=orca-files
 pkgver=26.12.0
-pkgrel=9
+pkgrel=10
 pkgdesc="Orca, a fork of the Dolphin file manager with side tabs and folder labels"
 arch=(x86_64 aarch64)
 url="https://github.com/MrArgparse/orca"
@@ -9,7 +9,7 @@ license=(GPL-2.0-or-later)
 depends=(baloo baloo-widgets gcc-libs glibc kbookmarks kcmutils kcodecs kcolorscheme kcompletion
          kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons kfilemetadata kguiaddons ki18n
          kiconthemes kio kio-extras kjobwidgets knewstuff knotifications kparts kservice
-         ktextwidgets kwidgetsaddons kwindowsystem kxmlgui qt6-base
+         ktextwidgets kwidgetsaddons kwindowsystem kxmlgui qt6-base wayland
          qt6-multimedia solid systemd xdg-utils)
 makedepends=(cmake extra-cmake-modules ninja)
 optdepends=('konsole: terminal panel'

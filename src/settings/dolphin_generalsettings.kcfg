@@ -101,11 +101,19 @@
         </entry>
         <entry name="AlwaysShowTrayIcon" type="Bool">
             <label>Show the system tray icon the whole time Orca is running.</label>
-            <default>false</default>
+            <default>true</default>
         </entry>
         <entry name="TrayIconStyle" type="Int">
             <label>Tray icon: 0 colored, 1 one color, 2 one color with a wave.</label>
             <default>0</default>
+        </entry>
+        <entry name="TabSearch" type="Bool">
+            <label>Show a search box above the vertical tabs.</label>
+            <default>true</default>
+        </entry>
+        <entry name="ShowPanelHeaders" type="Bool">
+            <label>Show the title bars of the side panels.</label>
+            <default>true</default>
         </entry>
         <entry name="ConfirmClosingMultipleTabs" type="Bool">
             <label>Ask for confirmation when closing windows with multiple tabs.</label>

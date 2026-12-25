@@ -14,6 +14,7 @@
 #include "dolphincontextmenu.h"
 #include "dolphindockwidget.h"
 #include "dolphinmainwindowadaptor.h"
+#include "dolphinmainwindowinterface.h"
 #include "dolphinnewfilemenu.h"
 #include "dolphinpanebar.h"
 #include "dolphinplacesmodelsingleton.h"
@@ -51,6 +52,7 @@
 #include <KConfigGui>
 #include <KDialogJobUiDelegate>
 #include <KDualAction>
+#include <KEditToolBar>
 #include <KFileItemListProperties>
 #include <KIO/CommandLauncherJob>
 #include <KIO/JobUiDelegateFactory>
@@ -225,6 +227,7 @@ DolphinMainWindow::DolphinMainWindow()
     setupGUI(Save | Create | ToolBar, usePhoneUi ? QStringLiteral("dolphinuiforphones.rc") : QString() /* load the default dolphinui.rc file */);
     stateChanged(QStringLiteral("new_file"));
     QTimer::singleShot(0, this, &DolphinMainWindow::updateTrayIcon); // once the window is set up
+    updatePanelHeaders();
 
     QClipboard *clipboard = QApplication::clipboard();
     connect(clipboard, &QClipboard::dataChanged, this, &DolphinMainWindow::updatePasteAction);
@@ -788,7 +791,7 @@ void DolphinMainWindow::updateTrayIcon()
                         [this] {
                             showFromTray();
                         });
-        menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), i18nc("@action:inmenu", "Quit"), this, &DolphinMainWindow::quit);
+        menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), i18nc("@action:inmenu", "Quit"), this, &DolphinMainWindow::quitAll);
         m_trayIcon->setContextMenu(menu);
         connect(m_trayIcon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
             if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
@@ -828,6 +831,83 @@ void DolphinMainWindow::hideToTray()
     m_inTray = true;
     updateTrayIcon();
     hide();
+}
+
+void DolphinMainWindow::updatePanelHeaders()
+{
+    const auto docks = findChildren<DolphinDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
+    for (DolphinDockWidget *dock : docks) {
+        dock->setHeaderVisible(GeneralSettings::showPanelHeaders());
+    }
+}
+
+void DolphinMainWindow::configureToolbars()
+{
+    // Each file property is three actions with one name: to sort by, to show and to group by.
+    // The toolbar editor lists them without their menus, so it says which is which.
+    QList<std::pair<QPointer<QAction>, QString>> renamed;
+    const auto actions = actionCollection()->actions();
+    for (const QAction *sort : actions) {
+        if (!sort->objectName().startsWith(QLatin1String("sort_by_"))) {
+            continue;
+        }
+        const QString role = sort->objectName().mid(8);
+        const std::pair<QString, KLocalizedString> kinds[] = {
+            {QStringLiteral("sort_by_"), ki18nc("@item:inlistbox toolbar action, %1 is a file property", "Sort by: %1")},
+            {QStringLiteral("show_"), ki18nc("@item:inlistbox toolbar action, %1 is a file property", "Show: %1")},
+            {QStringLiteral("group_"), ki18nc("@item:inlistbox toolbar action, %1 is a file property", "Group by: %1")}};
+        for (const auto &[prefix, label] : kinds) {
+            if (QAction *action = actionCollection()->action(prefix + role)) {
+                renamed.append({action, action->text()});
+                action->setText(label.subs(KLocalizedString::removeAcceleratorMarker(action->text())).toString());
+            }
+        }
+    }
+
+    // The split button reads "Close Pane" while the view is split, like the pane's own button
+    if (QAction *split = actionCollection()->action(QStringLiteral("split_view_menu"))) {
+        renamed.append({split, split->text()});
+        split->setText(i18nc("@item:inlistbox toolbar action", "Split View / Close Pane (window button)"));
+    }
+    // Any others that still share a name, such as those of plugins, say where they come from
+    QHash<QString, QList<std::pair<QAction *, QString>>> byName;
+    const auto clients = guiFactory()->clients();
+    for (KXMLGUIClient *client : clients) {
+        const auto clientActions = client->actionCollection()->actions();
+        for (QAction *action : clientActions) {
+            if (!action->text().isEmpty() && !action->isSeparator()) {
+                byName[KLocalizedString::removeAcceleratorMarker(action->text())].append(
+                    {action, client->componentName() + QLatin1Char('/') + action->objectName()});
+            }
+        }
+    }
+    for (auto it = byName.cbegin(); it != byName.cend(); ++it) {
+        if (it.value().size() < 2) {
+            continue;
+        }
+        for (const auto &[action, origin] : it.value()) {
+            renamed.append({action, action->text()});
+            action->setText(QStringLiteral("%1 (%2)").arg(it.key(), origin));
+        }
+    }
+
+    auto restore = [renamed] {
+        for (auto it = renamed.crbegin(); it != renamed.crend(); ++it) { // back to the first name
+            if (it->first) {
+                it->first->setText(it->second);
+            }
+        }
+    };
+    const auto before = findChildren<KEditToolBar *>();
+    KXmlGuiWindow::configureToolbars();
+    const auto dialogs = findChildren<KEditToolBar *>();
+    for (KEditToolBar *dialog : dialogs) {
+        if (!before.contains(dialog)) {
+            connect(dialog, &QDialog::finished, this, restore);
+            return;
+        }
+    }
+    restore();
 }
 
 void DolphinMainWindow::showFromTray()
@@ -1094,6 +1174,21 @@ void DolphinMainWindow::quit()
     } else if (wasInTray) {
         qApp->quit();
     }
+}
+
+void DolphinMainWindow::quitAll()
+{
+    // The other windows are processes of their own
+    const auto others = Dolphin::dolphinGuiInstances(QString());
+    for (const auto &other : others) {
+        other.first->quitSoon().waitForFinished();
+    }
+    quit();
+}
+
+void DolphinMainWindow::quitSoon()
+{
+    QTimer::singleShot(0, this, &DolphinMainWindow::quit); // answers first, it may ask a question
 }
 
 void DolphinMainWindow::showErrorMessage(const QString &message)
@@ -2971,6 +3066,9 @@ void DolphinMainWindow::setupDockWidgets()
     host.headerHeight = [placesDock] {
         return placesDock->widget() ? placesDock->widget()->y() : 0;
     };
+    host.searchBox = [] {
+        return GeneralSettings::tabSearch();
+    };
     host.footerHeight = [](QWidget *view) {
         const auto children = view->findChildren<QWidget *>();
         for (const QWidget *child : children) {
@@ -3275,6 +3373,7 @@ void DolphinMainWindow::refreshViews()
 
     updateSplitActions();
     updateTrayIcon();
+    updatePanelHeaders();
 
     Q_EMIT settingsChanged();
 }

@@ -70,6 +70,7 @@ private:
     void addTrashItemContextMenu();
     void addItemContextMenu();
     void addViewportContextMenu();
+    void addSearchViewportContextMenu();
 
     void insertDefaultItemActions(const KFileItemListProperties &);
 

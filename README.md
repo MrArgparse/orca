@@ -23,7 +23,7 @@ A window can be split side by side, stacked, or into four. Pick the layout with 
 
 ### Tabs for each pane
 
-Each pane has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in the panels menu and choose left or right.
+Each pane has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in the panels menu and choose left or right. The sidebar has a box to search that pane's tabs by name (Enter opens the first match), and the + sits under the last tab. The box can be turned off, and so can the headers of the Information, Folders, Places and Terminal panels, under **Configure Orca → Interface**, Folders & Tabs. A panel without its header can't be dragged or closed with the mouse, so use the panels menu or its shortcut.
 
 - Switching tabs doesn't reload the folder, and your selection and scroll position stay put.
 - Right-click a tab to pin, lock, rename, color or duplicate it, move it to another pane, or detach it.
@@ -56,7 +56,7 @@ Add the folders you search most under **Configure Orca → Search**. Orca keeps 
 
 ### Closing to the tray
 
-Closing the last window leaves Orca in the system tray, so it keeps noticing changes to your folders. Click the icon, or start Orca again, to get the window back. **Quit** in the icon's menu, or Ctrl+Q, ends it. **Always show the tray icon** keeps it there while the window is open too, and **Tray icon** picks a colored one or a one-color one that follows the Plasma panel, with or without the wave. Both are under **Configure Orca → Interface**, on the Folders & Tabs page. Orca doesn't start by itself when you log in.
+Orca has a tray icon while it runs, and closing the last window leaves it there, so it keeps noticing changes to your folders. Click the icon, or start Orca again, to get the window back. **Quit** in the icon's menu ends every Orca window; Ctrl+Q closes only the one you are in. **Tray icon** picks a colored one or a one-color one that follows the Plasma panel, with or without the wave. You can also turn the permanent icon or closing to the tray off, on the Folders & Tabs page. Orca doesn't start by itself when you log in.
 
 ### Tags on several items
 
@@ -67,6 +67,10 @@ Closing the last window leaves Orca in the system tray, so it keeps noticing cha
 - Expanding a folder in details view could select the items inside it.
 - Cut files stopped looking cut if you started another move before the first one finished.
 - Locked panels keep their title.
+- "File Already Exists" stays above the copy or move window and gets the keyboard.
+- Right-clicking empty space in search results no longer offers Empty Trash.
+- The search bar no longer sometimes opens with its Here and Everywhere row cut off.
+- The toolbar editor tells apart actions that shared a name, such as "Sort by: Size" and "Show: Size".
 
 ## Install
 

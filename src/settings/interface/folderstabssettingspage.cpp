@@ -127,6 +127,12 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     m_trayIconStyle->addItem(i18nc("@item:inlistbox Tray icon", "Plasma style"));
     m_trayIconStyle->addItem(i18nc("@item:inlistbox Tray icon", "Plasma style with wave"));
     topLayout->addRow(i18nc("@label:listbox", "Tray icon:"), m_trayIconStyle);
+    m_tabSearch = new QCheckBox(i18nc("@option:check Window Settings", "Search box above vertical tabs"));
+    topLayout->addRow(QString(), m_tabSearch);
+    m_showPanelHeaders = new QCheckBox(i18nc("@option:check Window Settings", "Show panel headers"));
+    m_showPanelHeaders->setToolTip(
+        i18nc("@info:tooltip", "Without headers, panels cannot be dragged or closed with the mouse. Use the Panels menu or the shortcuts."));
+    topLayout->addRow(QString(), m_showPanelHeaders);
     m_filterBar = new QCheckBox(i18nc("@option:check Window Startup Settings", "Show filter bar"));
     topLayout->addRow(QString(), m_filterBar);
 
@@ -193,6 +199,8 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     connect(m_closeToTray, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
     connect(m_alwaysShowTrayIcon, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
     connect(m_trayIconStyle, &QComboBox::currentIndexChanged, this, &FoldersTabsSettingsPage::slotSettingsChanged);
+    connect(m_tabSearch, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
+    connect(m_showPanelHeaders, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
 
     connect(m_closeSplitComboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &FoldersTabsSettingsPage::changed);
 
@@ -245,6 +253,8 @@ void FoldersTabsSettingsPage::applySettings()
     settings->setCloseToTray(m_closeToTray->isChecked());
     settings->setAlwaysShowTrayIcon(m_alwaysShowTrayIcon->isChecked());
     settings->setTrayIconStyle(m_trayIconStyle->currentIndex());
+    settings->setTabSearch(m_tabSearch->isChecked());
+    settings->setShowPanelHeaders(m_showPanelHeaders->isChecked());
 
     settings->setAlwaysShowTabBar(m_alwaysShowTabBar->isChecked());
     settings->setShowCloseButtonOnTabs(m_showCloseButtonOnTabs->isChecked());
@@ -334,6 +344,8 @@ void FoldersTabsSettingsPage::loadSettings()
     m_closeToTray->setChecked(GeneralSettings::closeToTray());
     m_alwaysShowTrayIcon->setChecked(GeneralSettings::alwaysShowTrayIcon());
     m_trayIconStyle->setCurrentIndex(GeneralSettings::trayIconStyle());
+    m_tabSearch->setChecked(GeneralSettings::tabSearch());
+    m_showPanelHeaders->setChecked(GeneralSettings::showPanelHeaders());
     m_openExternallyCalledFolderInNewTab->setChecked(GeneralSettings::openExternallyCalledFolderInNewTab());
 
     m_closeSplitComboBox->setCurrentIndex(GeneralSettings::closeSplitViewChoice());

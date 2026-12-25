@@ -88,7 +88,8 @@ void DolphinContextMenu::addAllActions()
         const bool allItemsInTrash = std::all_of(m_selectedItems.cbegin(), m_selectedItems.cend(), [](const KFileItem &item) {
             return item.url().scheme() == QLatin1String("trash");
         });
-        if (query.searchPath().scheme() == QLatin1String("trash") || allItemsInTrash) {
+        // With nothing selected "all of them" would be true of any search
+        if (query.searchPath().scheme() == QLatin1String("trash") || (!m_selectedItems.isEmpty() && allItemsInTrash)) {
             m_context |= TrashContext;
         } else {
             m_context |= SearchContext;
@@ -118,6 +119,8 @@ void DolphinContextMenu::addAllActions()
         }
     } else if (m_context & ItemContext) {
         addItemContextMenu();
+    } else if (m_context & SearchContext) {
+        addSearchViewportContextMenu();
     } else {
         addViewportContextMenu();
     }
@@ -406,6 +409,22 @@ void DolphinContextMenu::addViewportContextMenu()
 
     QAction *propertiesAction = m_mainWindow->actionCollection()->action(QStringLiteral("properties"));
     addAction(propertiesAction);
+}
+
+// Search results are not a folder: nothing can be created or pasted there.
+void DolphinContextMenu::addSearchViewportContextMenu()
+{
+    // 'Add to Places' keeps the search for later
+    if (ContextMenuSettings::showAddToPlaces() && !placeExists(m_mainWindow->activeViewContainer()->url())) {
+        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("add_to_places")));
+        addSeparator();
+    }
+    if (ContextMenuSettings::showSortBy()) {
+        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("sort")));
+    }
+    if (ContextMenuSettings::showViewMode()) {
+        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("view_mode")));
+    }
 }
 
 void DolphinContextMenu::insertDefaultItemActions(const KFileItemListProperties &properties)

@@ -27,6 +27,9 @@ public:
     void setLocked(bool lock);
     bool isLocked() const;
 
+    /** The title bar, with its buttons and the padlock. Without it the panel starts at the top. */
+    void setHeaderVisible(bool visible);
+
 protected:
     /**
      * Make sure we do not emit QDockWidget::visibilityChanged() signals whenever Dolphin's window is minimized or restored.

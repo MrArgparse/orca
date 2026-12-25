@@ -49,6 +49,20 @@ void DolphinDockWidget::setLocked(bool lock)
     }
 }
 
+void DolphinDockWidget::setHeaderVisible(bool visible)
+{
+    if (visible == !titleBarWidget()) {
+        return;
+    }
+    if (visible) {
+        QWidget *none = titleBarWidget();
+        setTitleBarWidget(nullptr);
+        delete none;
+    } else {
+        setTitleBarWidget(new QWidget(this)); // takes no room
+    }
+}
+
 bool DolphinDockWidget::isLocked() const
 {
     return m_locked;

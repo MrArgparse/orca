@@ -16,6 +16,7 @@
 #include "dolphinmainwindowinterface.h"
 #include "global.h"
 #include "search/instant/instantsearch.h"
+#include "transferwindowguard.h"
 #include <KAboutData>
 #include <KConfigGui>
 #include <KDBusService>
@@ -174,6 +175,7 @@ int main(int argc, char **argv)
     KIconTheme::initTheme();
 
     QApplication app(argc, argv);
+    app.installEventFilter(new TransferWindowGuard(&app));
     // Orca's own plugins, among them some right-click menu entries. Ahead of the system's.
     QCoreApplication::addLibraryPath(QStringLiteral(ORCA_PLUGIN_DIR));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.mrargparse.orca"), app.windowIcon()));
