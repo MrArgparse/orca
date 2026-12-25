@@ -83,6 +83,8 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDomDocument>
@@ -222,6 +224,7 @@ DolphinMainWindow::DolphinMainWindow()
     const bool usePhoneUi{KRuntimePlatform::runtimePlatform().contains(QLatin1String("phone"))};
     setupGUI(Save | Create | ToolBar, usePhoneUi ? QStringLiteral("dolphinuiforphones.rc") : QString() /* load the default dolphinui.rc file */);
     stateChanged(QStringLiteral("new_file"));
+    QTimer::singleShot(0, this, &DolphinMainWindow::updateTrayIcon); // once the window is set up
 
     QClipboard *clipboard = QApplication::clipboard();
     connect(clipboard, &QClipboard::dataChanged, this, &DolphinMainWindow::updatePasteAction);
@@ -448,7 +451,9 @@ void DolphinMainWindow::openFiles(const QStringList &files, bool splitView)
 
 void DolphinMainWindow::activateWindow(const QString &activationToken)
 {
-    showFromTray();
+    if (m_inTray) {
+        showFromTray();
+    }
     window()->setAttribute(Qt::WA_NativeWindow, true);
 
     if (KWindowSystem::isPlatformWayland()) {
@@ -751,10 +756,30 @@ bool DolphinMainWindow::closesToTray() const
         && Dolphin::dolphinGuiInstances(QString()).isEmpty();
 }
 
-void DolphinMainWindow::hideToTray()
+namespace
 {
-    if (!m_trayIcon) {
-        m_trayIcon = new QSystemTrayIcon(qApp->windowIcon(), this);
+// With several windows, each a process of its own, one of them shows the permanent icon. The
+// session bus passes the name on when that one ends.
+const QString trayIconName = QStringLiteral("io.github.mrargparse.orca.TrayIcon");
+}
+
+void DolphinMainWindow::updateTrayIcon()
+{
+    bool permanent = false;
+    if (GeneralSettings::alwaysShowTrayIcon() && QSystemTrayIcon::isSystemTrayAvailable()) {
+        auto bus = QDBusConnection::sessionBus().interface();
+        if (bus) {
+            connect(bus, &QDBusConnectionInterface::serviceRegistered, this, &DolphinMainWindow::slotTrayIconNameOwned, Qt::UniqueConnection);
+            bus->registerService(trayIconName, QDBusConnectionInterface::QueueService, QDBusConnectionInterface::DontAllowReplacement);
+            permanent = bus->serviceOwner(trayIconName).value() == QDBusConnection::sessionBus().baseService();
+        }
+    } else if (auto bus = QDBusConnection::sessionBus().interface()) {
+        bus->unregisterService(trayIconName);
+    }
+
+    const bool wanted = m_inTray || permanent;
+    if (wanted && !m_trayIcon) {
+        m_trayIcon = new QSystemTrayIcon(this);
         m_trayIcon->setToolTip(QGuiApplication::applicationDisplayName());
         auto menu = new QMenu(this);
         menu->addAction(QIcon::fromTheme(QStringLiteral("window")),
@@ -771,6 +796,28 @@ void DolphinMainWindow::hideToTray()
             }
         });
     }
+    if (m_trayIcon) {
+        // Named icons let Plasma color the one-color ones to suit its panel
+        QIcon icon = qApp->windowIcon();
+        const int style = GeneralSettings::trayIconStyle();
+        if (style == 1 || style == 2) {
+            const QString name = QStringLiteral("io.github.mrargparse.orca-tray-%1-symbolic").arg(style == 1 ? QLatin1Char('a') : QLatin1Char('b'));
+            icon = QIcon::fromTheme(name, icon);
+        }
+        m_trayIcon->setIcon(icon);
+        m_trayIcon->setVisible(wanted);
+    }
+}
+
+void DolphinMainWindow::slotTrayIconNameOwned(const QString &name)
+{
+    if (name == trayIconName) {
+        updateTrayIcon();
+    }
+}
+
+void DolphinMainWindow::hideToTray()
+{
     if (GeneralSettings::rememberOpenedTabs() && m_sessionSaveTimer) {
         m_sessionSaveTimer->stop(); // now rather than later
         slotSaveSession();
@@ -778,25 +825,30 @@ void DolphinMainWindow::hideToTray()
     GeneralSettings::self()->save();
     // Other windows, such as that of a file's properties, may close while this one is away
     qApp->setQuitOnLastWindowClosed(false);
-    m_trayIcon->show();
+    m_inTray = true;
+    updateTrayIcon();
     hide();
 }
 
 void DolphinMainWindow::showFromTray()
 {
-    if (!isInTray()) {
+    if (!m_inTray) {
+        // Clicked while the window is open: bring it to the front
+        KWindowSystem::activateWindow(windowHandle());
+        raise();
         return;
     }
+    m_inTray = false;
     show();
     qApp->setQuitOnLastWindowClosed(true);
-    m_trayIcon->hide();
+    updateTrayIcon();
     raise();
     QWidget::activateWindow();
 }
 
 bool DolphinMainWindow::isInTray()
 {
-    return m_trayIcon && m_trayIcon->isVisible();
+    return m_inTray;
 }
 
 void DolphinMainWindow::closeEvent(QCloseEvent *event)
@@ -1032,8 +1084,10 @@ void DolphinMainWindow::createFile()
 
 void DolphinMainWindow::quit()
 {
-    const bool wasInTray = isInTray();
-    showFromTray(); // so that a question about quitting can be seen
+    const bool wasInTray = m_inTray;
+    if (wasInTray) {
+        showFromTray(); // so that a question about quitting can be seen
+    }
     m_quitting = true;
     if (!close()) {
         m_quitting = false; // the question was answered with "no"
@@ -1318,13 +1372,19 @@ void DolphinMainWindow::popoutSplitView()
 void DolphinMainWindow::moveSplitViewToTabs()
 {
     DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
-    if (!tabPage->splitViewEnabled())
+    if (!tabPage->splitViewEnabled() || !m_viewTabs)
         return;
 
-    openNewTab(tabPage->activeViewContainer()->url());
-
-    tabPage->setSplitViewEnabled(false, WithAnimation);
+    DolphinViewContainer *const kept = tabPage->activeViewContainer();
+    m_viewTabs->gather(tabPage->positionOf(kept));
+    const auto panes = tabPage->viewContainers();
+    for (DolphinViewContainer *pane : panes) {
+        if (pane != kept) {
+            tabPage->closePane(pane);
+        }
+    }
     updateSplitActions();
+    m_viewTabs->refresh();
 }
 
 void DolphinMainWindow::toggleSplitStash()
@@ -2308,8 +2368,9 @@ void DolphinMainWindow::setupActions()
     connect(m_splitViewMenuAction, &QAction::triggered, this, &DolphinMainWindow::toggleSplitView);
 
     QAction *moveToNewTabsSplit = actionCollection()->addAction(QStringLiteral("move_to_tabs_split_view"));
-    moveToNewTabsSplit->setText(i18nc("@action:intoolbar Splits both views into separate tabs", "Split View To Tabs"));
-    moveToNewTabsSplit->setWhatsThis(xi18nc("@info:whatsthis", "If the view has been split, this will move both views to tabs and close split view."));
+    moveToNewTabsSplit->setText(i18nc("@action:intoolbar Gathers the tabs of all panes in one", "Split View To Tabs"));
+    moveToNewTabsSplit->setWhatsThis(
+        xi18nc("@info:whatsthis", "If the view has been split, this moves the tabs of all panes into the active one and closes the others."));
     moveToNewTabsSplit->setIcon(QIcon::fromTheme(QStringLiteral("tab-new")));
     actionCollection()->setDefaultShortcut(moveToNewTabsSplit, Qt::CTRL | Qt::SHIFT | Qt::Key_F3);
     connect(moveToNewTabsSplit, &QAction::triggered, this, &DolphinMainWindow::moveSplitViewToTabs);
@@ -3213,6 +3274,7 @@ void DolphinMainWindow::refreshViews()
     }
 
     updateSplitActions();
+    updateTrayIcon();
 
     Q_EMIT settingsChanged();
 }
@@ -3298,8 +3360,8 @@ void DolphinMainWindow::updateSplitActions()
     popout->setText(i18nc("@action:intoolbar Move a pane to a new window", "Pop out Pane"));
     popout->setEnabled(split);
     actionCollection()->action(QStringLiteral("close_pane"))->setEnabled(split);
-    actionCollection()->action(QStringLiteral("swap_panes_horizontally"))->setEnabled(tabPage->canSwap(Qt::Horizontal));
-    actionCollection()->action(QStringLiteral("swap_panes_vertically"))->setEnabled(tabPage->canSwap(Qt::Vertical));
+    actionCollection()->action(QStringLiteral("swap_panes_horizontally"))->setEnabled(tabPage->canSwap(Qt::Horizontal, tabPage->activeViewContainer()));
+    actionCollection()->action(QStringLiteral("swap_panes_vertically"))->setEnabled(tabPage->canSwap(Qt::Vertical, tabPage->activeViewContainer()));
 
     m_splitViewMenuAction->setText(split ? i18nc("@action:inmenu", "Close Pane") : i18nc("@action:inmenu", "Split View"));
     m_splitViewMenuAction->setIcon(QIcon::fromTheme(split ? QStringLiteral("view-right-close") : QStringLiteral("view-split-left-right")));

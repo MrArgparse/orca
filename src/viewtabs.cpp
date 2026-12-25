@@ -546,6 +546,9 @@ void ViewTabs::refresh()
         update(side);
     }
     frameActiveSide();
+    for (int side = 0; side < SideCount; ++side) {
+        m_started = m_started || m_side[side].host;
+    }
 }
 
 bool ViewTabs::isSplit() const
@@ -651,6 +654,8 @@ void ViewTabs::update(int side)
     QWidget *view = m_host.view(side);
     const bool vertical = m_vertical->isChecked();
 
+    // The same pane place showing another page, rather than a pane opened again
+    const bool pageSwitched = s.host && view && s.host != view;
     if (s.host && s.host != view) {
         setTabMargins(s.host, {});
         if (s.panel && s.panel->parentWidget() == s.host) {
@@ -669,7 +674,34 @@ void ViewTabs::update(int side)
         s.host = view;
         s.seen = url;
         save();
-    } else if (s.host != view) { // new view: startup, or the split was opened again
+    } else if (s.host != view && m_started && !pageSwitched) {
+        // A pane opened again: its tabs are as they were left
+        s.host = view;
+        s.seen = url;
+        // It shows the folder of the pane it was split off, unless a folder was asked for
+        bool askedFor = true;
+        for (int other = 0; other < SideCount; ++other) {
+            QWidget *otherView = other != side ? m_host.view(other) : nullptr;
+            askedFor = askedFor && !(otherView && sameFolder(m_host.url(otherView), url));
+        }
+        if (!askedFor) {
+            const QUrl wanted = s.tabs[s.current].url;
+            m_host.setUrl(view, wanted);
+            s.seen = m_host.url(view);
+        } else {
+            int index = 0;
+            while (index < s.tabs.size() && !sameFolder(s.tabs[index].url, url)) {
+                ++index;
+            }
+            if (index == s.tabs.size()) { // it gets a tab of its own
+                const int id = m_nextId;
+                insert(side, s.tabs.size(), Tab{0, url, {}, {}, false, false}, false);
+                index = indexOfId(side, id);
+            }
+            s.current = index;
+            save();
+        }
+    } else if (s.host != view) { // new view: startup, or another page
         s.host = view;
         s.seen = url;
         Tab &tab = s.tabs[s.current];
@@ -1063,6 +1095,35 @@ void ViewTabs::close(int side, int index)
     }
     save();
     later();
+}
+
+void ViewTabs::gather(int side)
+{
+    followPanes();
+    update(side);
+    for (int other = 0; other < SideCount; ++other) {
+        if (other == side || !m_host.view(other)) {
+            continue;
+        }
+        update(other);
+        Side &from = m_side[other];
+        const QList<Tab> tabs = from.tabs;
+        for (const Tab &tab : tabs) {
+            insert(side, m_side[side].tabs.size(), tab, false);
+        }
+        // Nothing of this pane is left: the next one opened here starts fresh
+        delete from.panel.data();
+        delete from.frame.data();
+        if (from.host) {
+            setTabMargins(from.host, {});
+        }
+        from.host = nullptr;
+        from.tabs.clear();
+        from.selected.clear();
+        from.anchor = 0;
+        from.current = 0;
+    }
+    save();
 }
 
 void ViewTabs::addTab(const QUrl &url, bool activateIt)

@@ -406,9 +406,9 @@ void DolphinPaneBar::refresh()
         } else if (item.name == QLatin1String("show_hidden_files")) {
             checked = view->hiddenFilesShown();
         } else if (item.name == QLatin1String("swap_panes_horizontally")) {
-            wanted = page && page->canSwap(Qt::Horizontal);
+            wanted = page && page->canSwap(Qt::Horizontal, m_container);
         } else if (item.name == QLatin1String("swap_panes_vertically")) {
-            wanted = page && page->paneAt(page->positionOf(m_container) ^ 2);
+            wanted = page && page->canSwap(Qt::Vertical, m_container);
         } else if (item.name == QLatin1String("close_pane")) {
             wanted = page && page->splitViewEnabled();
         } else if (m_container->isActive()) {

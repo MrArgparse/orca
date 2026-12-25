@@ -55,9 +55,13 @@ public:
     void setLayoutMode(Layout layout, const QUrl &newUrl = QUrl());
     Layout layoutMode() const;
     void closePane(DolphinViewContainer *container);
-    /** Trades places between left and right, or between top and bottom. */
+    /**
+     * The active pane trades places with the one beside it, or with the one above or below it.
+     * A tall pane changes sides, and the two stacked panes take its place.
+     */
     void swapPanes(Qt::Orientation direction);
-    bool canSwap(Qt::Orientation direction) const;
+    /** @return whether @p pane can be swapped in @p direction. */
+    bool canSwap(Qt::Orientation direction, const DolphinViewContainer *pane) const;
 
     /** @return all panes, in the order of their places. */
     QList<DolphinViewContainer *> viewContainers() const;

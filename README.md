@@ -15,7 +15,9 @@ This is a personal project, not affiliated with or supported by KDE. Please repo
 A window can be split side by side, stacked, or into four. Pick the layout with the first button on the main toolbar; F3 still splits and closes.
 
 - Each pane has its own toolbar with the view modes, Back, Forward, Up, the location bar, search and a close button. Right-click it and choose **Configure Pane Toolbar** to add or remove buttons. Cut, copy, paste and New Folder are among the ones you can add.
-- The ⇆ and ⇅ buttons swap panes. A pane takes its tabs, history and selection with it.
+- The ⇆ and ⇅ buttons swap a pane with the one beside it, or above or below it. A pane takes its tabs, history and selection with it. With three panes, ⇆ on the tall one moves it to the other side.
+- A pane you close and open again comes back with its tabs as you left them.
+- **Split View To Tabs** (Ctrl+Shift+F3) puts the tabs of all panes into the one you are in and closes the others.
 - Closing one of four leaves one tall pane and two stacked ones.
 - The main toolbar keeps what applies to the whole window. If you had folder buttons on it, they move to the pane toolbar the first time.
 
@@ -54,7 +56,7 @@ Add the folders you search most under **Configure Orca → Search**. Orca keeps 
 
 ### Closing to the tray
 
-Closing the last window leaves Orca in the system tray, so it keeps noticing changes to your folders. Click the icon, or start Orca again, to get the window back. **Quit** in the icon's menu, or Ctrl+Q, ends it. You can turn this off under **Configure Orca → Interface**, on the Folders & Tabs page. Orca doesn't start by itself when you log in.
+Closing the last window leaves Orca in the system tray, so it keeps noticing changes to your folders. Click the icon, or start Orca again, to get the window back. **Quit** in the icon's menu, or Ctrl+Q, ends it. **Always show the tray icon** keeps it there while the window is open too, and **Tray icon** picks a colored one or a one-color one that follows the Plasma panel, with or without the wave. Both are under **Configure Orca → Interface**, on the Folders & Tabs page. Orca doesn't start by itself when you log in.
 
 ### Tags on several items
 

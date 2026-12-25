@@ -750,6 +750,9 @@ private:
     /** @return whether closing the window should only put it away. */
     bool closesToTray() const;
     void hideToTray();
+    /** Shows the tray icon while the window waits there, or all the time if asked for. */
+    void updateTrayIcon();
+    void slotTrayIconNameOwned(const QString &name);
     void showFromTray();
 
     bool isKompareInstalled() const;
@@ -834,6 +837,7 @@ private:
 
     friend class DolphinMainWindowTest;
     QSystemTrayIcon *m_trayIcon = nullptr;
+    bool m_inTray = false;
     bool m_quitting = false; // closing for good, not just to the tray
 };
 

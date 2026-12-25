@@ -70,6 +70,8 @@ private:
     QCheckBox *m_filterBar;
     QCheckBox *m_showFullPathInTitlebar;
     QCheckBox *m_closeToTray;
+    QCheckBox *m_alwaysShowTrayIcon;
+    QComboBox *m_trayIconStyle;
     QCheckBox *m_openExternallyCalledFolderInNewTab;
 
     QComboBox *m_closeSplitComboBox;

@@ -68,6 +68,9 @@ public:
     void reopenClosedTab();
     bool hasClosedTab() const;
     void refresh();
+    /** Moves the tabs of all panes to the one at @p side. The others are left without any,
+     *  and are to be closed right away. */
+    void gather(int side);
 
 private:
     struct Tab {
@@ -147,6 +150,7 @@ private:
     QByteArray m_detached; // tabs handed to a detached window
     bool m_onRight = false;
     bool m_persist = true;
+    bool m_started = false; // the panes the window opened with have their tabs
     bool m_updatePending = false;
     int m_nextId = 1;
     int m_pressedClose = 0; // id of the tab whose close button is held down

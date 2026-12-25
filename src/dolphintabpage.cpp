@@ -334,29 +334,36 @@ void DolphinTabPage::closePane(DolphinViewContainer *container)
     Q_EMIT panesChanged();
 }
 
-bool DolphinTabPage::canSwap(Qt::Orientation direction) const
+bool DolphinTabPage::canSwap(Qt::Orientation direction, const DolphinViewContainer *pane) const
 {
-    if (direction == Qt::Horizontal) {
-        return (m_panes[0] || m_panes[2]) && (m_panes[1] || m_panes[3]);
+    const int position = positionOf(pane);
+    if (position < 0) {
+        return false;
     }
-    return (m_panes[0] && m_panes[2]) || (m_panes[1] && m_panes[3]);
+    if (direction == Qt::Vertical) {
+        return m_panes[position ^ 2];
+    }
+    const int otherColumn = (position % 2) ^ 1;
+    return m_panes[otherColumn] || m_panes[otherColumn + 2];
 }
 
 void DolphinTabPage::swapPanes(Qt::Orientation direction)
 {
-    if (!canSwap(direction)) {
-        return;
-    }
     DolphinViewContainer *const current = activeViewContainer();
     DolphinViewContainer *const previous = inactiveViewContainer();
-    const std::pair<int, int> pairs[2] = {direction == Qt::Horizontal ? std::pair{0, 1} : std::pair{0, 2},
-                                          direction == Qt::Horizontal ? std::pair{2, 3} : std::pair{1, 3}};
-    for (const auto &[first, second] : pairs) {
-        // A column with a single pane has nothing to trade between top and bottom
-        if (direction == Qt::Vertical && !(m_panes[first] && m_panes[second])) {
-            continue;
-        }
-        std::swap(m_panes[first], m_panes[second]);
+    if (!canSwap(direction, current)) {
+        return;
+    }
+    const int position = positionOf(current);
+    if (direction == Qt::Vertical) {
+        std::swap(m_panes[position], m_panes[position ^ 2]);
+    } else if (!m_panes[position ^ 2]) {
+        // A pane with its column to itself: the columns change places
+        std::swap(m_panes[0], m_panes[1]);
+        std::swap(m_panes[2], m_panes[3]);
+    } else {
+        // The pane beside it, or else the tall one which is all there is on the other side
+        std::swap(m_panes[position], m_panes[m_panes[position ^ 1] ? position ^ 1 : position ^ 3]);
     }
     m_activePane = positionOf(current);
     m_previousPane = std::max(0, positionOf(previous));
