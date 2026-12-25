@@ -54,6 +54,12 @@ Add the folders you search most under **Configure Orca → Search**. Orca keeps 
 - On network shares, changes made from other computers are only found by rescanning. An added share can be rescanned every so often.
 - Searching in file contents still reads the files, and starts when you press Enter. It is faster with `ripgrep`, and `ripgrep-all` adds PDFs, documents and subtitles.
 
+### Copying and moving
+
+Copies and moves started in Orca share one window: the list of transfers on one side (the ⇆ button moves it to the other), and on the other the chosen one with its speed, a graph in your accent color, the time left, **Pause** and **Cancel**. When nothing arrives for a few seconds it says **Stalled**.
+
+Transfers that share a drive or a server take turns. A waiting one can be moved up or down, or started at once with **Start now**. Untick **Queue** to start everything right away. Separate Orca windows wait for each other but each lists only its own. Closing the transfer window leaves the transfers running; **Show Transfers** in the tray menu brings it back. Quitting Orca drops what is still waiting.
+
 ### Closing to the tray
 
 Orca has a tray icon while it runs, and closing the last window leaves it there, so it keeps noticing changes to your folders. Click the icon, or start Orca again, to get the window back. **Quit** in the icon's menu ends every Orca window; Ctrl+Q closes only the one you are in. **Tray icon** picks a colored one or a one-color one that follows the Plasma panel, with or without the wave. You can also turn the permanent icon or closing to the tray off, on the Folders & Tabs page. Orca doesn't start by itself when you log in.
@@ -68,7 +74,7 @@ Orca has a tray icon while it runs, and closing the last window leaves it there,
 - Cut files stopped looking cut if you started another move before the first one finished.
 - Locked panels keep their title.
 - **Rescan Now** scans the added search folders again. Add it to the main toolbar with **Configure Toolbars**.
-- "File Already Exists" stays above the copy or move window and gets the keyboard.
+- "File Already Exists" opens on top of the transfer window and gets the keyboard.
 - Right-clicking empty space in search results no longer offers Empty Trash.
 - The search bar no longer sometimes opens with its Here and Everywhere row cut off.
 - The toolbar editor tells apart actions that shared a name, such as "Sort by: Size" and "Show: Size".

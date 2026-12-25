@@ -45,6 +45,7 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     , m_showFullPathInTitlebar(nullptr)
     , m_closeToTray(nullptr)
     , m_alwaysShowTrayIcon(nullptr)
+    , m_queueTransfers(nullptr)
     , m_openExternallyCalledFolderInNewTab(nullptr)
     , m_closeSplitComboBox(nullptr)
 {
@@ -127,6 +128,8 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     m_trayIconStyle->addItem(i18nc("@item:inlistbox Tray icon", "Plasma style"));
     m_trayIconStyle->addItem(i18nc("@item:inlistbox Tray icon", "Plasma style with wave"));
     topLayout->addRow(i18nc("@label:listbox", "Tray icon:"), m_trayIconStyle);
+    m_queueTransfers = new QCheckBox(i18nc("@option:check", "Queue copies and moves that share a drive or server"));
+    topLayout->addRow(i18nc("@label", "Transfers:"), m_queueTransfers);
     m_tabSearch = new QCheckBox(i18nc("@option:check Window Settings", "Search box above vertical tabs"));
     topLayout->addRow(QString(), m_tabSearch);
     m_showPanelHeaders = new QCheckBox(i18nc("@option:check Window Settings", "Show panel headers"));
@@ -226,6 +229,7 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     connect(m_closeToTray, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
     connect(m_alwaysShowTrayIcon, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
     connect(m_trayIconStyle, &QComboBox::currentIndexChanged, this, &FoldersTabsSettingsPage::slotSettingsChanged);
+    connect(m_queueTransfers, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
     connect(m_tabSearch, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
     connect(m_showPanelHeaders, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
     connect(m_newTabOpensFolder, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
@@ -283,6 +287,7 @@ void FoldersTabsSettingsPage::applySettings()
     settings->setCloseToTray(m_closeToTray->isChecked());
     settings->setAlwaysShowTrayIcon(m_alwaysShowTrayIcon->isChecked());
     settings->setTrayIconStyle(m_trayIconStyle->currentIndex());
+    settings->setQueueTransfers(m_queueTransfers->isChecked());
     settings->setTabSearch(m_tabSearch->isChecked());
     settings->setShowPanelHeaders(m_showPanelHeaders->isChecked());
     settings->setNewTabOpensFolder(m_newTabOpensFolder->isChecked());
@@ -377,6 +382,7 @@ void FoldersTabsSettingsPage::loadSettings()
     m_closeToTray->setChecked(GeneralSettings::closeToTray());
     m_alwaysShowTrayIcon->setChecked(GeneralSettings::alwaysShowTrayIcon());
     m_trayIconStyle->setCurrentIndex(GeneralSettings::trayIconStyle());
+    m_queueTransfers->setChecked(GeneralSettings::queueTransfers());
     m_tabSearch->setChecked(GeneralSettings::tabSearch());
     m_showPanelHeaders->setChecked(GeneralSettings::showPanelHeaders());
     m_newTabOpensFolder->setChecked(GeneralSettings::newTabOpensFolder());

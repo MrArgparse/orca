@@ -178,11 +178,13 @@ void LabelsSettingsPage::fill(const List &list, int current)
     list.tree->clear();
     for (const FolderLabels::Style &style : list.styles) {
         auto item = new QTreeWidgetItem(list.tree, {style.name});
-        QIcon icon = FolderLabels::preview(style, list.isColor);
-        if (list.isColor) {
-            // The solid large folder, not the outline the theme draws at small sizes
-            icon = QIcon(icon.pixmap(QSize(64, 64), devicePixelRatioF()));
-        } else {
+        // The solid large folder for colors, not the outline the theme draws at small sizes
+        const int extent = list.isColor ? 64 : 22;
+        const QPixmap pixmap = FolderLabels::preview(style, list.isColor).pixmap(QSize(extent, extent), devicePixelRatioF());
+        // The same when selected: theme icons would otherwise be recolored to plain white
+        QIcon icon(pixmap);
+        icon.addPixmap(pixmap, QIcon::Selected);
+        if (!list.isColor) {
             item->setText(1, style.top ? i18nc("@item", "Yes") : i18nc("@item", "No"));
         }
         item->setIcon(0, icon);

@@ -8,6 +8,8 @@
 
 #include "dolphinmainwindow.h"
 
+#include "transfers/transfermanager.h"
+
 #include "admin/workerintegration.h"
 #include "dolphin_generalsettings.h"
 #include "dolphinbookmarkhandler.h"
@@ -792,6 +794,14 @@ void DolphinMainWindow::updateTrayIcon()
                         [this] {
                             showFromTray();
                         });
+        QAction *transfers = menu->addAction(QIcon::fromTheme(QStringLiteral("edit-copy")), i18nc("@action:inmenu", "Show Transfers"), this, [] {
+            if (TransferManager::instance()) {
+                TransferManager::instance()->showWindow();
+            }
+        });
+        connect(menu, &QMenu::aboutToShow, transfers, [transfers] {
+            transfers->setVisible(TransferManager::instance() && !TransferManager::instance()->transfers().isEmpty());
+        });
         menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), i18nc("@action:inmenu", "Quit"), this, &DolphinMainWindow::quitAll);
         m_trayIcon->setContextMenu(menu);
         connect(m_trayIcon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
@@ -1743,6 +1753,15 @@ QPointer<QAction> DolphinMainWindow::preferredSearchTool()
 
 void DolphinMainWindow::updateOpenPreferredSearchToolAction()
 {
+    QAction *showTransfers = actionCollection()->addAction(QStringLiteral("show_transfers"));
+    showTransfers->setText(i18nc("@action:inmenu", "Show Transfers"));
+    showTransfers->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
+    connect(showTransfers, &QAction::triggered, this, [] {
+        if (TransferManager::instance()) {
+            TransferManager::instance()->showWindow();
+        }
+    });
+
     QAction *openPreferredSearchTool = actionCollection()->action(QStringLiteral("open_preferred_search_tool"));
     if (!openPreferredSearchTool) {
         return;

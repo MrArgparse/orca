@@ -184,6 +184,14 @@
             <label>Show zoom slider in the statusbar</label>
             <default>false</default>
         </entry>
+        <entry name="QueueTransfers" type="Bool">
+            <label>Copies and moves that share a drive or a server take turns.</label>
+            <default>true</default>
+        </entry>
+        <entry name="TransferListOnRight" type="Bool">
+            <label>Show the list of the transfer window on its right side.</label>
+            <default>false</default>
+        </entry>
         <entry name="LockPanels" type="Bool">
             <label>Lock the layout of the panels</label>
             <default>true</default>

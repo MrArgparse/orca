@@ -71,6 +71,7 @@ private:
     QCheckBox *m_showFullPathInTitlebar;
     QCheckBox *m_closeToTray;
     QCheckBox *m_alwaysShowTrayIcon;
+    QCheckBox *m_queueTransfers;
     QComboBox *m_trayIconStyle;
     QCheckBox *m_tabSearch;
     QCheckBox *m_showPanelHeaders;
