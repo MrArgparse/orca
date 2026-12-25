@@ -81,10 +81,8 @@ bool isSupportedSearchScheme(const QString &urlScheme);
  */
 /** Kinds which KFileMetaData does not know about. Only the name search can
  * filter by them. */
-constexpr auto FilesType =
-    KFileMetaData::Type::Type(KFileMetaData::Type::LastType + 1);
-constexpr auto ApplicationsType =
-    KFileMetaData::Type::Type(KFileMetaData::Type::LastType + 2);
+constexpr auto FilesType = KFileMetaData::Type::Type(KFileMetaData::Type::LastType + 1);
+constexpr auto ApplicationsType = KFileMetaData::Type::Type(KFileMetaData::Type::LastType + 2);
 /** The name of a file type in search URLs. */
 QString fileTypeName(KFileMetaData::Type::Type type);
 KFileMetaData::Type::Type fileTypeFromName(const QString &name);
@@ -173,8 +171,14 @@ public:
     };
 
     /** Sets how names are compared, see FileIndex::MatchOption. */
-    inline void setMatchOptions(unsigned options) { m_matchOptions = options; };
-    inline unsigned matchOptions() const { return m_matchOptions; };
+    inline void setMatchOptions(unsigned options)
+    {
+        m_matchOptions = options;
+    };
+    inline unsigned matchOptions() const
+    {
+        return m_matchOptions;
+    };
 
     /**
      * Sets the type every search result should have.

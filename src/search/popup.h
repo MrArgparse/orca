@@ -67,8 +67,7 @@ private:
     QWidget *m_selectorsLayoutWidget = nullptr;
     /** Allows to set the file type each search result is expected to have. */
     FileTypeSelector *m_typeSelector = nullptr;
-    QList<QCheckBox *>
-        m_matchCheckBoxes; // each has its FileIndex::MatchOption as property
+    QList<QCheckBox *> m_matchCheckBoxes; // each has its FileIndex::MatchOption as property
     /** Allows to set a date since when each search result needs to have been
      * modified. */
     DateSelector *m_dateSelector = nullptr;

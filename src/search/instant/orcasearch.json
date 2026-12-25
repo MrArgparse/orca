@@ -6,7 +6,13 @@
             "output": "filesystem",
             "protocol": "orcasearch",
             "reading": false,
-            "listing": ["Name", "Type", "Size", "Date", "Access"]
+            "listing": [
+                "Name",
+                "Type",
+                "Size",
+                "Date",
+                "Access"
+            ]
         }
     }
 }

@@ -20,6 +20,7 @@
 #include "kitemviews/kitemlistcontainer.h"
 #include "kitemviews/kitemlistcontroller.h"
 #include "search/bar.h"
+#include "search/instant/instantsearch.h"
 #include "selectionmode/topbar.h"
 #include "statusbar/dolphinstatusbar.h"
 #include "views/dolphincolumnsview.h"
@@ -853,8 +854,22 @@ QString DolphinViewContainer::caption() const
 
 void DolphinViewContainer::setUrl(const QUrl &newUrl)
 {
-    if (newUrl != m_urlNavigator->locationUrl()) {
-        m_urlNavigator->setLocationUrl(newUrl);
+    const QUrl currentUrl = m_urlNavigator->locationUrl();
+    if (newUrl != currentUrl) {
+        const bool hasPrevious = m_urlNavigator->historyIndex() + 1 < m_urlNavigator->historySize();
+        if (isSearchUrl(currentUrl) && hasPrevious && !isSearchUrl(newUrl)
+            && newUrl.matches(m_urlNavigator->locationUrl(m_urlNavigator->historyIndex() + 1), QUrl::StripTrailingSlash)) {
+            m_urlNavigator->goBack(); // Leaving the search is going back
+        } else if (isSearchUrl(currentUrl) && isSearchUrl(newUrl) && hasPrevious) {
+            // Each letter typed makes another search URL. Only the latest one stays in the history.
+            const bool blocked = m_urlNavigator->blockSignals(true);
+            m_urlNavigator->goBack();
+            m_urlNavigator->setLocationUrl(newUrl);
+            m_urlNavigator->blockSignals(blocked);
+            slotUrlNavigatorLocationChanged(newUrl);
+        } else {
+            m_urlNavigator->setLocationUrl(newUrl);
+        }
         if (m_searchBar && !Search::isSupportedSearchScheme(newUrl.scheme())) {
             m_searchBar->setSearchPath(newUrl);
         }
@@ -1186,6 +1201,39 @@ void DolphinViewContainer::slotUrlNavigatorLocationAboutToBeChanged(const QUrl &
     saveViewState();
 }
 
+bool DolphinViewContainer::switchToOrFromSearch(const QUrl &url)
+{
+    const QString parked = QStringLiteral("viewBeforeSearch");
+    if (isSearchUrl(url)) {
+        if (isSearchUrl(m_view->url()) || qobject_cast<DolphinColumnsView *>(m_view) || m_view->url().isEmpty()) {
+            return false;
+        }
+        DolphinView *folderView = showKeptView(nullptr, url);
+        if (folderView == m_view) {
+            return false;
+        }
+        // It goes along with the view of the search, also to another tab, and ends with it
+        folderView->setObjectName(parked);
+        folderView->setParent(m_view);
+        folderView->hide();
+        return true;
+    }
+
+    auto folderView = m_view->findChild<DolphinView *>(parked, Qt::FindDirectChildrenOnly);
+    if (!folderView) {
+        return false;
+    }
+    if (!folderView->url().matches(url, QUrl::StripTrailingSlash)) {
+        folderView->deleteLater(); // The search led somewhere else
+        folderView->setObjectName(QString());
+        return false;
+    }
+    folderView->setObjectName(QString());
+    DolphinView *searchView = showKeptView(folderView, url);
+    searchView->deleteLater();
+    return true;
+}
+
 void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
 {
     if (m_urlNavigatorConnected) {
@@ -1198,6 +1246,19 @@ void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
         } else if (m_searchBar && m_searchBar->isSearchConfigured()) {
             // Hide the search bar because it shows an outdated search which the user does not care about anymore.
             setSearchBarVisible(false);
+        }
+
+        if (isSearchUrl(url)) {
+            if (!m_scanTimer) {
+                m_scanTimer = new QTimer(this);
+                m_scanTimer->setInterval(200);
+                connect(m_scanTimer, &QTimer::timeout, this, &DolphinViewContainer::showScanProgress);
+            }
+            m_scanTimer->start();
+        }
+
+        if (switchToOrFromSearch(url)) {
+            return;
         }
 
         // A folder opens in the mode it was saved with. A folder that the columns view opened itself,
@@ -1301,8 +1362,35 @@ void DolphinViewContainer::requestFocus()
     m_view->setFocus();
 }
 
+void DolphinViewContainer::showScanProgress()
+{
+    const QUrl url = m_view->url();
+    Search::IndexService::Status status;
+    if (url.scheme() == QLatin1String("orcasearch")) {
+        const Search::DolphinQuery query(url, QUrl{});
+        status = Search::Instant::status(query.searchLocations() == Search::SearchLocations::Everywhere ? QString() : query.searchPath().toLocalFile());
+    } else {
+        m_scanTimer->stop();
+    }
+
+    if (status.scanning) {
+        m_showsScan = true;
+        const QString text = status.files < 0
+            ? i18nc("@info:progress", "Scanning…")
+            : i18ncp("@info:progress", "Scanning… %2 file", "Scanning… %2 files", status.files, locale().toString(status.files));
+        m_statusBar->showProgress(text, -1);
+    } else if (m_showsScan) {
+        m_showsScan = false;
+        m_statusBar->showProgress(QString(), 100);
+    }
+}
+
 void DolphinViewContainer::stopDirectoryLoading()
 {
+    if (m_showsScan) {
+        const Search::DolphinQuery query(m_view->url(), QUrl{});
+        Search::Instant::cancelScan(query.searchLocations() == Search::SearchLocations::Everywhere ? QString() : query.searchPath().toLocalFile());
+    }
     m_view->stopLoading();
     m_statusBar->showProgress(QString(), 100);
 }
@@ -1525,6 +1613,7 @@ bool DolphinViewContainer::eventFilter(QObject *object, QEvent *event)
         switch (event->type()) {
         case QEvent::Move: // the side tabs appeared, left or changed width
         case QEvent::Resize: {
+            m_statusBar->setProperty("viewWidth", m_view->width());
             m_statusBar->updateWidthToContent();
             updateStatusBarGeometry();
             break;

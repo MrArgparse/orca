@@ -133,6 +133,15 @@ public:
      */
     DolphinView *showKeptView(DolphinView *kept, const QUrl &url);
 
+private:
+    /** Says in the status bar how far the scan is which a search is waiting for. */
+    void showScanProgress();
+    /** Keeps the folder a search starts from loaded, and brings it back when the search is left. */
+    bool switchToOrFromSearch(const QUrl &url);
+    QTimer *m_scanTimer = nullptr;
+    bool m_showsScan = false;
+
+public:
     // See @viewReplaced
     const DolphinView *view() const;
     DolphinView *view();

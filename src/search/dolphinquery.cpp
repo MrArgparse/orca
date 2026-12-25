@@ -25,47 +25,50 @@ using namespace Search;
 
 bool Search::isSupportedSearchScheme(const QString &urlScheme)
 {
-  static const QStringList supportedSchemes = {
-      QStringLiteral("filenamesearch"),
-      QStringLiteral("orcasearch"), // file names, searched by Orca itself
-      QStringLiteral("baloosearch"),
-      QStringLiteral("tags"),
-  };
+    static const QStringList supportedSchemes = {
+        QStringLiteral("filenamesearch"),
+        QStringLiteral("orcasearch"), // file names, searched by Orca itself
+        QStringLiteral("baloosearch"),
+        QStringLiteral("tags"),
+    };
 
-  return supportedSchemes.contains(urlScheme);
+    return supportedSchemes.contains(urlScheme);
 }
 
-QString Search::fileTypeName(KFileMetaData::Type::Type type) {
-  if (type == FilesType) {
-    return QStringLiteral("Files");
-  }
-  if (type == ApplicationsType) {
-    return QStringLiteral("Applications");
-  }
-  return KFileMetaData::TypeInfo{type}.name();
+QString Search::fileTypeName(KFileMetaData::Type::Type type)
+{
+    if (type == FilesType) {
+        return QStringLiteral("Files");
+    }
+    if (type == ApplicationsType) {
+        return QStringLiteral("Applications");
+    }
+    return KFileMetaData::TypeInfo{type}.name();
 }
 
-KFileMetaData::Type::Type Search::fileTypeFromName(const QString &name) {
-  if (name.isEmpty()) {
-    return KFileMetaData::Type::Empty;
-  }
-  if (name == QLatin1String("Files")) {
-    return FilesType;
-  }
-  if (name == QLatin1String("Applications")) {
-    return ApplicationsType;
-  }
-  return KFileMetaData::TypeInfo::fromName(name).type();
+KFileMetaData::Type::Type Search::fileTypeFromName(const QString &name)
+{
+    if (name.isEmpty()) {
+        return KFileMetaData::Type::Empty;
+    }
+    if (name == QLatin1String("Files")) {
+        return FilesType;
+    }
+    if (name == QLatin1String("Applications")) {
+        return ApplicationsType;
+    }
+    return KFileMetaData::TypeInfo::fromName(name).type();
 }
 
-QString Search::fileTypeDisplayName(KFileMetaData::Type::Type type) {
-  if (type == FilesType) {
-    return i18nc("@item:inlistbox a type of search result", "Files");
-  }
-  if (type == ApplicationsType) {
-    return i18nc("@item:inlistbox a type of search result", "Applications");
-  }
-  return KFileMetaData::TypeInfo{type}.displayName();
+QString Search::fileTypeDisplayName(KFileMetaData::Type::Type type)
+{
+    if (type == FilesType) {
+        return i18nc("@item:inlistbox a type of search result", "Files");
+    }
+    if (type == ApplicationsType) {
+        return i18nc("@item:inlistbox a type of search result", "Applications");
+    }
+    return KFileMetaData::TypeInfo{type}.displayName();
 }
 
 bool g_testMode = false;
@@ -130,40 +133,30 @@ QString searchTermToken(const QString &term)
 
 Search::DolphinQuery::DolphinQuery(const QUrl &url, const QUrl &backupSearchPath)
 {
-  if (url.scheme() == QLatin1String("filenamesearch") ||
-      url.scheme() == QLatin1String("orcasearch")) {
-    m_searchTool = SearchTool::Filenamesearch;
-    const QUrlQuery query(url);
-    const QString filenamesearchSearchPathString =
-        query.queryItemValue(QStringLiteral("url"), QUrl::FullyDecoded);
-    const QUrl filenamesearchSearchPathUrl = QUrl::fromUserInput(
-        filenamesearchSearchPathString, QString(), QUrl::AssumeLocalFile);
-    if (!filenamesearchSearchPathUrl.isValid() ||
-        filenamesearchSearchPathString == filenamesearchEverywherePath) {
-      // The parsed search location is either invalid or matches a string that
-      // represents searching "everywhere".
-      m_searchLocations = SearchLocations::Everywhere;
-      m_searchPath = backupSearchPath;
-    } else {
-      m_searchLocations = SearchLocations::FromHere;
-      m_searchPath = filenamesearchSearchPathUrl;
+    if (url.scheme() == QLatin1String("filenamesearch") || url.scheme() == QLatin1String("orcasearch")) {
+        m_searchTool = SearchTool::Filenamesearch;
+        const QUrlQuery query(url);
+        const QString filenamesearchSearchPathString = query.queryItemValue(QStringLiteral("url"), QUrl::FullyDecoded);
+        const QUrl filenamesearchSearchPathUrl = QUrl::fromUserInput(filenamesearchSearchPathString, QString(), QUrl::AssumeLocalFile);
+        if (!filenamesearchSearchPathUrl.isValid() || filenamesearchSearchPathString == filenamesearchEverywherePath) {
+            // The parsed search location is either invalid or matches a string that
+            // represents searching "everywhere".
+            m_searchLocations = SearchLocations::Everywhere;
+            m_searchPath = backupSearchPath;
+        } else {
+            m_searchLocations = SearchLocations::FromHere;
+            m_searchPath = filenamesearchSearchPathUrl;
+        }
+        m_searchTerm = query.queryItemValue(QStringLiteral("search"), QUrl::FullyDecoded);
+        m_searchThrough = query.queryItemValue(QStringLiteral("checkContent")) == QLatin1String("yes") ? SearchThrough::FileContents : SearchThrough::FileNames;
+        if (url.scheme() == QLatin1String("orcasearch")) {
+            const QString type = query.queryItemValue(QStringLiteral("type"), QUrl::FullyDecoded);
+            m_fileType = fileTypeFromName(type);
+            m_matchOptions = query.queryItemValue(QStringLiteral("match")).toUInt();
+            m_modifiedSinceDate = QDate::fromString(query.queryItemValue(QStringLiteral("since")), Qt::ISODate);
+        }
+        return;
     }
-    m_searchTerm =
-        query.queryItemValue(QStringLiteral("search"), QUrl::FullyDecoded);
-    m_searchThrough = query.queryItemValue(QStringLiteral("checkContent")) ==
-                              QLatin1String("yes")
-                          ? SearchThrough::FileContents
-                          : SearchThrough::FileNames;
-    if (url.scheme() == QLatin1String("orcasearch")) {
-      const QString type =
-          query.queryItemValue(QStringLiteral("type"), QUrl::FullyDecoded);
-      m_fileType = fileTypeFromName(type);
-      m_matchOptions = query.queryItemValue(QStringLiteral("match")).toUInt();
-      m_modifiedSinceDate = QDate::fromString(
-          query.queryItemValue(QStringLiteral("since")), Qt::ISODate);
-    }
-    return;
-  }
 
 #if HAVE_BALOO
     if (url.scheme() == QLatin1String("baloosearch")) {
@@ -211,9 +204,8 @@ QUrl DolphinQuery::toUrl() const
     /// Create Baloo search URL
     if (m_searchTool == SearchTool::Baloo) {
         Baloo::Query query;
-        if (m_fileType != KFileMetaData::Type::Empty &&
-            m_fileType <= KFileMetaData::Type::LastType) {
-          query.addType(KFileMetaData::TypeInfo{m_fileType}.name());
+        if (m_fileType != KFileMetaData::Type::Empty && m_fileType <= KFileMetaData::Type::LastType) {
+            query.addType(KFileMetaData::TypeInfo{m_fileType}.name());
         }
 
         QStringList balooQueryStrings = m_unrecognizedBalooQueryStrings;
@@ -257,8 +249,7 @@ QUrl DolphinQuery::toUrl() const
 
     /// Create Filenamsearch search URL
     const bool isNameSearch = m_searchThrough == SearchThrough::FileNames;
-    url.setScheme(isNameSearch ? QStringLiteral("orcasearch")
-                               : QStringLiteral("filenamesearch"));
+    url.setScheme(isNameSearch ? QStringLiteral("orcasearch") : QStringLiteral("filenamesearch"));
 
     QUrlQuery qUrlQuery;
     qUrlQuery.addQueryItem(QStringLiteral("search"), QUrl::toPercentEncoding(m_searchTerm));
@@ -273,15 +264,13 @@ QUrl DolphinQuery::toUrl() const
         qUrlQuery.addQueryItem(QStringLiteral("url"), QUrl::toPercentEncoding(filenamesearchEverywherePath));
     }
     if (isNameSearch && m_fileType != KFileMetaData::Type::Empty) {
-      qUrlQuery.addQueryItem(QStringLiteral("type"), fileTypeName(m_fileType));
+        qUrlQuery.addQueryItem(QStringLiteral("type"), fileTypeName(m_fileType));
     }
     if (isNameSearch && m_matchOptions) {
-      qUrlQuery.addQueryItem(QStringLiteral("match"),
-                             QString::number(m_matchOptions));
+        qUrlQuery.addQueryItem(QStringLiteral("match"), QString::number(m_matchOptions));
     }
     if (isNameSearch && m_modifiedSinceDate.isValid()) {
-      qUrlQuery.addQueryItem(QStringLiteral("since"),
-                             m_modifiedSinceDate.toString(Qt::ISODate));
+        qUrlQuery.addQueryItem(QStringLiteral("since"), m_modifiedSinceDate.toString(Qt::ISODate));
     }
     qUrlQuery.addQueryItem(QStringLiteral("title"), QUrl::toPercentEncoding(title()));
 
@@ -307,16 +296,16 @@ void DolphinQuery::setSearchThrough(SearchThrough searchThrough)
     switchToPreferredSearchTool();
 }
 
-void DolphinQuery::switchToPreferredSearchTool() {
+void DolphinQuery::switchToPreferredSearchTool()
+{
 #if HAVE_BALOO
-  // Only Baloo knows about tags and ratings. Everything else is searched
-  // without it.
-  if (m_searchTool == SearchTool::Baloo &&
-      (!m_requiredTags.isEmpty() || m_minimumRating > 0)) {
-    return;
-  }
+    // Only Baloo knows about tags and ratings. Everything else is searched
+    // without it.
+    if (m_searchTool == SearchTool::Baloo && (!m_requiredTags.isEmpty() || m_minimumRating > 0)) {
+        return;
+    }
 #endif
-  m_searchTool = SearchTool::Filenamesearch;
+    m_searchTool = SearchTool::Filenamesearch;
 }
 
 #if HAVE_BALOO
@@ -444,11 +433,13 @@ QString DolphinQuery::title() const
                          prettySearchLocation);
         }
         if (m_fileType != KFileMetaData::Type::Empty) {
-          return i18nc("@title of a search results page for items of a "
-                       "specified type. %1 is a file type e.g. 'Document', "
-                       "'Folder'. %2 is a folder name",
-                       "%1 search results in %2",
-                       fileTypeDisplayName(m_fileType), prettySearchLocation);
+            return i18nc(
+                "@title of a search results page for items of a "
+                "specified type. %1 is a file type e.g. 'Document', "
+                "'Folder'. %2 is a folder name",
+                "%1 search results in %2",
+                fileTypeDisplayName(m_fileType),
+                prettySearchLocation);
         }
         // Everything else failed so we use a very generic title.
         return i18nc("@title of a search results page with items matching pre-defined conditions. %1 is a folder name",
@@ -480,8 +471,7 @@ QString DolphinQuery::title() const
         // i18n: Results page for items of a specified type. %1 is a file type e.g. 'Audio', 'Document', 'Folder', 'Archive'. 'Presentation'.
         // If putting such a file type at the start does not work in your language in this context, you might want to translate this liberally with
         // something along the lines of 'Search items of type “%1”'.
-        return i18nc("@title of a search. %1 is file type", "%1 search results",
-                     fileTypeDisplayName(m_fileType));
+        return i18nc("@title of a search. %1 is file type", "%1 search results", fileTypeDisplayName(m_fileType));
     }
     // Everything else failed so we use a very generic title.
     return i18nc("@title of a search results page with items matching pre-defined conditions", "Search results");

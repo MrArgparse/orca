@@ -69,12 +69,9 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
 
     // Search
     auto searchSettingsPage = new SearchSettingsPage(this);
-    KPageWidgetItem *searchSettingsFrame =
-        addPage(searchSettingsPage, i18nc("@title:group", "Search"));
-    searchSettingsFrame->setIcon(
-        QIcon::fromTheme(QStringLiteral("system-search")));
-    connect(searchSettingsPage, &SearchSettingsPage::changed, this,
-            &DolphinSettingsDialog::enableApply);
+    KPageWidgetItem *searchSettingsFrame = addPage(searchSettingsPage, i18nc("@title:group", "Search"));
+    searchSettingsFrame->setIcon(QIcon::fromTheme(QStringLiteral("system-search")));
+    connect(searchSettingsPage, &SearchSettingsPage::changed, this, &DolphinSettingsDialog::enableApply);
 
     // Trash
     SettingsPageBase *trashSettingsPage = nullptr;

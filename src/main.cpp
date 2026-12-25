@@ -204,48 +204,25 @@ int main(int argc, char **argv)
                          i18nc("@info:credit", "© 2006–%1 The Dolphin Developers", QStringLiteral("2026")), // years term not localized, pass as string, not int
                          QStringLiteral("Orca is a fork of Dolphin, KDE's file manager. It is not affiliated with KDE."));
     aboutData.setHomepage(QStringLiteral("https://github.com/MrArgparse/orca"));
-    aboutData.setBugAddress(
-        "https://github.com/MrArgparse/orca"); // or the dialog points to KDE's
-                                               // tracker
+    aboutData.setBugAddress("https://github.com/MrArgparse/orca"); // or the dialog points to KDE's
+                                                                   // tracker
     aboutData.setOrganizationDomain("mrargparse.github.io");
     aboutData.setDesktopFileName(QStringLiteral("io.github.mrargparse.orca"));
-    aboutData.addAuthor(
-        i18nc("@info:credit", "Felix Ernst"),
-        i18nc("@info:credit", "Maintainer (since 2021) and developer"));
-    aboutData.addAuthor(
-        i18nc("@info:credit", "Méven Car"),
-        i18nc("@info:credit",
-              "Maintainer (since 2021) and developer (since 2019)"));
-    aboutData.addAuthor(
-        i18nc("@info:credit", "Elvis Angelaccio"),
-        i18nc("@info:credit", "Maintainer (2018–2021) and developer"));
-    aboutData.addAuthor(
-        i18nc("@info:credit", "Emmanuel Pescosta"),
-        i18nc("@info:credit", "Maintainer (2014–2018) and developer"));
-    aboutData.addAuthor(
-        i18nc("@info:credit", "Frank Reininghaus"),
-        i18nc("@info:credit", "Maintainer (2012–2014) and developer"));
-    aboutData.addAuthor(
-        i18nc("@info:credit", "Peter Penz"),
-        i18nc("@info:credit", "Maintainer and developer (2006–2012)"));
-    aboutData.addAuthor(i18nc("@info:credit", "Sebastian Trüg"),
-                        i18nc("@info:credit", "Developer"));
-    aboutData.addAuthor(i18nc("@info:credit", "David Faure"),
-                        i18nc("@info:credit", "Developer"));
-    aboutData.addAuthor(i18nc("@info:credit", "Aaron J. Seigo"),
-                        i18nc("@info:credit", "Developer"));
-    aboutData.addAuthor(i18nc("@info:credit", "Rafael Fernández López"),
-                        i18nc("@info:credit", "Developer"));
-    aboutData.addAuthor(i18nc("@info:credit", "Kevin Ottens"),
-                        i18nc("@info:credit", "Developer"));
-    aboutData.addAuthor(i18nc("@info:credit", "Holger Freyther"),
-                        i18nc("@info:credit", "Developer"));
-    aboutData.addAuthor(i18nc("@info:credit", "Max Blazejak"),
-                        i18nc("@info:credit", "Developer"));
-    aboutData.addAuthor(i18nc("@info:credit", "Michael Austin"),
-                        i18nc("@info:credit", "Documentation"));
-    aboutData.addAuthor(i18nc("@info:credit", "Yuma Kakei"),
-                        i18nc("@info:credit", "Documentation"));
+    aboutData.addAuthor(i18nc("@info:credit", "Felix Ernst"), i18nc("@info:credit", "Maintainer (since 2021) and developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Méven Car"), i18nc("@info:credit", "Maintainer (since 2021) and developer (since 2019)"));
+    aboutData.addAuthor(i18nc("@info:credit", "Elvis Angelaccio"), i18nc("@info:credit", "Maintainer (2018–2021) and developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Emmanuel Pescosta"), i18nc("@info:credit", "Maintainer (2014–2018) and developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Frank Reininghaus"), i18nc("@info:credit", "Maintainer (2012–2014) and developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Peter Penz"), i18nc("@info:credit", "Maintainer and developer (2006–2012)"));
+    aboutData.addAuthor(i18nc("@info:credit", "Sebastian Trüg"), i18nc("@info:credit", "Developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "David Faure"), i18nc("@info:credit", "Developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Aaron J. Seigo"), i18nc("@info:credit", "Developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Rafael Fernández López"), i18nc("@info:credit", "Developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Kevin Ottens"), i18nc("@info:credit", "Developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Holger Freyther"), i18nc("@info:credit", "Developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Max Blazejak"), i18nc("@info:credit", "Developer"));
+    aboutData.addAuthor(i18nc("@info:credit", "Michael Austin"), i18nc("@info:credit", "Documentation"));
+    aboutData.addAuthor(i18nc("@info:credit", "Yuma Kakei"), i18nc("@info:credit", "Documentation"));
 
     KAboutData::setApplicationData(aboutData);
 
@@ -362,8 +339,7 @@ int main(int argc, char **argv)
 
     // The file lists for the name search are kept while Orca runs
     Search::Instant::start();
-    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app,
-                     &Search::Instant::stop);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, &Search::Instant::stop);
     DBusInterface interface;
 
     if (!app.isSessionRestored()) {

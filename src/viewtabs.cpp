@@ -1,12 +1,15 @@
 /* Local addition: separate tabs for each split view, horizontal or vertical. */
 #include "viewtabs.h"
 
+#include "search/dolphinquery.h"
+
+#include <KLocalizedString>
 #include <QAction>
 #include <QBoxLayout>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
-#include <QEnterEvent>
 #include <QDateTime>
+#include <QEnterEvent>
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -31,13 +34,24 @@
 
 namespace
 {
-enum { IdRole = Qt::UserRole, ColorRole, PinnedRole, SelectedRole };
+enum {
+    IdRole = Qt::UserRole,
+    ColorRole,
+    PinnedRole,
+    SelectedRole
+};
 constexpr int CloseSize = 18;
 const char DetachedEnv[] = "DOLPHIN_DETACHED_TAB";
 
-const std::pair<const char *, const char *> Palette[] = {{"None", ""},          {"Red", "#da4453"},    {"Orange", "#f67400"},
-                                                         {"Yellow", "#fdbc4b"}, {"Green", "#27ae60"},  {"Cyan", "#1abc9c"},
-                                                         {"Blue", "#3daee9"},   {"Violet", "#9b59b6"}, {"Grey", "#7f8c8d"}};
+const std::pair<const char *, const char *> Palette[] = {{"None", ""},
+                                                         {"Red", "#da4453"},
+                                                         {"Orange", "#f67400"},
+                                                         {"Yellow", "#fdbc4b"},
+                                                         {"Green", "#27ae60"},
+                                                         {"Cyan", "#1abc9c"},
+                                                         {"Blue", "#3daee9"},
+                                                         {"Violet", "#9b59b6"},
+                                                         {"Grey", "#7f8c8d"}};
 
 QColor mix(const QColor &top, const QColor &bottom, qreal amount)
 {
@@ -157,8 +171,7 @@ void drawCard(QPainter *painter, const QRect &rect, const QPalette &palette, con
     const QColor text = palette.color(QPalette::WindowText);
     const QColor color = QColor::fromString(colorName);
     const bool lit = hovered || picked;
-    const QColor fill = color.isValid() ? mix(color, base, current ? 0.58 : lit ? 0.42 : 0.30)
-                                        : mix(text, base, current ? 0.22 : lit ? 0.14 : 0.06);
+    const QColor fill = color.isValid() ? mix(color, base, current ? 0.58 : lit ? 0.42 : 0.30) : mix(text, base, current ? 0.22 : lit ? 0.14 : 0.06);
     const QRectF r = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
     constexpr qreal radius = 3;
     QPainterPath path;
@@ -251,6 +264,7 @@ public:
     {
         QSize size = QStyledItemDelegate::sizeHint(option, index);
         size.setHeight(qMax(size.height() + 4, 32));
+        size.setWidth(1); // the list stretches rows to its own width, whatever the names need
         return size;
     }
 
@@ -633,17 +647,15 @@ void ViewTabs::update(int side)
             save();
         } else if (!sameFolder(url, tab.url)) { // a locked tab keeps its
                                                 // folder: go there in a new tab
-          m_host.setUrl(view, tab.url);
-          s.seen = m_host.url(view);
-          // Only once the folder is back, so that its scroll position is too.
-          m_host.whenLoaded(view, [this, side, url, id = tab.id] {
-            Side &s = m_side[side];
-            if (s.host && s.tabs.value(s.current).id == id) {
-              insert(side,
-                     m_host.openAfterLast() ? s.tabs.size() : s.current + 1,
-                     Tab{0, url, {}, {}, false, false}, true);
-            }
-          });
+            m_host.setUrl(view, tab.url);
+            s.seen = m_host.url(view);
+            // Only once the folder is back, so that its scroll position is too.
+            m_host.whenLoaded(view, [this, side, url, id = tab.id] {
+                Side &s = m_side[side];
+                if (s.host && s.tabs.value(s.current).id == id) {
+                    insert(side, m_host.openAfterLast() ? s.tabs.size() : s.current + 1, Tab{0, url, {}, {}, false, false}, true);
+                }
+            });
         }
     }
 
@@ -689,10 +701,8 @@ void ViewTabs::build(int side)
         // "Tabs" header, tinted with the theme's accent color to set it apart from Places.
         auto header = new QLabel(QStringLiteral("Tabs"), panel);
         const QColor accent = panel->palette().color(QPalette::Highlight);
-        header->setStyleSheet(QStringLiteral("background-color: rgba(%1, %2, %3, 45); padding-left: 6px;")
-                                  .arg(accent.red())
-                                  .arg(accent.green())
-                                  .arg(accent.blue()));
+        header->setStyleSheet(
+            QStringLiteral("background-color: rgba(%1, %2, %3, 45); padding-left: 6px;").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
         s.header = header;
 
         auto list = new QListWidget(panel);
@@ -702,6 +712,8 @@ void ViewTabs::build(int side)
         list->setContextMenuPolicy(Qt::PreventContextMenu); // handled by the event filter
         list->setFocusPolicy(Qt::NoFocus); // focused by hand, so a plain click leaves it in the view
         list->setMouseTracking(true);
+        list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        list->setResizeMode(QListView::Adjust);
         list->installEventFilter(this);
         list->viewport()->installEventFilter(this);
         list->viewport()->setMouseTracking(true);
@@ -828,6 +840,10 @@ QString ViewTabs::title(const Tab &tab) const
     if (!tab.name.isEmpty()) {
         return tab.name;
     }
+    if (Search::isSupportedSearchScheme(tab.url.scheme())) {
+        const Search::DolphinQuery query(tab.url, QUrl{});
+        return query.searchTerm().isEmpty() ? query.title() : i18nc("@title:tab %1 is what is searched for", "Search: %1", query.searchTerm());
+    }
     const QString name = tab.url.adjusted(QUrl::StripTrailingSlash).fileName();
     return name.isEmpty() ? tab.url.toDisplayString(QUrl::PreferLocalFile) : name;
 }
@@ -853,7 +869,8 @@ void ViewTabs::draw(int side)
         return tab.locked ? QIcon::fromTheme(QStringLiteral("object-locked"), m_host.icon(tab.url)) : m_host.icon(tab.url);
     };
     auto tipFor = [](const Tab &tab) {
-        const QString path = tab.url.toDisplayString(QUrl::PreferLocalFile);
+        const QString path =
+            Search::isSupportedSearchScheme(tab.url.scheme()) ? Search::DolphinQuery(tab.url, QUrl{}).title() : tab.url.toDisplayString(QUrl::PreferLocalFile);
         return tab.locked ? path + QStringLiteral(" (locked)") : path;
     };
 
@@ -1404,9 +1421,7 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
     QAction *detachTab = add(&menu, "tab-detach", label("Detach Tab", "Detach Tabs"), several);
     QAction *duplicate = add(&menu, "tab-duplicate", label("Duplicate Tab", "Duplicate Tabs"));
     QAction *copyOver = add(&menu, "view-split-left-right", QStringLiteral("Duplicate to Other Panel"));
-    QAction *pin = add(&menu,
-                       "window-pin",
-                       allPinned ? label("Unpin Tab", "Unpin Tabs") : label("Pin Tab", "Pin Tabs"));
+    QAction *pin = add(&menu, "window-pin", allPinned ? label("Unpin Tab", "Unpin Tabs") : label("Pin Tab", "Pin Tabs"));
     QAction *undo = add(&menu, "edit-undo", QStringLiteral("Undo Close Tab"), !s.closed.isEmpty());
     menu.addSeparator();
     QAction *rename = add(&menu, "edit-rename", QStringLiteral("Rename Tab"), !many);

@@ -25,14 +25,10 @@ FileTypeSelector::FileTypeSelector(std::shared_ptr<const DolphinQuery> dolphinQu
                 addItem(/* No icon for the empty state */ i18nc("@item:inlistbox", "Any Type"), type);
             }
             addItem(QIcon::fromTheme(QStringLiteral("inode-directory")),
-                    KFileMetaData::TypeInfo{KFileMetaData::Type::Folder}
-                        .displayName(),
+                    KFileMetaData::TypeInfo{KFileMetaData::Type::Folder}.displayName(),
                     KFileMetaData::Type::Folder);
-            addItem(QIcon::fromTheme(QStringLiteral("unknown")),
-                    fileTypeDisplayName(FilesType), FilesType);
-            addItem(
-                QIcon::fromTheme(QStringLiteral("application-x-executable")),
-                fileTypeDisplayName(ApplicationsType), ApplicationsType);
+            addItem(QIcon::fromTheme(QStringLiteral("unknown")), fileTypeDisplayName(FilesType), FilesType);
+            addItem(QIcon::fromTheme(QStringLiteral("application-x-executable")), fileTypeDisplayName(ApplicationsType), ApplicationsType);
             continue;
         case KFileMetaData::Type::Archive:
             addItem(QIcon::fromTheme(QStringLiteral("package-x-generic")), KFileMetaData::TypeInfo{type}.displayName(), type);
@@ -50,16 +46,11 @@ FileTypeSelector::FileTypeSelector(std::shared_ptr<const DolphinQuery> dolphinQu
             addItem(QIcon::fromTheme(QStringLiteral("text-x-generic")), KFileMetaData::TypeInfo{type}.displayName(), type);
             continue;
         case KFileMetaData::Type::Spreadsheet:
-            addItem(QIcon::fromTheme(QStringLiteral("table")), KFileMetaData::TypeInfo{type}.displayName(), type);
-            continue;
         case KFileMetaData::Type::Presentation:
-            addItem(QIcon::fromTheme(QStringLiteral("view-presentation")), KFileMetaData::TypeInfo{type}.displayName(), type);
-            continue;
         case KFileMetaData::Type::Text:
-            addItem(QIcon::fromTheme(QStringLiteral("text-x-generic")), KFileMetaData::TypeInfo{type}.displayName(), type);
-            continue;
+            continue; // Part of Document
         case KFileMetaData::Type::Folder:
-          continue; // Already at the top
+            continue; // Already at the top
         default:
             addItem(QIcon(), KFileMetaData::TypeInfo{type}.displayName(), type);
         }

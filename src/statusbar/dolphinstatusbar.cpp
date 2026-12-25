@@ -180,7 +180,8 @@ void DolphinStatusBar::showProgress(const QString &currentlyRunningTaskTitle, in
             m_showProgressBarTimer->start();
         } else {
             // The timer is already running. Should we restart it or keep it running?
-            if (m_progressTextLabel->text() != currentlyRunningTaskTitle || (progressPercent < 100 && progressPercent < m_progress)) {
+            // A task of unknown length may count in its title, which must not keep putting the display off
+            if ((progressPercent > 0 && m_progressTextLabel->text() != currentlyRunningTaskTitle) || (progressPercent < 100 && progressPercent < m_progress)) {
                 m_showProgressBarTimer->start();
             }
         }
@@ -282,7 +283,9 @@ void DolphinStatusBar::updateWidthToContent()
         setMinimumHeight(m_label->height() + clippingAmount());
         const int scrollbarWidth = style()->pixelMetric(QStyle::PM_ScrollBarExtent, &opt, this);
         // Make sure maximumViewWidth does not go below 0.
-        const int maximumViewWidth = qMax(0, parentWidget()->width() - scrollbarWidth);
+        // With tabs at the side, the view is narrower than the container
+        const int viewWidth = property("viewWidth").toInt();
+        const int maximumViewWidth = qMax(0, (viewWidth > 0 ? viewWidth : parentWidget()->width()) - scrollbarWidth);
         if (m_stopButton->isVisible() || m_progressTextLabel->isVisible() || m_progressBar->isVisible()) {
             // Use maximum width when interactable elements are shown, to keep them
             // from "jumping around" when user tries to interact with them.

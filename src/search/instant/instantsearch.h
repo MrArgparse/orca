@@ -12,15 +12,15 @@
 
 /** Orca's side of the name search: the settings and the running IndexService.
  */
-namespace Search::Instant {
+namespace Search::Instant
+{
 /** Starts keeping the file lists. Must be called before the first search. */
 void start();
 void stop();
 
 QList<IndexService::Folder> folders();
 QStringList excludes();
-void save(const QList<IndexService::Folder> &folders,
-          const QStringList &excludes);
+void save(const QList<IndexService::Folder> &folders, const QStringList &excludes);
 /** The FileIndex::MatchOption flags chosen in the filter menu. */
 unsigned matchOptions();
 void setMatchOptions(unsigned options);
@@ -32,4 +32,7 @@ void rescan(const QString &path);
 /** @return the number of files known below the indexed folder @p path, or -1.
  */
 qlonglong count(const QString &path);
+/** For the folder @p path is in, or all indexed folders if empty. */
+IndexService::Status status(const QString &path);
+void cancelScan(const QString &path);
 } // namespace Search::Instant
