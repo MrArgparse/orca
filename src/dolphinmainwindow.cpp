@@ -1617,6 +1617,9 @@ void DolphinMainWindow::togglePanelLockState()
     DolphinPlacesModelSingleton::instance().placesModel()->setPanelsLocked(newLockState);
 
     GeneralSettings::setLockPanels(newLockState);
+    if (m_viewTabs) {
+        m_viewTabs->refresh(); // the width of the tab sidebar is locked with the panels
+    }
 }
 
 void DolphinMainWindow::slotTerminalPanelVisibilityChanged(bool visible)
@@ -3099,17 +3102,27 @@ void DolphinMainWindow::setupDockWidgets()
     host.searchBox = [] {
         return GeneralSettings::tabSearch();
     };
+    host.panelsLocked = [] {
+        return GeneralSettings::lockPanels();
+    };
     host.panelHeaders = [] {
         return GeneralSettings::showPanelHeaders();
     };
-    host.footerHeight = [](QWidget *view) {
-        const auto children = view->findChildren<QWidget *>();
-        for (const QWidget *child : children) {
-            if (child->inherits("DolphinStatusBar") && child->height() >= 16 && child->height() <= 60) {
-                return child->height();
+    host.newTabUrl = [](QWidget *view) {
+        QString folder = GeneralSettings::newTabFolder().trimmed();
+        if (GeneralSettings::newTabOpensFolder() && !folder.isEmpty()) {
+            if (folder == QLatin1String("~") || folder.startsWith(QLatin1String("~/"))) {
+                folder.replace(0, 1, QDir::homePath());
+            }
+            const QUrl url = QUrl::fromUserInput(folder, QDir::homePath(), QUrl::AssumeLocalFile);
+            if (url.isValid()) {
+                return url;
             }
         }
-        return 30;
+        return static_cast<DolphinViewContainer *>(view)->url();
+    };
+    host.duplicateOnDoubleClick = [] {
+        return GeneralSettings::duplicateTabOnDoubleClick();
     };
     host.frameContrast = [] {
         return KColorScheme::frameContrast();

@@ -177,10 +177,7 @@ KIO::WorkerResult SearchWorker::listDir(const QUrl &url)
                 continue;
             }
             if (onlyApplications || (type != KFileMetaData::Type::Empty && type != KFileMetaData::Type::Folder)) {
-                // .ts is also Qt's name for translation files, but here it means video
-                const QString mime = path.endsWith(QLatin1String(".ts"), Qt::CaseInsensitive)
-                    ? QStringLiteral("video/mp2t")
-                    : mimeDatabase.mimeTypeForFile(path, QMimeDatabase::MatchExtension).name();
+                const QString mime = mimeDatabase.mimeTypeForFile(path, QMimeDatabase::MatchExtension).name();
                 if (onlyApplications ? mime != QLatin1String("application/x-desktop") && !mime.contains(QLatin1String("appimage")) : !isOfType(mime, type)) {
                     continue;
                 }

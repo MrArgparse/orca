@@ -74,6 +74,9 @@ private:
     QComboBox *m_trayIconStyle;
     QCheckBox *m_tabSearch;
     QCheckBox *m_showPanelHeaders;
+    QCheckBox *m_newTabOpensFolder;
+    QLineEdit *m_newTabFolder;
+    QCheckBox *m_duplicateOnDoubleClick;
     QCheckBox *m_openExternallyCalledFolderInNewTab;
 
     QComboBox *m_closeSplitComboBox;

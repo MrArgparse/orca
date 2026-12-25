@@ -23,7 +23,7 @@ A window can be split side by side, stacked, or into four. Pick the layout with 
 
 ### Tabs for each pane
 
-Each pane has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in the panels menu and choose left or right. The sidebar has a "Tabs" header and a box to search that pane's tabs by name (Enter opens the first match), and the + sits under the last tab. The box can be turned off, and so can the headers of the Tabs, Information, Folders, Places and Terminal panels, under **Configure Orca → Interface**, Folders & Tabs. A panel without its header can't be dragged or closed with the mouse, so use the panels menu or its shortcut.
+Each pane has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in the panels menu and choose left or right. The sidebar has a "Tabs" header and a box to search that pane's tabs by name (Enter opens the first match), and a **+** the size of a tab sits under the last one. It opens a copy of the current folder, or a folder you choose. Double-clicking a tab duplicates it, which you can turn off. The box can be turned off, and so can the headers of the Tabs, Information, Folders, Places and Terminal panels, under **Configure Orca → Interface**, Folders & Tabs. A panel without its header can't be dragged or closed with the mouse, so use the panels menu or its shortcut. Panel headers are tinted with your accent color. **Lock Panels** also fixes the width of the tab sidebar.
 
 - Switching tabs doesn't reload the folder, and your selection and scroll position stay put.
 - Right-click a tab to pin, lock, rename, color or duplicate it, move it to another pane, or detach it.

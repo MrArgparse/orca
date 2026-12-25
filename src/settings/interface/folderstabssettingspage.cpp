@@ -164,6 +164,32 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     topLayout->addRow(i18nc("@title:group", "Open new tabs: "), m_openNewTabAfterCurrentTab);
     topLayout->addRow(QString(), m_openNewTabAfterLastTab);
 
+    // The + button of the tabs of a pane
+    m_newTabOpensFolder = new QCheckBox(i18nc("@option:check", "Open this folder instead of the current one:"));
+    topLayout->addRow(i18nc("@title:group", "New tab button: "), m_newTabOpensFolder);
+    auto newTabFolderRow = new QWidget;
+    auto newTabFolderLayout = new QHBoxLayout(newTabFolderRow);
+    newTabFolderLayout->setContentsMargins(0, 0, 0, 0);
+    m_newTabFolder = new QLineEdit;
+    m_newTabFolder->setClearButtonEnabled(true);
+    auto browse = new QPushButton(QIcon::fromTheme(QStringLiteral("folder-open")), QString());
+    browse->setToolTip(i18nc("@info:tooltip", "Choose a folder"));
+    browse->setAccessibleName(browse->toolTip());
+    newTabFolderLayout->addWidget(m_newTabFolder);
+    newTabFolderLayout->addWidget(browse);
+    topLayout->addRow(QString(), newTabFolderRow);
+    newTabFolderRow->setEnabled(false);
+    connect(m_newTabOpensFolder, &QCheckBox::toggled, newTabFolderRow, &QWidget::setEnabled);
+    connect(browse, &QPushButton::clicked, this, [this] {
+        const QUrl start = QUrl::fromUserInput(m_newTabFolder->text(), QString(), QUrl::AssumeLocalFile);
+        const QUrl url = QFileDialog::getExistingDirectoryUrl(this, QString(), start);
+        if (!url.isEmpty()) {
+            m_newTabFolder->setText(url.toDisplayString(QUrl::PreferLocalFile));
+        }
+    });
+    m_duplicateOnDoubleClick = new QCheckBox(i18nc("@option:check", "Double-clicking a tab duplicates it"));
+    topLayout->addRow(QString(), m_duplicateOnDoubleClick);
+
     topLayout->addItem(new QSpacerItem(0, Dolphin::VERTICAL_SPACER_HEIGHT, QSizePolicy::Fixed, QSizePolicy::Fixed));
 
     // Close split view properties
@@ -202,6 +228,9 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     connect(m_trayIconStyle, &QComboBox::currentIndexChanged, this, &FoldersTabsSettingsPage::slotSettingsChanged);
     connect(m_tabSearch, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
     connect(m_showPanelHeaders, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
+    connect(m_newTabOpensFolder, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
+    connect(m_newTabFolder, &QLineEdit::textChanged, this, &FoldersTabsSettingsPage::changed);
+    connect(m_duplicateOnDoubleClick, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
 
     connect(m_closeSplitComboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &FoldersTabsSettingsPage::changed);
 
@@ -256,6 +285,9 @@ void FoldersTabsSettingsPage::applySettings()
     settings->setTrayIconStyle(m_trayIconStyle->currentIndex());
     settings->setTabSearch(m_tabSearch->isChecked());
     settings->setShowPanelHeaders(m_showPanelHeaders->isChecked());
+    settings->setNewTabOpensFolder(m_newTabOpensFolder->isChecked());
+    settings->setNewTabFolder(m_newTabFolder->text());
+    settings->setDuplicateTabOnDoubleClick(m_duplicateOnDoubleClick->isChecked());
 
     settings->setAlwaysShowTabBar(m_alwaysShowTabBar->isChecked());
     settings->setShowCloseButtonOnTabs(m_showCloseButtonOnTabs->isChecked());
@@ -347,6 +379,9 @@ void FoldersTabsSettingsPage::loadSettings()
     m_trayIconStyle->setCurrentIndex(GeneralSettings::trayIconStyle());
     m_tabSearch->setChecked(GeneralSettings::tabSearch());
     m_showPanelHeaders->setChecked(GeneralSettings::showPanelHeaders());
+    m_newTabOpensFolder->setChecked(GeneralSettings::newTabOpensFolder());
+    m_newTabFolder->setText(GeneralSettings::newTabFolder());
+    m_duplicateOnDoubleClick->setChecked(GeneralSettings::duplicateTabOnDoubleClick());
     m_openExternallyCalledFolderInNewTab->setChecked(GeneralSettings::openExternallyCalledFolderInNewTab());
 
     m_closeSplitComboBox->setCurrentIndex(GeneralSettings::closeSplitViewChoice());

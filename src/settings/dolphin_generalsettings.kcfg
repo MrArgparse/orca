@@ -107,6 +107,17 @@
             <label>Tray icon: 0 colored, 1 one color, 2 one color with a wave.</label>
             <default>0</default>
         </entry>
+        <entry name="NewTabOpensFolder" type="Bool">
+            <label>The new tab button of the vertical tabs opens a chosen folder.</label>
+            <default>false</default>
+        </entry>
+        <entry name="NewTabFolder" type="String">
+            <label>The folder it opens.</label>
+        </entry>
+        <entry name="DuplicateTabOnDoubleClick" type="Bool">
+            <label>Double-clicking a tab of a pane duplicates it.</label>
+            <default>true</default>
+        </entry>
         <entry name="TabSearch" type="Bool">
             <label>Show a search box above the vertical tabs.</label>
             <default>true</default>

@@ -1,5 +1,6 @@
 /* Local addition: separate tabs for each split view, horizontal or vertical. */
 #include "viewtabs.h"
+#include "panelheader.h"
 
 #include "search/dolphinquery.h"
 
@@ -66,46 +67,64 @@ QColor mix(const QColor &top, const QColor &bottom, qreal amount)
 class CellButton : public QToolButton
 {
 public:
-    using QToolButton::QToolButton;
-
-protected:
-    bool event(QEvent *event) override
+    explicit CellButton(QWidget *parent)
+        : QToolButton(parent)
     {
-        const bool result = QToolButton::event(event);
-        switch (event->type()) {
-        case QEvent::Enter:
-        case QEvent::Leave:
-        case QEvent::MouseButtonPress:
-        case QEvent::MouseButtonRelease:
-        case QEvent::MouseMove: // dragging off a held button releases its look
-            parentWidget()->update();
-            break;
-        default:
-            break;
-        }
-        return result;
+        setAttribute(Qt::WA_Hover);
     }
 
+protected:
+    // The size and shape of a tab, outlined in the accent color like the + beside the tabs
+    // across the top
     void paintEvent(QPaintEvent *) override
     {
+        const QColor accent = palette().color(QPalette::Active, QPalette::Highlight);
+        QColor fill = accent;
+        fill.setAlpha(isDown() ? 90 : underMouse() ? 45 : 0);
+        const QRectF r = QRectF(rect().adjusted(1, 0, -1, -1)).adjusted(0.5, 0.5, -0.5, -0.5);
+        constexpr qreal radius = 3;
+        QPainterPath path;
+        path.moveTo(r.bottomLeft());
+        path.lineTo(r.left(), r.top() + radius);
+        path.quadTo(r.topLeft(), QPointF(r.left() + radius, r.top()));
+        path.lineTo(r.right() - radius, r.top());
+        path.quadTo(r.topRight(), QPointF(r.right(), r.top() + radius));
+        path.lineTo(r.bottomRight());
+        path.closeSubpath();
+
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(QPen(palette().color(underMouse() || isDown() ? QPalette::Highlight : QPalette::WindowText), 1.4));
-        const QPointF centre = QRectF(rect()).center();
+        painter.setPen(QPen(accent, 1));
+        painter.setBrush(fill);
+        painter.drawPath(path);
+        painter.setPen(QPen(palette().color(QPalette::WindowText), 1.4));
+        const QPointF centre = r.center();
         painter.drawLine(centre - QPointF(6, 0), centre + QPointF(6, 0));
         painter.drawLine(centre - QPointF(0, 6), centre + QPointF(0, 6));
     }
 };
 
-// The sidebar. The cell with the + is set off with the same line as the status bar.
+// The header of the tabs, tinted like those of the other panels
+class TabsHeader : public QLabel
+{
+public:
+    using QLabel::QLabel;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        QPainter(this).fillRect(rect(), panelHeaderTint(palette()));
+        QLabel::paintEvent(event);
+    }
+};
+
+// The sidebar, with a line between it and the view.
 class TabPanel : public QWidget
 {
 public:
     using QWidget::QWidget;
 
-    QPointer<QAbstractButton> button; // the + under the last tab
-
-    void setLines(bool onRight, qreal contrast)
+    void setLine(bool onRight, qreal contrast)
     {
         m_onRight = onRight;
         m_contrast = contrast;
@@ -115,21 +134,12 @@ public:
 protected:
     void paintEvent(QPaintEvent *) override
     {
-        if (m_contrast < 0 || !button) {
+        if (m_contrast < 0) {
             return;
         }
         QPainter painter(this);
         const QColor line = mix(palette().color(QPalette::WindowText), palette().color(QPalette::Window), m_contrast);
-        // Between the view and the tabs, from top to bottom
-        painter.fillRect(m_onRight ? 0 : width() - 1, 0, 1, height(), line);
-        const QRect cell(0, button->y() - 1, width(), button->height() + 1);
-        if (button->isDown()) {
-            painter.fillRect(cell, mix(palette().color(QPalette::WindowText), palette().color(QPalette::Window), 0.09));
-        }
-        painter.fillRect(cell.x(), cell.y(), cell.width(), 1, line);
-        if (button->isDown() || button->underMouse()) {
-            painter.fillRect(cell.x(), cell.y(), cell.width(), 2, palette().color(QPalette::Highlight));
-        }
+        painter.fillRect(m_onRight ? 0 : width() - 1, 0, 1, height(), line); // from top to bottom
     }
 
 private:
@@ -749,7 +759,6 @@ void ViewTabs::build(int side)
     if (plus->icon().isNull()) {
         plus->setText(QStringLiteral("+"));
     }
-    panel->button = plus;
     plus->setToolTip(QStringLiteral("Open a new tab"));
     plus->setAutoRaise(true);
     s.plus = plus;
@@ -757,7 +766,7 @@ void ViewTabs::build(int side)
         Side &s = m_side[side];
         if (s.host) {
             activateSide(side);
-            insert(side, s.tabs.size(), Tab{0, m_host.url(s.host), {}, {}, false, false}, true);
+            insert(side, s.tabs.size(), Tab{0, m_host.newTabUrl(s.host), {}, {}, false, false}, true);
         }
     });
     panel->installEventFilter(this);
@@ -767,11 +776,8 @@ void ViewTabs::build(int side)
         layout->setSpacing(0);
 
         if (m_host.panelHeaders()) {
-            // "Tabs" header, tinted with the theme's accent color to set it apart from Places.
-            auto header = new QLabel(QStringLiteral("Tabs"), panel);
-            const QColor accent = panel->palette().color(QPalette::Highlight);
-            header->setStyleSheet(
-                QStringLiteral("background-color: rgba(%1, %2, %3, 45); padding-left: 6px;").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
+            auto header = new TabsHeader(QStringLiteral("Tabs"), panel);
+            header->setContentsMargins(6, 0, 0, 0);
             s.header = header;
         }
 
@@ -835,7 +841,7 @@ void ViewTabs::build(int side)
             },
             Qt::QueuedConnection);
 
-        // The + sits in a cell of its own, right under the last tab. The list takes
+        // The + is a slot as large as a tab, right under the last one. The list takes
         // what its tabs need and scrolls once that is more than there is.
         plus->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         list->setMinimumHeight(0);
@@ -850,7 +856,6 @@ void ViewTabs::build(int side)
             layout->addSpacing(2);
         }
         layout->addWidget(list, 1000);
-        layout->addSpacing(1); // the line above the +
         layout->addWidget(plus);
         layout->addStretch(1);
 
@@ -923,11 +928,12 @@ void ViewTabs::place(int side)
             const int header = m_host.headerHeight();
             s.header->setFixedHeight(header > 0 ? header : panel->fontMetrics().height() + 8);
         }
-        const int footer = qMax(17, m_host.footerHeight(view));
-        s.plus->setFixedHeight(footer - 1);
-        static_cast<TabPanel *>(panel)->setLines(m_onRight, m_host.frameContrast ? m_host.frameContrast() : 0.2);
+        // As tall as a tab
+        s.plus->setFixedHeight(s.list && s.list->count() ? s.list->sizeHintForRow(0) : 32);
+        static_cast<TabPanel *>(panel)->setLine(m_onRight, m_host.frameContrast ? m_host.frameContrast() : 0.2);
         s.handle->setGeometry(m_onRight ? 0 : width - 4, 0, 4, view->height() - top);
         s.handle->raise();
+        s.handle->setVisible(!m_host.panelsLocked());
     } else {
         const int height = qMax(s.bar->sizeHint().height(), s.plus->sizeHint().height());
         margins = QMargins(0, height, 0, 0);
@@ -1057,7 +1063,7 @@ void ViewTabs::applyFilter(int side)
     s.list->setDragDropMode(s.filter.isEmpty() ? QAbstractItemView::InternalMove : QAbstractItemView::NoDragDrop);
     s.list->setMaximumHeight(height);
     if (s.panel) {
-        s.panel->update(); // the line above the + moves with it
+        s.panel->update();
     }
 }
 
@@ -1507,6 +1513,16 @@ void ViewTabs::selectAll(int side)
     later();
 }
 
+void ViewTabs::duplicate(int side, int id)
+{
+    const int at = indexOfId(side, id);
+    if (at >= 0 && m_side[side].host) {
+        Tab copy = m_side[side].tabs[at];
+        copy.pinned = false;
+        insert(side, at + 1, copy, true);
+    }
+}
+
 void ViewTabs::activateSide(int side)
 {
     if (m_side[side].host) {
@@ -1614,7 +1630,7 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
 
     QAction *newTab = add(&menu, "tab-new", QStringLiteral("New Tab"));
     QAction *detachTab = add(&menu, "tab-detach", label("Detach Tab", "Detach Tabs"), several);
-    QAction *duplicate = add(&menu, "tab-duplicate", label("Duplicate Tab", "Duplicate Tabs"));
+    QAction *duplicateIt = add(&menu, "tab-duplicate", label("Duplicate Tab", "Duplicate Tabs"));
     QAction *copyOver = add(&menu, "view-split-left-right", QStringLiteral("Duplicate to Other Panel"));
     QAction *pin = add(&menu, "window-pin", allPinned ? label("Unpin Tab", "Unpin Tabs") : label("Pin Tab", "Pin Tabs"));
     QAction *undo = add(&menu, "edit-undo", QStringLiteral("Undo Close Tab"), !s.closed.isEmpty());
@@ -1664,7 +1680,7 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
         sort(side, ids, sorts.indexOf(chosen));
     } else if (chosen == detachTab) {
         detach(side, ids);
-    } else if (chosen == duplicate) {
+    } else if (chosen == duplicateIt) {
         int at = indexOfId(side, ids.last()) + 1;
         for (Tab copy : std::as_const(targets)) {
             copy.pinned = false;
@@ -1826,6 +1842,15 @@ bool ViewTabs::eventFilter(QObject *watched, QEvent *event)
         if (mouse->button() == Qt::RightButton) {
             event->accept(); // Qt only opens the menu after an accepted click
             return true; // and the menu must not switch tabs
+        }
+        if (type == QEvent::MouseButtonDblClick && mouse->button() == Qt::LeftButton && (isList || isBar)
+            && !(mouse->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) && tabUnderMouse >= 0 && tabUnderMouse < s.tabs.size()
+            && closeButtonAt(side, pos) < 0 && m_host.duplicateOnDoubleClick()) {
+            m_swallowRelease = true;
+            QTimer::singleShot(0, this, [this, side, id = s.tabs[tabUnderMouse].id] {
+                duplicate(side, id);
+            });
+            return true;
         }
         if (mouse->button() == Qt::LeftButton) {
             if (type == QEvent::MouseButtonRelease && m_swallowRelease) {

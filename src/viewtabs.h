@@ -53,7 +53,9 @@ public:
         std::function<int()> headerHeight;
         std::function<bool()> searchBox; // above the vertical tabs
         std::function<bool()> panelHeaders; // as on the other side panels
-        std::function<int(QWidget *view)> footerHeight;
+        std::function<bool()> panelsLocked; // the width cannot be dragged then
+        std::function<QUrl(QWidget *view)> newTabUrl; // for the + button
+        std::function<bool()> duplicateOnDoubleClick;
         std::function<qreal()> frameContrast; // how strong the theme draws its lines
         // Dolphin's own tab settings
         std::function<bool()> alwaysShow;
@@ -142,6 +144,7 @@ private:
     int closeButtonAt(int side, const QPoint &pos) const; // tab index, or -1
     static QJsonObject toJson(const Tab &tab);
     Tab fromJson(const QJsonObject &object);
+    void duplicate(int side, int id); // next to the original, and switches to it
     void showMenu(int side, int index, const QPoint &globalPos);
     int indexOfId(int side, int id) const;
     QString title(const Tab &tab) const;

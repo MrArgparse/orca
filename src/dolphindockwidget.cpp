@@ -5,6 +5,7 @@
  */
 
 #include "dolphindockwidget.h"
+#include "panelheader.h"
 
 #include <QAbstractButton>
 #include <QEvent>
@@ -70,6 +71,10 @@ bool DolphinDockWidget::isLocked() const
 
 void DolphinDockWidget::paintEvent(QPaintEvent *event)
 {
+    const int headerHeight = widget() ? widget()->y() : 0;
+    if (!titleBarWidget() && !isFloating() && headerHeight > 0) {
+        QPainter(this).fillRect(0, 0, width(), headerHeight, panelHeaderTint(palette()));
+    }
     if (!m_locked || titleBarWidget() || isFloating()) {
         QDockWidget::paintEvent(event);
         return;
