@@ -131,7 +131,8 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     topLayout->addRow(QString(), m_tabSearch);
     m_showPanelHeaders = new QCheckBox(i18nc("@option:check Window Settings", "Show panel headers"));
     m_showPanelHeaders->setToolTip(
-        i18nc("@info:tooltip", "Without headers, panels cannot be dragged or closed with the mouse. Use the Panels menu or the shortcuts."));
+        i18nc("@info:tooltip",
+              "Includes the Tabs header. Without headers, panels cannot be dragged or closed with the mouse. Use the Panels menu or the shortcuts."));
     topLayout->addRow(QString(), m_showPanelHeaders);
     m_filterBar = new QCheckBox(i18nc("@option:check Window Startup Settings", "Show filter bar"));
     topLayout->addRow(QString(), m_filterBar);

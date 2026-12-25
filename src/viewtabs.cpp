@@ -15,6 +15,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
@@ -104,8 +105,9 @@ public:
 
     QPointer<QAbstractButton> button; // the + under the last tab
 
-    void setFooter(qreal contrast)
+    void setLines(bool onRight, qreal contrast)
     {
+        m_onRight = onRight;
         m_contrast = contrast;
         update();
     }
@@ -118,6 +120,8 @@ protected:
         }
         QPainter painter(this);
         const QColor line = mix(palette().color(QPalette::WindowText), palette().color(QPalette::Window), m_contrast);
+        // Between the view and the tabs, from top to bottom
+        painter.fillRect(m_onRight ? 0 : width() - 1, 0, 1, height(), line);
         const QRect cell(0, button->y() - 1, width(), button->height() + 1);
         if (button->isDown()) {
             painter.fillRect(cell, mix(palette().color(QPalette::WindowText), palette().color(QPalette::Window), 0.09));
@@ -129,6 +133,7 @@ protected:
     }
 
 private:
+    bool m_onRight = false;
     qreal m_contrast = -1; // unset for tabs across the top
 };
 
@@ -721,7 +726,8 @@ void ViewTabs::update(int side)
         }
     }
 
-    if (!s.panel || s.vertical != vertical || s.panel->parentWidget() != view || (vertical && m_host.searchBox() != bool(s.search))) {
+    if (!s.panel || s.vertical != vertical || s.panel->parentWidget() != view
+        || (vertical && (m_host.searchBox() != bool(s.search) || m_host.panelHeaders() != bool(s.header)))) {
         delete s.panel.data();
         s.vertical = vertical;
         build(side);
@@ -759,6 +765,15 @@ void ViewTabs::build(int side)
     if (s.vertical) {
         auto layout = new QVBoxLayout(panel);
         layout->setSpacing(0);
+
+        if (m_host.panelHeaders()) {
+            // "Tabs" header, tinted with the theme's accent color to set it apart from Places.
+            auto header = new QLabel(QStringLiteral("Tabs"), panel);
+            const QColor accent = panel->palette().color(QPalette::Highlight);
+            header->setStyleSheet(
+                QStringLiteral("background-color: rgba(%1, %2, %3, 45); padding-left: 6px;").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
+            s.header = header;
+        }
 
         if (m_host.searchBox()) {
             auto search = new QLineEdit(panel);
@@ -824,7 +839,13 @@ void ViewTabs::build(int side)
         // what its tabs need and scrolls once that is more than there is.
         plus->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         list->setMinimumHeight(0);
+        if (s.header) {
+            layout->addWidget(s.header);
+        }
         if (s.search) {
+            if (s.header) {
+                layout->addSpacing(2);
+            }
             layout->addWidget(s.search);
             layout->addSpacing(2);
         }
@@ -897,12 +918,14 @@ void ViewTabs::place(int side)
         margins = QMargins(m_onRight ? 0 : width, 0, m_onRight ? width : 0, 0);
         geometry = QRect(m_onRight ? view->width() - width : 0, top, width, view->height() - top);
         panel->layout()->setContentsMargins(m_onRight ? 4 : 0, 0, m_onRight ? 0 : 4, 0); // room for the handle
-        if (s.search) {
-            s.search->setFixedHeight(qMax(s.search->sizeHint().height(), m_host.headerHeight()));
+        if (s.header) {
+            // Level with the header of the Places panel beside it
+            const int header = m_host.headerHeight();
+            s.header->setFixedHeight(header > 0 ? header : panel->fontMetrics().height() + 8);
         }
         const int footer = qMax(17, m_host.footerHeight(view));
         s.plus->setFixedHeight(footer - 1);
-        static_cast<TabPanel *>(panel)->setFooter(m_host.frameContrast ? m_host.frameContrast() : 0.2);
+        static_cast<TabPanel *>(panel)->setLines(m_onRight, m_host.frameContrast ? m_host.frameContrast() : 0.2);
         s.handle->setGeometry(m_onRight ? 0 : width - 4, 0, 4, view->height() - top);
         s.handle->raise();
     } else {

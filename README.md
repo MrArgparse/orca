@@ -23,7 +23,7 @@ A window can be split side by side, stacked, or into four. Pick the layout with 
 
 ### Tabs for each pane
 
-Each pane has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in the panels menu and choose left or right. The sidebar has a box to search that pane's tabs by name (Enter opens the first match), and the + sits under the last tab. The box can be turned off, and so can the headers of the Information, Folders, Places and Terminal panels, under **Configure Orca → Interface**, Folders & Tabs. A panel without its header can't be dragged or closed with the mouse, so use the panels menu or its shortcut.
+Each pane has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in the panels menu and choose left or right. The sidebar has a "Tabs" header and a box to search that pane's tabs by name (Enter opens the first match), and the + sits under the last tab. The box can be turned off, and so can the headers of the Tabs, Information, Folders, Places and Terminal panels, under **Configure Orca → Interface**, Folders & Tabs. A panel without its header can't be dragged or closed with the mouse, so use the panels menu or its shortcut.
 
 - Switching tabs doesn't reload the folder, and your selection and scroll position stay put.
 - Right-click a tab to pin, lock, rename, color or duplicate it, move it to another pane, or detach it.
@@ -67,6 +67,7 @@ Orca has a tray icon while it runs, and closing the last window leaves it there,
 - Expanding a folder in details view could select the items inside it.
 - Cut files stopped looking cut if you started another move before the first one finished.
 - Locked panels keep their title.
+- **Rescan Now** scans the added search folders again. Add it to the main toolbar with **Configure Toolbars**.
 - "File Already Exists" stays above the copy or move window and gets the keyboard.
 - Right-clicking empty space in search results no longer offers Empty Trash.
 - The search bar no longer sometimes opens with its Here and Everywhere row cut off.

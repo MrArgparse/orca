@@ -182,6 +182,9 @@ public Q_SLOTS:
     /** Quits this window shortly. Called by the tray icon of another Orca process. */
     void quitSoon();
 
+    /** Scans this process's added search folders again. */
+    void rescanFolders();
+
     /**
      * Determines if a URL is open in any tab.
      * @note Use of QString instead of QUrl is required to be callable via DBus.
@@ -224,6 +227,9 @@ public Q_SLOTS:
 
     /** Quits this window and every other Orca window. */
     void quitAll();
+
+    /** Rescans the added search folders in every Orca window. */
+    void rescanNow();
 
     void configureToolbars() override;
 

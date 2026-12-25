@@ -34,6 +34,7 @@
 #if KIO_VERSION >= QT_VERSION_CHECK(6, 24, 0)
 #include "servicemenushortcutmanager.h"
 #endif
+#include "search/instant/instantsearch.h"
 #include "settings/dolphinsettingsdialog.h"
 #include "statusbar/diskspaceusagemenu.h"
 #include "views/dolphinnewfilemenuobserver.h"
@@ -1189,6 +1190,28 @@ void DolphinMainWindow::quitAll()
 void DolphinMainWindow::quitSoon()
 {
     QTimer::singleShot(0, this, &DolphinMainWindow::quit); // answers first, it may ask a question
+}
+
+void DolphinMainWindow::rescanFolders()
+{
+    const auto folders = Search::Instant::folders();
+    for (const auto &folder : folders) {
+        Search::Instant::rescan(QFile::decodeName(folder.path.c_str()));
+    }
+}
+
+void DolphinMainWindow::rescanNow()
+{
+    // Each window is a process of its own, with its own lists
+    rescanFolders();
+    const auto others = Dolphin::dolphinGuiInstances(QString());
+    for (const auto &other : others) {
+        other.first->rescanFolders();
+    }
+    activeViewContainer()->showMessage(Search::Instant::folders().isEmpty()
+                                           ? i18nc("@info", "No folders have been added to search, so there is nothing to rescan.")
+                                           : i18nc("@info", "Rescanning the added search folders…"),
+                                       KMessageWidget::Information);
 }
 
 void DolphinMainWindow::showErrorMessage(const QString &message)
@@ -2625,6 +2648,13 @@ void DolphinMainWindow::setupActions()
     m_diskSpaceUsageMenu = new DiskSpaceUsageMenu{this};
     manageDiskSpaceUsage->setMenu(m_diskSpaceUsageMenu);
 
+    QAction *rescanAction = actionCollection()->addAction(QStringLiteral("rescan_search_folders"));
+    rescanAction->setText(i18nc("@action", "Rescan Now"));
+    rescanAction->setIconText(i18nc("@action:intoolbar", "Rescan"));
+    rescanAction->setToolTip(i18nc("@info:tooltip", "Scan the folders added to search again"));
+    rescanAction->setIcon(QIcon::fromTheme(QStringLiteral("folder-sync"), QIcon::fromTheme(QStringLiteral("view-refresh"))));
+    connect(rescanAction, &QAction::triggered, this, &DolphinMainWindow::rescanNow);
+
     QAction *openPreferredSearchTool = actionCollection()->addAction(QStringLiteral("open_preferred_search_tool"));
     openPreferredSearchTool->setText(i18nc("@action:inmenu Tools", "Open Preferred Search Tool"));
     openPreferredSearchTool->setWhatsThis(xi18nc("@info:whatsthis",
@@ -3068,6 +3098,9 @@ void DolphinMainWindow::setupDockWidgets()
     };
     host.searchBox = [] {
         return GeneralSettings::tabSearch();
+    };
+    host.panelHeaders = [] {
+        return GeneralSettings::showPanelHeaders();
     };
     host.footerHeight = [](QWidget *view) {
         const auto children = view->findChildren<QWidget *>();

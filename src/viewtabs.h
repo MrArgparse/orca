@@ -14,6 +14,7 @@
 class QAction;
 class QBoxLayout;
 class QJsonObject;
+class QLabel;
 class QLineEdit;
 class QListWidget;
 class QMargins;
@@ -51,6 +52,7 @@ public:
         std::function<void(QWidget *view)> activate; // make this the active side
         std::function<int()> headerHeight;
         std::function<bool()> searchBox; // above the vertical tabs
+        std::function<bool()> panelHeaders; // as on the other side panels
         std::function<int(QWidget *view)> footerHeight;
         std::function<qreal()> frameContrast; // how strong the theme draws its lines
         // Dolphin's own tab settings
@@ -94,6 +96,7 @@ private:
         QUrl seen;
         QPointer<QWidget> host;
         QPointer<QWidget> panel;
+        QPointer<QLabel> header;
         QPointer<QLineEdit> search;
         QString filter; // what is typed there
         QPointer<QListWidget> list;
