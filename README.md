@@ -63,7 +63,7 @@ A click into the search box selects everything in it, as in a web browser's addr
 
 Two things are off until you turn them on, under **Configure Orca → Search**, Search Bar:
 
-- **Search history**, as in Everything. A search is kept when you press Enter or do something with a result: open, copy, cut, rename, delete, right-click or look at its properties. Ctrl+Space in the search box completes what you typed from past searches, or lists them if there is more than one; the arrow in the box lists them too, and so does the Down key. In the list Up and Down choose, Enter searches, Delete or the cross forgets, and Esc closes it. Tick **Always show suggestions while typing** to get the list without asking. **Show Search History** (Ctrl+Shift+H) lists everything with how often and when it was used, to search again, edit or remove. It keeps 500 searches unless you choose another number, and can forget those not used for a number of days. They are stored in `~/.local/share/orca-files/search-history.tsv`.
+- **Search history**, as in Everything. A search is kept when you press Enter or do something with a result: open, copy, cut, rename, delete, right-click or look at its properties. Ctrl+Space in the search box completes what you typed from past searches, or lists the matches if there is more than one. The ⌄ button in the box and the Down key list the past searches that match what you typed, or all of them if none do. The button is only there while history is on and has something in it. In the list Up and Down choose, Enter searches, Delete or the cross forgets, and Esc closes it. Tick **Always show suggestions while typing** to get the list without asking. **Show Search History** (Ctrl+Shift+H) lists everything with how often and when it was used, to search again, edit or remove. It keeps 500 searches unless you choose another number, and can forget those not used for a number of days. They are stored in `~/.local/share/orca-files/search-history.tsv`.
 - **Remembering the file type filter**, one choice for all panes or one for each. It is applied when you open the search bar, and nothing is searched until you type.
 
 ### New folders
@@ -93,6 +93,28 @@ A layout is plain text. **Insert Field** adds things like `{size}`, `{duration}`
 The layouts are used the same way for local files and network shares. The one difference is media details (duration, codecs, dimensions and so on): tick **Include media details for files on network shares** to have them read there. It is off by default.
 
 The Information panel (F11) doesn't use these layouts. It is still KDE's, with the media details added for shares when that box is ticked.
+
+### Custom actions
+
+**Configure Custom Actions…** (in the menu, under Configure) adds commands of your own to the right-click menu, the toolbar or a keyboard shortcut. Each one is a bash script. The selected files are passed as `"$@"`, and `$ORCA_FOLDER`, `$ORCA_OTHER_FOLDER` (the other pane) and `$ORCA_EDITOR` are set.
+
+You choose when an action is offered (files, folders, videos, images, chosen extensions and so on) and whether it runs in the background, in the terminal panel or in a new terminal window. Three examples are there to start with: a video contact sheet, a SHA-256 checksum and Open with Editor. Toolbar buttons made this way sit before the menu button and can't be moved in Configure Toolbars.
+
+### Folder pictures
+
+**Configure Orca → View → General → Folder Pictures…** shows a picture from inside a folder as that folder's thumbnail, such as `folder.jpg`, `cover.*` or `*-poster.jpg`. You set the names and their order. It is off by default, and needs previews turned on.
+
+### Saved layouts
+
+The **Layout** button can keep the panes, their sizes, folders and tabs under a name. Opening a saved layout starts a new window with it, and `orca-files --layout ID` does the same from a terminal or shortcut. The ids are listed under `[Layouts]` in `orca-filesrc`. **Manage Layouts…** renames, replaces or deletes them.
+
+To start with one, choose **A saved layout** under **Configure Orca → Interface → Folders & Tabs → Show on startup**. Window size is not part of a layout.
+
+### File operations
+
+The **Operations** button, also in the menu as **File Operations…**, lists what Orca has done to files: copy, move, rename, trash, link, new files and folders, and permanent deletion. It keeps 50 entries unless you choose another number, up to 100.
+
+An entry can be undone while the files are still as that operation left them. If they have changed since, or the originals of a copy are gone, the button is replaced by **Changed since**. Permanent deletion can't be undone. A copy that replaced an existing file can be removed again, but the replaced file does not come back. Ctrl+Z works as before and is not marked in the list. The list is kept in `~/.local/share/orca-files/operations.json`.
 
 ### Copying and moving
 
