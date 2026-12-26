@@ -202,6 +202,7 @@ if(HAVE_BALOO)
         views/tooltips/tooltipmanager.cpp
         kitemviews/private/kbaloorolesprovider.cpp
         kitemviews/private/mediadetailsreader.cpp
+        kitemviews/private/mediadetailslabel.cpp
         views/tooltips/dolphinfilemetadatawidget.h
         views/tooltips/tooltipmanager.h
         kitemviews/private/kbaloorolesprovider.h

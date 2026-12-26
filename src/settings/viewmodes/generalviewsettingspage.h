@@ -45,6 +45,8 @@ private:
     QRadioButton *m_globalViewProps = nullptr;
 #if HAVE_BALOO
     QCheckBox *m_showToolTips = nullptr;
+    QCheckBox *m_toolTipViews[4] = {};
+    QCheckBox *m_toolTipShareMedia = nullptr;
 #endif
     QCheckBox *m_showSelectionToggle = nullptr;
     QCheckBox *m_renameInline = nullptr;

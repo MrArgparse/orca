@@ -63,7 +63,7 @@ A click into the search box selects everything in it, as in a web browser's addr
 
 Two things are off until you turn them on, under **Configure Orca → Search**, Search Bar:
 
-- **Search history**, as in Everything. A search is kept when you press Enter or do something with a result: open, copy, cut, rename, delete, right-click or look at its properties. Ctrl+Space in the search box completes what you typed from past searches, or lists them if there is more than one; the arrow in the box lists them too. In the list Up and Down choose, Enter searches, Delete or the cross forgets, and Esc closes it. Tick **Always show suggestions while typing** to get the list without asking. **Show Search History** (Ctrl+Shift+H) lists everything with how often and when it was used, to search again, edit or remove. It keeps 500 searches unless you choose another number, and can forget those not used for a number of days. They are stored in `~/.local/share/orca-files/search-history.tsv`.
+- **Search history**, as in Everything. A search is kept when you press Enter or do something with a result: open, copy, cut, rename, delete, right-click or look at its properties. Ctrl+Space in the search box completes what you typed from past searches, or lists them if there is more than one; the arrow in the box lists them too, and so does the Down key. In the list Up and Down choose, Enter searches, Delete or the cross forgets, and Esc closes it. Tick **Always show suggestions while typing** to get the list without asking. **Show Search History** (Ctrl+Shift+H) lists everything with how often and when it was used, to search again, edit or remove. It keeps 500 searches unless you choose another number, and can forget those not used for a number of days. They are stored in `~/.local/share/orca-files/search-history.tsv`.
 - **Remembering the file type filter**, one choice for all panes or one for each. It is applied when you open the search bar, and nothing is searched until you type.
 
 ### New folders
@@ -79,6 +79,12 @@ Folders show their number of items, as in Dolphin. **Calculate Folder Sizes** (C
 Columns such as Duration, Dimensions, Video Codec or Artist normally come from File Search, so they are greyed out for folders it has not read. Tick **Configure Orca → View → Content Display → Read media details from the files when File Search has none** and Orca reads them out of the files themselves. It is off by default.
 
 The files on screen are read first and the columns fill in as they go. What was read is kept in `~/.cache/orca-files/media-details`, so a file is read again only when its size or modification time changes. Sorting by one of these columns reads every file in the folder, which can take a while on a share. This works for mounted shares, not for `smb://` addresses.
+
+### Information on hover
+
+Tick **Configure Orca → View → General → Show item information on hover**, then choose which of the Icons, Compact, Details and Columns views show it. All four are ticked to begin with.
+
+KDE leaves out media details for files on network shares. Tick **Include media details for files on network shares** to have Orca read them itself, for the tooltip and the Information panel (F11). It is off by default. Those rows always include everything found, whatever you have hidden in the panel's settings.
 
 ### Copying and moving
 

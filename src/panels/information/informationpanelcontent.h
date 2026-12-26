@@ -22,6 +22,7 @@ class QPixmap;
 class QDialogButtonBox;
 class QString;
 class QLabel;
+class MediaDetailsLabel;
 class QScrollArea;
 class QGestureEvent;
 
@@ -159,6 +160,7 @@ private:
     MediaWidget *m_mediaWidget;
     QTextEdit *m_nameLabel;
     Baloo::FileMetaDataWidget *m_metaDataWidget;
+    MediaDetailsLabel *m_mediaDetails = nullptr;
     QScrollArea *m_metaDataArea;
     QLabel *m_configureLabel;
     QDialogButtonBox *m_configureButtons;

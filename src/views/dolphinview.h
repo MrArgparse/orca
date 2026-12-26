@@ -802,6 +802,9 @@ protected:
     KItemListContainer *itemListContainer() const;
     /** Connects the signals of @p controller that every item view of this view forwards. */
     QList<QMetaObject::Connection> connectItemController(KItemListController *controller);
+    /** Whether tooltips are wanted in the view mode this view is in. */
+    bool toolTipsWanted() const;
+
     /** Shows the tooltip and the information for @p item, hovered at @p index in @p container. */
     void showHoveredItem(KItemListContainer *container, const KFileItem &item, int index);
     void setBaseModel(KFileItemModel *model)

@@ -73,6 +73,34 @@ GeneralViewSettingsPage::GeneralViewSettingsPage(const QUrl &url, QWidget *paren
     // 'Show tooltips'
     m_showToolTips = new QCheckBox(i18nc("@option:check", "Show item information on hover"));
     topLayout->addRow(i18nc("@title:group", "Miscellaneous: "), m_showToolTips);
+
+    // Which views show them, and what goes into them for files on shares
+    auto toolTipOptions = new QWidget;
+    auto toolTipLayout = new QVBoxLayout(toolTipOptions);
+    toolTipLayout->setContentsMargins(style()->pixelMetric(QStyle::PM_IndicatorWidth) + style()->pixelMetric(QStyle::PM_CheckBoxLabelSpacing), 0, 0, 0);
+    auto viewsLayout = new QHBoxLayout;
+    toolTipLayout->addLayout(viewsLayout);
+    const QStringList viewNames{i18nc("@option:check", "Icons"),
+                                i18nc("@option:check", "Compact"),
+                                i18nc("@option:check", "Details"),
+                                i18nc("@option:check", "Columns")};
+    for (int i = 0; i < 4; ++i) {
+        m_toolTipViews[i] = new QCheckBox(viewNames.at(i));
+        viewsLayout->addWidget(m_toolTipViews[i]);
+        connect(m_toolTipViews[i], &QCheckBox::toggled, this, &GeneralViewSettingsPage::changed);
+    }
+    viewsLayout->addStretch();
+    m_toolTipShareMedia = new QCheckBox(i18nc("@option:check", "Include media details for files on network shares (slower)"));
+    m_toolTipShareMedia->setToolTip(i18nc("@info:tooltip", "This also applies to the Information panel."));
+    toolTipLayout->addWidget(m_toolTipShareMedia);
+    connect(m_toolTipShareMedia, &QCheckBox::toggled, this, &GeneralViewSettingsPage::changed);
+    topLayout->addRow(QString(), toolTipOptions);
+    // The information panel uses the last box too, so it stays usable without tooltips
+    connect(m_showToolTips, &QCheckBox::toggled, this, [this](bool shown) {
+        for (QCheckBox *view : m_toolTipViews) {
+            view->setEnabled(shown);
+        }
+    });
 #endif
 
     // 'Show selection marker'
@@ -221,6 +249,11 @@ void GeneralViewSettingsPage::applySettings()
     settings->setGlobalViewProps(useGlobalViewProps);
 #if HAVE_BALOO
     settings->setShowToolTips(m_showToolTips->isChecked());
+    settings->setToolTipsIconsView(m_toolTipViews[0]->isChecked());
+    settings->setToolTipsCompactView(m_toolTipViews[1]->isChecked());
+    settings->setToolTipsDetailsView(m_toolTipViews[2]->isChecked());
+    settings->setToolTipsColumnsView(m_toolTipViews[3]->isChecked());
+    settings->setToolTipShareMedia(m_toolTipShareMedia->isChecked());
 #endif
     settings->setShowSelectionToggle(m_showSelectionToggle->isChecked());
     settings->setRenameInline(m_renameInline->isChecked());
@@ -256,6 +289,14 @@ void GeneralViewSettingsPage::loadSettings()
     m_autoExpandFolders->setChecked(GeneralSettings::autoExpandFolders());
 #if HAVE_BALOO
     m_showToolTips->setChecked(GeneralSettings::showToolTips());
+    m_toolTipViews[0]->setChecked(GeneralSettings::toolTipsIconsView());
+    m_toolTipViews[1]->setChecked(GeneralSettings::toolTipsCompactView());
+    m_toolTipViews[2]->setChecked(GeneralSettings::toolTipsDetailsView());
+    m_toolTipViews[3]->setChecked(GeneralSettings::toolTipsColumnsView());
+    m_toolTipShareMedia->setChecked(GeneralSettings::toolTipShareMedia());
+    for (QCheckBox *view : m_toolTipViews) {
+        view->setEnabled(m_showToolTips->isChecked());
+    }
 #endif
     m_showSelectionToggle->setChecked(GeneralSettings::showSelectionToggle());
     m_renameInline->setChecked(GeneralSettings::renameInline());

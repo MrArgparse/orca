@@ -158,9 +158,12 @@ void DolphinColumnsView::setUrl(const QUrl &url)
 
 void DolphinColumnsView::setActive(bool active)
 {
+    // As in the base class, only becoming active moves the focus. Coming back from a search, the
+    // new view is active from the start, and the keyboard stays in the search box.
+    const bool wasActive = isActive();
     DolphinView::setActive(active);
 
-    if (active) {
+    if (active && !wasActive) {
         if (auto *pane = activePane()) {
             pane->container()->setFocus();
         }

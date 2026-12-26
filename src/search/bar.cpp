@@ -518,6 +518,23 @@ bool Bar::eventFilter(QObject *watched, QEvent *event)
             return true;
         }
     }
+    // Down in the box opens the past searches, as in a browser. With none to show it goes to the
+    // files, as before.
+    if (watched == m_searchTermEditor && (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease)) {
+        auto key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Down && !(key->modifiers() & ~Qt::KeypadModifier)) {
+            if (event->type() == QEvent::KeyPress) {
+                showHistory(m_searchTermEditor->text());
+                if (!m_history->popup()->isVisible()) {
+                    showHistory(QString()); // nothing matches what is typed: all of them
+                }
+                if (!m_history->popup()->isVisible()) {
+                    Q_EMIT focusViewRequest();
+                }
+            }
+            return true;
+        }
+    }
     if (popup && watched == popup && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent *>(event)->key();
         const QModelIndex current = popup->currentIndex();

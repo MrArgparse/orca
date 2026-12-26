@@ -15,6 +15,7 @@
 
 class KFileItemList;
 class QLabel;
+class MediaDetailsLabel;
 
 namespace Baloo
 {
@@ -64,6 +65,7 @@ private:
     QLabel *m_preview;
     QLabel *m_name;
     Baloo::FileMetaDataWidget *m_fileMetaDataWidget;
+    MediaDetailsLabel *m_mediaDetails = nullptr;
 };
 
 #endif

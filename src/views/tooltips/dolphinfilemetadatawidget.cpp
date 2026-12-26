@@ -8,8 +8,11 @@
 
 #include "dolphinfilemetadatawidget.h"
 
+#include "kitemviews/private/mediadetailslabel.h"
+
 #include <Baloo/FileMetaDataWidget>
 #include <KColorScheme>
+#include <KFileItem>
 #include <KSeparator>
 #include <KStringHandler>
 
@@ -50,10 +53,21 @@ DolphinFileMetaDataWidget::DolphinFileMetaDataWidget(QWidget *parent)
     m_fileMetaDataWidget->setForegroundRole(QPalette::ToolTipText);
     m_fileMetaDataWidget->setReadOnly(true);
 
+    m_mediaDetails = new MediaDetailsLabel(this);
+    m_mediaDetails->setForegroundRole(QPalette::ToolTipText);
+    connect(m_mediaDetails, &MediaDetailsLabel::changed, this, [this] {
+        // The tooltip may be on screen already
+        adjustSize();
+        if (isVisible()) {
+            window()->adjustSize();
+        }
+    });
+
     QVBoxLayout *textLayout = new QVBoxLayout();
     textLayout->addWidget(m_name);
     textLayout->addWidget(new KSeparator());
     textLayout->addWidget(m_fileMetaDataWidget);
+    textLayout->addWidget(m_mediaDetails);
     textLayout->setAlignment(m_name, Qt::AlignCenter);
     textLayout->setAlignment(m_fileMetaDataWidget, Qt::AlignLeft);
     // Assure that the text-layout gets top-aligned by adding a stretch.
@@ -125,6 +139,7 @@ QString DolphinFileMetaDataWidget::name() const
 void DolphinFileMetaDataWidget::setItems(const KFileItemList &items)
 {
     m_fileMetaDataWidget->setItems(items);
+    m_mediaDetails->setItem(items.size() == 1 ? items.first() : KFileItem());
 }
 
 KFileItemList DolphinFileMetaDataWidget::items() const

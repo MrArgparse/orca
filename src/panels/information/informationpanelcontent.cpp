@@ -6,6 +6,7 @@
 
 #include "informationpanelcontent.h"
 
+#include "kitemviews/private/mediadetailslabel.h"
 #include <KConfigGroup>
 #include <KIO/PreviewJob>
 #include <KIconLoader>
@@ -120,7 +121,15 @@ InformationPanelContent::InformationPanelContent(QWidget *parent)
     });
 
     m_metaDataArea = new QScrollArea(parent);
-    m_metaDataArea->setWidget(m_metaDataWidget);
+    auto metaDataBox = new QWidget;
+    auto metaDataLayout = new QVBoxLayout(metaDataBox);
+    metaDataLayout->setContentsMargins(0, 0, 0, 0);
+    m_mediaDetails = new MediaDetailsLabel;
+    m_mediaDetails->setFont(QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont));
+    metaDataLayout->addWidget(m_metaDataWidget);
+    metaDataLayout->addWidget(m_mediaDetails);
+    metaDataLayout->addStretch();
+    m_metaDataArea->setWidget(metaDataBox);
     m_metaDataArea->setWidgetResizable(true);
     m_metaDataArea->setFrameShape(QFrame::NoFrame);
 
@@ -300,6 +309,7 @@ void InformationPanelContent::refreshMetaData()
     m_metaDataWidget->setDateFormat(static_cast<Baloo::DateFormats>(InformationPanelSettings::dateFormat()));
     m_metaDataWidget->show();
     m_metaDataWidget->setItems(KFileItemList() << m_item);
+    m_mediaDetails->setItem(m_item);
 }
 
 void InformationPanelContent::showItems(const KFileItemList &items)
@@ -316,6 +326,7 @@ void InformationPanelContent::showItems(const KFileItemList &items)
     setNameLabelText(i18ncp("@label", "%1 item selected", "%1 items selected", items.count()));
 
     m_metaDataWidget->setItems(items);
+    m_mediaDetails->reset();
 
     m_mediaWidget->hide();
 

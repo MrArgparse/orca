@@ -163,6 +163,26 @@
             <label>Show item information on hover</label>
             <default>false</default>
         </entry>
+        <entry name="ToolTipsIconsView" type="Bool">
+            <label>Show item information on hover in the icons view</label>
+            <default>true</default>
+        </entry>
+        <entry name="ToolTipsCompactView" type="Bool">
+            <label>Show item information on hover in the compact view</label>
+            <default>true</default>
+        </entry>
+        <entry name="ToolTipsDetailsView" type="Bool">
+            <label>Show item information on hover in the details view</label>
+            <default>true</default>
+        </entry>
+        <entry name="ToolTipsColumnsView" type="Bool">
+            <label>Show item information on hover in the columns view</label>
+            <default>true</default>
+        </entry>
+        <entry name="ToolTipShareMedia" type="Bool">
+            <label>Read media details of files on network shares for the tooltip and the information panel</label>
+            <default>false</default>
+        </entry>
         <entry name="ViewPropsTimestamp" type="DateTime" >
             <label>Timestamp since when the view properties are valid</label>
         </entry>

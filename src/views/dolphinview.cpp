@@ -1628,9 +1628,27 @@ void DolphinView::slotItemHovered(int index)
     showHoveredItem(m_container, m_model->fileItem(index), index);
 }
 
+bool DolphinView::toolTipsWanted() const
+{
+    if (!GeneralSettings::showToolTips()) {
+        return false;
+    }
+    switch (m_mode) {
+    case IconsView:
+        return GeneralSettings::toolTipsIconsView();
+    case CompactView:
+        return GeneralSettings::toolTipsCompactView();
+    case DetailsView:
+        return GeneralSettings::toolTipsDetailsView();
+    case ColumnsView:
+        return GeneralSettings::toolTipsColumnsView();
+    }
+    return true;
+}
+
 void DolphinView::showHoveredItem(KItemListContainer *container, const KFileItem &item, int index)
 {
-    if (GeneralSettings::showToolTips() && !m_dragging) {
+    if (toolTipsWanted() && !m_dragging) {
         QRectF itemRect = container->controller()->view()->itemContextRect(index);
         const QPoint pos = container->mapToGlobal(itemRect.topLeft().toPoint());
         itemRect.moveTo(pos);
@@ -3191,7 +3209,7 @@ void DolphinView::updatePlaceholderLabel()
 
 bool DolphinView::tryShowNameToolTip(QHelpEvent *event)
 {
-    if (!GeneralSettings::showToolTips() && m_mode == DolphinView::IconsView) {
+    if (!toolTipsWanted() && m_mode == DolphinView::IconsView) {
         const std::optional<int> index = m_view->itemAt(event->pos());
 
         if (!index.has_value()) {
