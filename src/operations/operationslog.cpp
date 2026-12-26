@@ -303,6 +303,12 @@ void OperationsLog::add(Operation operation)
                 item.modified = info.lastModified().toMSecsSinceEpoch();
             }
         }
+        // A deletion which was called off, or stopped, must not be listed as done
+        if (operation.type == Operation::Delete && std::all_of(operation.items.cbegin(), operation.items.cend(), [](const Operation::Item &item) {
+                return item.from.isLocalFile() && present(item.from.toLocalFile());
+            })) {
+            return;
+        }
         QMetaObject::invokeMethod(
             this,
             [this, operation, lock] {
