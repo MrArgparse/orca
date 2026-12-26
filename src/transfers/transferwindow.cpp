@@ -8,6 +8,7 @@
 #include "transfermanager.h"
 
 #include <KFormat>
+#include <KIO/CopyJob>
 #include <KLocalizedString>
 
 #include <QApplication>
@@ -30,7 +31,7 @@
 namespace
 {
 enum Role {
-    JobRole = Qt::UserRole, // none for the "Running" and "Waiting" headings
+    JobRole = Qt::UserRole, // none for the headings
     SubRole,
     FractionRole, // below zero for no bar
 };
@@ -369,14 +370,20 @@ void TransferWindow::refresh()
     m_list->clear();
 
     double total = 0, done = 0;
-    for (const bool waiting : {false, true}) {
+    // What runs is listed under what it does, then what waits for its turn
+    const std::pair<int, QString> groups[] = {{KIO::CopyJob::Copy, i18nc("@title:group transfers", "Copying")},
+                                              {KIO::CopyJob::Move, i18nc("@title:group transfers", "Moving")},
+                                              {KIO::CopyJob::Link, i18nc("@title:group transfers", "Linking")},
+                                              {-1, i18nc("@title:group transfers", "Waiting")}};
+    for (const auto &[mode, title] : groups) {
+        const bool waiting = mode < 0;
         bool headed = false;
         for (Transfer *transfer : m_manager->transfers()) {
-            if (transfer->waiting != waiting || !transfer->job) {
+            if (transfer->waiting != waiting || !transfer->job || (!waiting && transfer->mode != mode)) {
                 continue;
             }
             if (!headed) {
-                auto heading = new QListWidgetItem(waiting ? i18nc("@title:group transfers", "Waiting") : i18nc("@title:group transfers", "Running"), m_list);
+                auto heading = new QListWidgetItem(title, m_list);
                 heading->setFlags(Qt::NoItemFlags);
                 headed = true;
             }

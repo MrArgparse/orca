@@ -165,6 +165,7 @@ void TransferManager::registerJob(KJob *job)
 
     auto transfer = new Transfer;
     transfer->job = job;
+    transfer->mode = copy->operationMode();
     const QList<QUrl> sources = copy->srcUrls();
     const QUrl dest = copy->destUrl();
     transfer->sources = sources.size();

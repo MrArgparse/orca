@@ -68,7 +68,7 @@ Two things are off until you turn them on, under **Configure Orca → Search**, 
 
 Copies and moves started in Orca share one window: the list of transfers on one side (the ⇆ button moves it to the other), and on the other the chosen one with its speed, a graph in your accent color, the time left, **Pause** and **Cancel**. When nothing arrives for a few seconds it says **Stalled**.
 
-Transfers that share a drive or a server take turns. A waiting one can be moved up or down, or started at once with **Start now**. Untick **Queue** to start everything right away. Separate Orca windows wait for each other but each lists only its own. Closing the transfer window leaves the transfers running; **Show Transfers** in the tray menu brings it back. Quitting Orca drops what is still waiting.
+Running transfers are listed under **Copying** or **Moving**. Transfers that share a drive or a server take turns. A waiting one can be moved up or down, or started at once with **Start now**. Untick **Queue** to start everything right away. Separate Orca windows wait for each other but each lists only its own. Closing the transfer window leaves the transfers running; **Show Transfers** in the tray menu brings it back. Quitting Orca drops what is still waiting.
 
 ### Closing to the tray
 

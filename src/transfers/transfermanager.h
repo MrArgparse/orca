@@ -27,6 +27,7 @@ struct Transfer {
     QPointer<KJob> job;
     bool waiting = true;
     bool paused = false;
+    int mode = 0; // KIO::CopyJob::CopyMode: copy, move or link
     QString ticket; // the file telling other Orca windows about this transfer
     qint64 order = 0;
     QStringList volumes; // what it shares with others: a drive or a server
