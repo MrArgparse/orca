@@ -383,7 +383,11 @@ DolphinView *DolphinViewContainer::showKeptView(DolphinView *kept, const QUrl &u
     const bool blocked = m_urlNavigator->blockSignals(true);
     m_urlNavigator->setLocationUrl(target);
     m_urlNavigator->blockSignals(blocked);
-    setSearchBarVisible(isSearchUrl(target));
+    // Emptying the search box comes through here as well, without grabbing the focus. The bar
+    // stays then, to be typed into again.
+    if (isSearchUrl(target) || m_grabFocusOnUrlChange) {
+        setSearchBarVisible(isSearchUrl(target));
+    }
     if (!kept) {
         updateViewPropertiesContext(target);
     }
