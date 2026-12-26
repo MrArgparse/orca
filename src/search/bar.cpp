@@ -413,6 +413,7 @@ void Bar::slotConfigurationChanged(const DolphinQuery &searchConfiguration)
 void Bar::applyRememberedType()
 {
     m_typeWasRemembered = false;
+    SearchSettings::self()->load();
     if (SearchSettings::rememberTypeFilter() == 0) {
         return;
     }
@@ -433,6 +434,7 @@ void Bar::rememberSearch()
 
 void Bar::showHistory(const QString &text)
 {
+    SearchSettings::self()->load(); // may have been changed in another window, which is another program
     if (text.isEmpty() || !SearchSettings::historyEnabled()) {
         m_history->popup()->hide();
         return;

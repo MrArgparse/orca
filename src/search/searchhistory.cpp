@@ -49,6 +49,7 @@ QStringList Search::History::entries()
 
 void Search::History::add(const QString &term)
 {
+    SearchSettings::self()->load(); // may have been changed in another window, which is another program
     if (!SearchSettings::historyEnabled() || term.trimmed().isEmpty() || term.contains(QLatin1Char('\n'))) {
         return;
     }
