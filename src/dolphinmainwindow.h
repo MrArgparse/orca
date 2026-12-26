@@ -37,6 +37,7 @@ class DiskSpaceUsageMenu;
 class DolphinBookmarkHandler;
 class DolphinViewActionHandler;
 class DolphinSettingsDialog;
+class CustomActions;
 class DolphinViewContainer;
 class ViewTabs;
 class DolphinRemoteEncoding;
@@ -94,6 +95,16 @@ public:
      * Returns view container for all tabs
      */
     QVector<DolphinViewContainer *> viewContainers() const;
+
+    CustomActions *customActions() const
+    {
+        return m_customActions;
+    }
+
+    DolphinTabPage *currentTabPage() const;
+
+    /** Types @p command into the terminal panel. Returns why not, if it could not. */
+    QString runInTerminalPanel(const QString &command);
 
     /**
      * Opens each directory in \p dirs in a separate tab. If \a splitView is set,
@@ -840,6 +851,7 @@ private:
     QMenu m_searchTools;
     KConfigWatcher::Ptr m_serviceMenuConfigWatcher;
     KFileItemActions *m_fileItemActions = nullptr;
+    CustomActions *m_customActions = nullptr;
     bool m_contextMenuOpen = false;
     bool m_fileItemActionsSetupPending = false;
     ServiceMenuShortcutManager *m_serviceMenuShortcutManager = nullptr;

@@ -52,6 +52,8 @@ public:
     bool isHiddenInVisibleWindow() const;
     bool terminalHasFocus() const;
     bool hasProgramRunning() const;
+    /** Types @p command at the prompt. Returns why not, if it could not. */
+    QString runCommand(const QString &command);
     QString runningProgramName() const;
     KActionCollection *actionCollection();
 

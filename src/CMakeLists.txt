@@ -196,10 +196,11 @@ ecm_qt_declare_logging_category(dolphinprivate
     EXPORT DOLPHIN
 )
 
+target_sources(dolphinprivate PRIVATE views/tooltips/infotip.cpp)
+
 if(HAVE_BALOO)
     target_sources(dolphinprivate PRIVATE
         views/tooltips/dolphinfilemetadatawidget.cpp
-        views/tooltips/infotip.cpp
         views/tooltips/tooltipmanager.cpp
         kitemviews/private/kbaloorolesprovider.cpp
         kitemviews/private/mediadetailsreader.cpp
@@ -310,6 +311,8 @@ target_sources(dolphinstatic PRIVATE
     dolphinmainwindow.cpp
     dolphinviewcontainer.cpp
     dolphincontextmenu.cpp
+    customactions/customactions.cpp
+    customactions/customactionsdialog.cpp
     dolphinpanebar.cpp
     dolphintabbar.cpp
     dolphinpackageinstaller.cpp

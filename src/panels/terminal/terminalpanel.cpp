@@ -140,6 +140,21 @@ bool TerminalPanel::hasProgramRunning() const
     return m_terminal && (m_terminal->foregroundProcessId() != -1);
 }
 
+QString TerminalPanel::runCommand(const QString &command)
+{
+    if (!m_terminal) {
+        return i18nc("@info", "the terminal panel could not be started; is Konsole installed?");
+    }
+    if (hasProgramRunning()) {
+        return i18nc("@info", "“%1” is still running in the terminal panel", runningProgramName());
+    }
+    // Empty the line first, as for "cd"
+    m_terminal->sendInput(QStringLiteral("\x05\x15"));
+    m_terminal->sendInput(QLatin1Char(' ') + command + QLatin1Char('\r'));
+    m_terminalWidget->setFocus();
+    return QString();
+}
+
 bool TerminalPanel::urlChanged()
 {
     if (!url().isValid()) {

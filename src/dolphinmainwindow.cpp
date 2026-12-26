@@ -8,6 +8,8 @@
 
 #include "dolphinmainwindow.h"
 
+#include "customactions/customactions.h"
+
 #include "createfolders/createfoldersdialog.h"
 
 #include "transfers/transfermanager.h"
@@ -300,6 +302,9 @@ DolphinMainWindow::DolphinMainWindow()
     });
     connect(GeneralSettings::self(), &GeneralSettings::splitViewChanged, this, &DolphinMainWindow::slotSplitViewChanged);
     connect(GeneralSettings::self(), &GeneralSettings::tabBarChanged, this, &DolphinMainWindow::slotTabBarChanged);
+
+    m_customActions = new CustomActions(this);
+    m_customActions->reload();
 }
 
 DolphinMainWindow::~DolphinMainWindow()
@@ -313,6 +318,26 @@ DolphinMainWindow::~DolphinMainWindow()
                &DolphinDockWidget::visibilityChanged,
                this,
                &DolphinMainWindow::slotPlacesPanelVisibilityChanged);
+}
+
+DolphinTabPage *DolphinMainWindow::currentTabPage() const
+{
+    return m_tabWidget->currentTabPage();
+}
+
+QString DolphinMainWindow::runInTerminalPanel(const QString &command)
+{
+#if HAVE_TERMINAL
+    if (m_terminalPanel) {
+        auto dock = static_cast<DolphinDockWidget *>(m_terminalPanel->parentWidget());
+        dock->show();
+        dock->raise();
+        return m_terminalPanel->runCommand(command);
+    }
+#else
+    Q_UNUSED(command)
+#endif
+    return i18nc("@info", "there is no terminal panel");
 }
 
 QVector<DolphinViewContainer *> DolphinMainWindow::viewContainers() const
@@ -499,6 +524,9 @@ void DolphinMainWindow::changeUrl(const QUrl &url)
     updateFileAndEditActions();
     updatePasteAction();
     updateViewActions();
+    if (m_customActions) {
+        m_customActions->updateState();
+    }
     updateGoActions();
     m_diskSpaceUsageMenu->setUrl(url);
 
@@ -529,6 +557,9 @@ void DolphinMainWindow::slotEditableStateChanged(bool editable)
 void DolphinMainWindow::slotSelectionChanged(const KFileItemList &selection)
 {
     updateFileAndEditActions();
+    if (m_customActions) {
+        m_customActions->updateState();
+    }
 
     if (m_fileItemActions) {
         if (selection.count() > 0) {
@@ -2059,6 +2090,7 @@ void DolphinMainWindow::updateHamburgerMenu()
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::KeyBindings)));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::ConfigureToolbars)));
     configureMenu->addAction(ac->action(QStringLiteral("configure_pane_toolbar")));
+    configureMenu->addAction(ac->action(QStringLiteral("configure_custom_actions")));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::Preferences)));
     hamburgerMenu->hideActionsOf(configureMenu);
 }
@@ -3777,6 +3809,7 @@ void DolphinMainWindow::saveNewToolbarConfig()
                                            // because the rest of this method decides things
                                            // based on the new config.
     (static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu))))->hideActionsOf(toolBar());
+    m_customActions->plug(); // the toolbar was built anew
 }
 
 void DolphinMainWindow::toggleTerminalPanelFocus()

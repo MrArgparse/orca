@@ -6,6 +6,8 @@
 
 #include "dolphincontextmenu.h"
 
+#include "customactions/customactions.h"
+
 #include "dolphin_contextmenusettings.h"
 #include "dolphin_generalsettings.h"
 #include "dolphinmainwindow.h"
@@ -364,6 +366,10 @@ void DolphinContextMenu::addItemContextMenu()
         }
     }
 
+    if (m_mainWindow->customActions()) {
+        m_mainWindow->customActions()->addToMenu(this, m_selectedItems);
+    }
+
     // insert 'Properties...' entry
     addSeparator();
     QAction *propertiesAction = m_mainWindow->actionCollection()->action(QStringLiteral("properties"));
@@ -412,6 +418,10 @@ void DolphinContextMenu::addViewportContextMenu()
     }
 
     addAdditionalActions(baseUrlProperties);
+
+    if (m_mainWindow->customActions()) {
+        m_mainWindow->customActions()->addToMenu(this, KFileItemList());
+    }
 
     addSeparator();
 
