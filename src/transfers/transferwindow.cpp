@@ -22,6 +22,7 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QStyledItemDelegate>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -198,12 +199,6 @@ TransferWindow::TransferWindow(TransferManager *manager)
     auto listLayout = new QVBoxLayout(m_listPanel);
     listLayout->setContentsMargins(8, 8, 8, 8);
 
-    auto swap = new QPushButton(QIcon::fromTheme(QStringLiteral("document-swap"), QIcon::fromTheme(QStringLiteral("view-refresh"))), QString(), m_listPanel);
-    swap->setObjectName(QStringLiteral("swap"));
-    swap->setToolTip(i18nc("@info:tooltip", "Move the list to the other side"));
-    swap->setAccessibleName(swap->toolTip());
-    listLayout->addWidget(swap, 0, Qt::AlignRight);
-
     m_list = new QListWidget(m_listPanel);
     m_list->setItemDelegate(new TransferDelegate(m_list));
     m_list->setFrameShape(QFrame::NoFrame);
@@ -211,6 +206,19 @@ TransferWindow::TransferWindow(TransferManager *manager)
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     listLayout->addWidget(m_list);
+
+    // On the line of the first heading, at its right end. A child of the viewport, so it scrolls with it.
+    auto swap = new QToolButton(m_list->viewport());
+    swap->setObjectName(QStringLiteral("swap"));
+    swap->setIcon(QIcon::fromTheme(QStringLiteral("document-swap"), QIcon::fromTheme(QStringLiteral("view-refresh"))));
+    swap->setAutoRaise(true);
+    swap->setIconSize(QSize(16, 16));
+    swap->setFocusPolicy(Qt::TabFocus);
+    swap->setToolTip(i18nc("@info:tooltip", "Move the list to the other side"));
+    swap->setAccessibleName(swap->toolTip());
+    m_swap = swap;
+    m_list->viewport()->installEventFilter(this);
+    connect(m_list->verticalScrollBar(), &QScrollBar::valueChanged, this, &TransferWindow::placeSwap);
 
     auto queueRow = new QHBoxLayout;
     listLayout->addLayout(queueRow);
@@ -273,7 +281,7 @@ TransferWindow::TransferWindow(TransferManager *manager)
     m_layout->setSpacing(0);
     placeList();
 
-    connect(swap, &QPushButton::clicked, this, [this] {
+    connect(swap, &QToolButton::clicked, this, [this] {
         GeneralSettings::setTransferListOnRight(!GeneralSettings::transferListOnRight());
         GeneralSettings::self()->save();
         placeList();
@@ -324,6 +332,22 @@ void TransferWindow::placeList()
     m_layout->addWidget(m_line);
     m_layout->addWidget(right ? m_listPanel : m_details);
     m_layout->setStretchFactor(m_details, 1);
+}
+
+void TransferWindow::placeSwap()
+{
+    const int row = m_list->fontMetrics().height() + 8; // the height of a heading
+    const int side = std::min(row, m_swap->sizeHint().height());
+    m_swap->setGeometry(m_list->viewport()->width() - side - 2, (row - side) / 2 - m_list->verticalScrollBar()->value(), side, side);
+    m_swap->raise();
+}
+
+bool TransferWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_list->viewport() && event->type() == QEvent::Resize) {
+        placeSwap();
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 Transfer *TransferWindow::selected() const
@@ -388,6 +412,7 @@ void TransferWindow::refresh()
         }
     }
     m_list->verticalScrollBar()->setValue(scroll);
+    placeSwap();
     m_queue->setChecked(GeneralSettings::queueTransfers());
     setWindowTitle(total > 0 ? i18nc("@title:window", "Transfers (%1%)", int(done * 100 / total)) : i18nc("@title:window", "Transfers"));
     showSelected();
@@ -422,7 +447,10 @@ void TransferWindow::showSelected()
     m_progress->setValue(transfer->totalBytes ? int(1000 * double(transfer->doneBytes) / transfer->totalBytes) : 0);
     m_amount->setText(transfer->totalBytes ? i18nc("@info bytes done of all", "%1 of %2", amountText(transfer->doneBytes), amountText(transfer->totalBytes))
                                            : QString());
-    m_files->setText(transfer->totalFiles ? i18nc("@info", "File %1 of %2", std::min(transfer->doneFiles + 1, transfer->totalFiles), transfer->totalFiles)
+    m_files->setText(transfer->totalFiles ? i18nc("@info",
+                                                  "File %1 of %2",
+                                                  std::clamp<qulonglong>(transfer->doneFiles, 1, transfer->totalFiles) /* the one in progress is counted */,
+                                                  transfer->totalFiles)
                                           : QString());
 
     const double average = transfer->activeMs ? transfer->doneBytes * 1000.0 / transfer->activeMs : 0;
