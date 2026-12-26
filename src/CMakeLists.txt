@@ -199,6 +199,7 @@ ecm_qt_declare_logging_category(dolphinprivate
 if(HAVE_BALOO)
     target_sources(dolphinprivate PRIVATE
         views/tooltips/dolphinfilemetadatawidget.cpp
+        views/tooltips/infotip.cpp
         views/tooltips/tooltipmanager.cpp
         kitemviews/private/kbaloorolesprovider.cpp
         kitemviews/private/mediadetailsreader.cpp
@@ -369,6 +370,7 @@ target_sources(dolphinstatic PRIVATE
     settings/viewmodes/viewsettingstab.cpp
     settings/viewmodes/contentdisplaytab.cpp
     settings/viewmodes/generalviewsettingspage.cpp
+    settings/viewmodes/infotipsdialog.cpp
     statusbar/diskspaceusagemenu.cpp
     statusbar/dolphinstatusbar.cpp
     statusbar/mountpointobserver.cpp

@@ -8,6 +8,7 @@
 #include "dolphin_generalsettings.h"
 #include "dolphindebug.h"
 #include "dolphinmainwindow.h"
+#include "infotipsdialog.h"
 #include "views/viewproperties.h"
 
 #include <KActionCollection>
@@ -22,6 +23,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMimeDatabase>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 GeneralViewSettingsPage::GeneralViewSettingsPage(const QUrl &url, QWidget *parent)
@@ -93,13 +95,22 @@ GeneralViewSettingsPage::GeneralViewSettingsPage(const QUrl &url, QWidget *paren
     m_toolTipShareMedia = new QCheckBox(i18nc("@option:check", "Include media details for files on network shares (slower)"));
     m_toolTipShareMedia->setToolTip(i18nc("@info:tooltip", "This also applies to the Information panel."));
     toolTipLayout->addWidget(m_toolTipShareMedia);
+    // Saved by its own OK button, apart from this page's
+    auto infoTips = new QPushButton(i18nc("@action:button", "Customize Info Tips…"));
+    toolTipLayout->addWidget(infoTips, 0, Qt::AlignLeft);
+    m_infoTips = infoTips;
+    connect(infoTips, &QPushButton::clicked, this, [this] {
+        InfoTipsDialog dialog(this);
+        dialog.exec();
+    });
     connect(m_toolTipShareMedia, &QCheckBox::toggled, this, &GeneralViewSettingsPage::changed);
     topLayout->addRow(QString(), toolTipOptions);
     // The information panel uses the last box too, so it stays usable without tooltips
-    connect(m_showToolTips, &QCheckBox::toggled, this, [this](bool shown) {
+    connect(m_showToolTips, &QCheckBox::toggled, this, [this, infoTips](bool shown) {
         for (QCheckBox *view : m_toolTipViews) {
             view->setEnabled(shown);
         }
+        infoTips->setEnabled(shown);
     });
 #endif
 
@@ -296,6 +307,9 @@ void GeneralViewSettingsPage::loadSettings()
     m_toolTipShareMedia->setChecked(GeneralSettings::toolTipShareMedia());
     for (QCheckBox *view : m_toolTipViews) {
         view->setEnabled(m_showToolTips->isChecked());
+    }
+    if (m_infoTips) {
+        m_infoTips->setEnabled(m_showToolTips->isChecked());
     }
 #endif
     m_showSelectionToggle->setChecked(GeneralSettings::showSelectionToggle());

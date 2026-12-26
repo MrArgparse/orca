@@ -15,7 +15,6 @@
 #include <KLocalizedString>
 
 #include <QDateTime>
-#include <QFileInfo>
 
 MediaDetailsLabel::MediaDetailsLabel(QWidget *parent)
     : QLabel(parent)
@@ -60,6 +59,8 @@ void MediaDetailsLabel::setItem(const KFileItem &item)
     m_awaited = m_path;
     setText(i18nc("@info:status", "Reading media details…").toHtmlEscaped());
     QLabel::show();
+    m_modified = modified;
+    m_size = item.size();
     reader.request(m_path, modified, item.size());
     reader.prioritize({m_path}); // ahead of the columns: someone is looking
 }
@@ -71,8 +72,7 @@ void MediaDetailsLabel::slotReady(const QString &path)
     }
     m_awaited.clear();
     KFileMetaData::PropertyMultiMap properties;
-    const QFileInfo info(path);
-    if (MediaDetailsReader::instance().lookup(path, info.lastModified().toSecsSinceEpoch(), info.size(), properties)) {
+    if (MediaDetailsReader::instance().lookup(path, m_modified, m_size, properties)) {
         show(properties);
     } else {
         clear();

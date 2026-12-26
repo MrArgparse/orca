@@ -16,6 +16,7 @@ class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
+class QPushButton;
 class QRadioButton;
 
 /**
@@ -47,6 +48,7 @@ private:
     QCheckBox *m_showToolTips = nullptr;
     QCheckBox *m_toolTipViews[4] = {};
     QCheckBox *m_toolTipShareMedia = nullptr;
+    QPushButton *m_infoTips = nullptr;
 #endif
     QCheckBox *m_showSelectionToggle = nullptr;
     QCheckBox *m_renameInline = nullptr;

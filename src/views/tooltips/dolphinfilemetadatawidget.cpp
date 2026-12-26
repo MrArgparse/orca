@@ -2,149 +2,449 @@
  * SPDX-FileCopyrightText: 2010 Peter Penz <peter.penz19@gmail.com>
  * SPDX-FileCopyrightText: 2008 Fredrik Höglund <fredrik@kde.org>
  * SPDX-FileCopyrightText: 2012 Mark Gaiser <markg85@gmail.com>
+ * SPDX-FileCopyrightText: 2026 MrArgparse
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
 #include "dolphinfilemetadatawidget.h"
 
-#include "kitemviews/private/mediadetailslabel.h"
+#include "dolphin_generalsettings.h"
+#include "kitemviews/private/kbaloorolesprovider.h"
+#include "kitemviews/private/mediadetailsreader.h"
 
-#include <Baloo/FileMetaDataWidget>
-#include <KColorScheme>
-#include <KFileItem>
-#include <KSeparator>
-#include <KStringHandler>
+#include <KFileMetaData/UserMetaData>
+#include <KFormat>
+#include <KLocalizedString>
 
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
-#include <QStyleOptionFrame>
-#include <QStylePainter>
-#include <QTextDocument>
-#include <QTextLayout>
+#include <QPointer>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QThread>
 #include <QVBoxLayout>
+
+namespace
+{
+/** Breaks a long name or path into lines, after a space or punctuation where there is one. */
+QString wrapped(const QString &text)
+{
+    constexpr qsizetype Width = 60;
+    QString out;
+    qsizetype start = 0;
+    while (text.size() - start > Width) {
+        qsizetype end = start + Width;
+        for (qsizetype i = end; i > start + Width / 2; --i) {
+            if (QStringLiteral(" ._-/,").contains(text.at(i - 1))) {
+                end = i;
+                break;
+            }
+        }
+        out += text.mid(start, end - start) + QLatin1Char('\n');
+        start = end;
+    }
+    return out + text.mid(start);
+}
+}
 
 DolphinFileMetaDataWidget::DolphinFileMetaDataWidget(QWidget *parent)
     : QWidget(parent)
-    , m_preview(nullptr)
-    , m_name(nullptr)
-    , m_fileMetaDataWidget(nullptr)
+    , m_above(new QLabel(this))
+    , m_preview(new QLabel(this))
+    , m_below(new QLabel(this))
 {
-    // Create widget for file preview
-    m_preview = new QLabel(this);
-    m_preview->setAlignment(Qt::AlignTop);
+    auto layout = new QVBoxLayout(this);
+    for (QLabel *label : {m_above, m_preview, m_below}) {
+        label->setForegroundRole(QPalette::ToolTipText);
+        layout->addWidget(label);
+    }
+    for (QLabel *label : {m_above, m_below}) {
+        label->setTextFormat(Qt::RichText);
+    }
+    m_preview->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    layout->setSizeConstraint(QLayout::SetFixedSize);
 
-    // Create widget for file name
-    m_name = new QLabel(this);
-    m_name->setForegroundRole(QPalette::ToolTipText);
-    m_name->setTextFormat(Qt::PlainText);
-    m_name->setAlignment(Qt::AlignHCenter);
-
-    QFont font = m_name->font();
-    font.setBold(true);
-    m_name->setFont(font);
-
-    QFontMetrics fontMetrics(font);
-    m_name->setMaximumWidth(fontMetrics.averageCharWidth() * 40);
-
-    // Create widget for the meta data
-    m_fileMetaDataWidget = new Baloo::FileMetaDataWidget(this);
-    connect(m_fileMetaDataWidget, &Baloo::FileMetaDataWidget::metaDataRequestFinished, this, &DolphinFileMetaDataWidget::metaDataRequestFinished);
-    connect(m_fileMetaDataWidget, &Baloo::FileMetaDataWidget::urlActivated, this, &DolphinFileMetaDataWidget::urlActivated);
-    m_fileMetaDataWidget->setForegroundRole(QPalette::ToolTipText);
-    m_fileMetaDataWidget->setReadOnly(true);
-
-    m_mediaDetails = new MediaDetailsLabel(this);
-    m_mediaDetails->setForegroundRole(QPalette::ToolTipText);
-    connect(m_mediaDetails, &MediaDetailsLabel::changed, this, [this] {
-        // The tooltip may be on screen already
-        adjustSize();
-        if (isVisible()) {
-            window()->adjustSize();
+    m_patience.setSingleShot(true);
+    m_patience.setInterval(700);
+    connect(&m_patience, &QTimer::timeout, this, [this] {
+        if (!std::exchange(m_finished, true)) {
+            Q_EMIT metaDataRequestFinished(m_items);
         }
     });
-
-    QVBoxLayout *textLayout = new QVBoxLayout();
-    textLayout->addWidget(m_name);
-    textLayout->addWidget(new KSeparator());
-    textLayout->addWidget(m_fileMetaDataWidget);
-    textLayout->addWidget(m_mediaDetails);
-    textLayout->setAlignment(m_name, Qt::AlignCenter);
-    textLayout->setAlignment(m_fileMetaDataWidget, Qt::AlignLeft);
-    // Assure that the text-layout gets top-aligned by adding a stretch.
-    // Don't use textLayout->setAlignment(Qt::AlignTop) instead, as this does
-    // not work with the heightForWidth()-size-hint of m_fileMetaDataWidget
-    // (see bug #241608)
-    textLayout->addStretch();
-
-    QHBoxLayout *layout = new QHBoxLayout(this);
-    layout->addWidget(m_preview);
-    layout->addSpacing(layout->contentsMargins().left());
-    layout->addLayout(textLayout);
 }
 
 DolphinFileMetaDataWidget::~DolphinFileMetaDataWidget()
 {
+    forget();
 }
 
 void DolphinFileMetaDataWidget::setPreview(const QPixmap &pixmap)
 {
-    m_preview->setPixmap(pixmap);
+    // Kept even where the template shows none: the tooltip manager waits for it
+    QPixmap shown = pixmap;
+    const int edge = 256 * shown.devicePixelRatio();
+    if (shown.width() > edge || shown.height() > edge) {
+        shown = shown.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    m_preview->setPixmap(shown);
 }
 
 QPixmap DolphinFileMetaDataWidget::preview() const
 {
-    if (!m_preview->pixmap(Qt::ReturnByValue).isNull()) {
-        return m_preview->pixmap(Qt::ReturnByValue);
-    }
-
-    return QPixmap();
+    return m_preview->pixmap(Qt::ReturnByValue);
 }
 
 void DolphinFileMetaDataWidget::setName(const QString &name)
 {
-    QTextOption textOption;
-    textOption.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-
-    const QString processedName = Qt::mightBeRichText(name) ? name : KStringHandler::preProcessWrap(name);
-
-    QTextLayout textLayout(processedName);
-    textLayout.setFont(m_name->font());
-    textLayout.setTextOption(textOption);
-
-    QString wrappedText;
-    wrappedText.reserve(processedName.length());
-
-    // wrap the text to fit into the maximum width of m_name
-    textLayout.beginLayout();
-    QTextLine line = textLayout.createLine();
-    while (line.isValid()) {
-        line.setLineWidth(m_name->maximumWidth());
-        wrappedText += QStringView(processedName).mid(line.textStart(), line.textLength());
-
-        line = textLayout.createLine();
-        if (line.isValid()) {
-            wrappedText += QChar::LineSeparator;
-        }
-    }
-    textLayout.endLayout();
-
-    m_name->setText(wrappedText);
+    m_name = name;
 }
 
 QString DolphinFileMetaDataWidget::name() const
 {
-    return m_name->text();
-}
-
-void DolphinFileMetaDataWidget::setItems(const KFileItemList &items)
-{
-    m_fileMetaDataWidget->setItems(items);
-    m_mediaDetails->setItem(items.size() == 1 ? items.first() : KFileItem());
+    return m_name;
 }
 
 KFileItemList DolphinFileMetaDataWidget::items() const
 {
-    return m_fileMetaDataWidget->items();
+    return m_items;
+}
+
+QString DolphinFileMetaDataWidget::text() const
+{
+    return m_above->text() + m_below->text();
+}
+
+void DolphinFileMetaDataWidget::forget()
+{
+    ++m_generation;
+    m_patience.stop();
+    if (!m_awaitedMedia.isEmpty()) {
+        MediaDetailsReader::instance().cancel(std::exchange(m_awaitedMedia, QString()));
+    }
+    if (QProcess *probe = std::exchange(m_probe, nullptr)) {
+        drop(probe);
+    }
+    for (QProcess *process : std::exchange(m_commands, {})) {
+        drop(process);
+    }
+    m_pending = 0;
+    m_finished = true;
+}
+
+void DolphinFileMetaDataWidget::setItems(const KFileItemList &items)
+{
+    forget();
+    m_items = items;
+    m_values.clear();
+    if (items.isEmpty()) {
+        m_template.clear();
+        render();
+        return;
+    }
+    const KFileItem item = items.first();
+    m_template = InfoTip::expandStandard(InfoTip::typeOf(item).text, InfoTip::kindOf(item));
+    m_finished = false;
+    m_pending = 1; // held until everything has been started
+
+    const KFormat format;
+    auto date = [&format, &item](KFileItem::FileTimes which) {
+        const QDateTime time = item.time(which);
+        return time.isValid() ? format.formatRelativeDateTime(time, QLocale::LongFormat) : QString();
+    };
+    m_values.insert(QStringLiteral("name"), item.text());
+    const QString shownPath = item.localPath().isEmpty() ? item.url().toDisplayString() : item.localPath();
+    m_values.insert(QStringLiteral("path"), shownPath);
+    m_values.insert(QStringLiteral("folder"), QFileInfo(shownPath).path());
+    if (!item.isDir()) {
+        m_values.insert(QStringLiteral("extension"), QFileInfo(item.name()).suffix());
+    }
+    m_values.insert(QStringLiteral("type"), item.mimeComment());
+    if (!item.isDir()) {
+        m_values.insert(QStringLiteral("size"), format.formatByteSize(item.size()));
+    }
+    m_values.insert(QStringLiteral("modified"), date(KFileItem::ModificationTime));
+    m_values.insert(QStringLiteral("accessed"), date(KFileItem::AccessTime));
+    m_values.insert(QStringLiteral("created"), date(KFileItem::CreationTime));
+    m_values.insert(QStringLiteral("permissions"), item.permissionsString());
+
+    if (!item.localPath().isEmpty()) {
+        gatherInBackground();
+        readMedia();
+        readStreams();
+        runCommands();
+    }
+    render();
+    m_patience.start();
+    // Never from within this call, which the tooltip manager does not expect
+    QTimer::singleShot(0, this, [this, generation = m_generation] {
+        if (generation == m_generation) {
+            partFinished();
+        }
+    });
+}
+
+// What needs the disk and may hang with it: tags, and the number of items in a folder
+void DolphinFileMetaDataWidget::gatherInBackground()
+{
+    const KFileItem item = m_items.first();
+    const QString path = item.localPath();
+    const bool folder = item.isDir();
+    const int generation = m_generation;
+    ++m_pending;
+    QPointer<DolphinFileMetaDataWidget> self(this);
+    QThread *thread = QThread::create([self, path, folder, generation] {
+        QHash<QString, QString> found;
+        const KFileMetaData::UserMetaData data(path);
+        found.insert(QStringLiteral("tags"), data.tags().join(QLatin1String(", ")));
+        if (const int rating = data.rating(); rating > 0) {
+            found.insert(QStringLiteral("rating"), QString(rating / 2, QChar(0x2605)) + (rating % 2 ? QStringLiteral("½") : QString()));
+        }
+        found.insert(QStringLiteral("comment"), data.userComment());
+        if (folder) {
+            const int count = QDir(path).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size();
+            const int folders = QDir(path).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size();
+            found.insert(QStringLiteral("size"), i18ncp("@item:intable", "%1 item", "%1 items", count));
+            found.insert(QStringLiteral("foldercontents"),
+                         i18nc("@info folders, files",
+                               "%1, %2",
+                               i18ncp("@info", "%1 folder", "%1 folders", folders),
+                               i18ncp("@info", "%1 file", "%1 files", count - folders)));
+        }
+        QMetaObject::invokeMethod(qApp, [self, found, generation] {
+            if (self && generation == self->m_generation) {
+                self->m_values.insert(found);
+                self->render();
+                self->partFinished();
+            }
+        });
+    });
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->start();
+}
+
+void DolphinFileMetaDataWidget::readMedia()
+{
+    const KFileItem item = m_items.first();
+    static const QStringList media{
+        QStringLiteral("dimensions"),  QStringLiteral("duration"),   QStringLiteral("videocodec"), QStringLiteral("framerate"), QStringLiteral("aspectratio"),
+        QStringLiteral("pixelformat"), QStringLiteral("colorspace"), QStringLiteral("datetaken"),  QStringLiteral("bitrate"),   QStringLiteral("audiocodec"),
+        QStringLiteral("title"),       QStringLiteral("artist"),     QStringLiteral("album"),      QStringLiteral("genre"),     QStringLiteral("track"),
+        QStringLiteral("year"),        QStringLiteral("author"),     QStringLiteral("publisher"),  QStringLiteral("pages"),     QStringLiteral("cameramake"),
+        QStringLiteral("cameramodel"), QStringLiteral("aperture"),   QStringLiteral("exposure"),   QStringLiteral("iso"),       QStringLiteral("focallength")};
+    const bool wanted = std::any_of(media.cbegin(), media.cend(), [this](const QString &key) {
+        return m_template.contains(QLatin1Char('{') + key + QLatin1Char('}'));
+    });
+    if (!wanted || item.isDir() || item.mimetype().startsWith(QLatin1String("text/")) || (item.isSlow() && !GeneralSettings::toolTipShareMedia())) {
+        return;
+    }
+    const QString path = item.localPath();
+    const qint64 modified = item.time(KFileItem::ModificationTime).toSecsSinceEpoch();
+    MediaDetailsReader &reader = MediaDetailsReader::instance();
+    KFileMetaData::PropertyMultiMap properties;
+    if (reader.lookup(path, modified, item.size(), properties)) {
+        addMedia(properties);
+        return;
+    }
+    connect(&reader, &MediaDetailsReader::ready, this, &DolphinFileMetaDataWidget::slotMediaReady, Qt::UniqueConnection);
+    ++m_pending;
+    m_awaitedMedia = path;
+    reader.request(path, modified, item.size());
+    reader.prioritize({path}); // ahead of the columns: someone is looking
+}
+
+void DolphinFileMetaDataWidget::slotMediaReady(const QString &path)
+{
+    if (path != m_awaitedMedia) {
+        return;
+    }
+    m_awaitedMedia.clear();
+    const KFileItem item = m_items.first();
+    KFileMetaData::PropertyMultiMap properties;
+    if (MediaDetailsReader::instance().lookup(path, item.time(KFileItem::ModificationTime).toSecsSinceEpoch(), item.size(), properties)) {
+        addMedia(properties);
+        render();
+    }
+    partFinished();
+}
+
+void DolphinFileMetaDataWidget::addMedia(const KFileMetaData::PropertyMultiMap &properties)
+{
+    static const QHash<QByteArray, QString> keys{
+        {"dimensions", QStringLiteral("dimensions")},
+        {"duration", QStringLiteral("duration")},
+        {"videoCodec", QStringLiteral("videocodec")},
+        {"frameRate", QStringLiteral("framerate")},
+        {"aspectRatio", QStringLiteral("aspectratio")},
+        {"pixelFormat", QStringLiteral("pixelformat")},
+        {"colorSpace", QStringLiteral("colorspace")},
+        {"imageDateTime", QStringLiteral("datetaken")},
+        {"bitrate", QStringLiteral("bitrate")},
+        {"audioCodec", QStringLiteral("audiocodec")},
+        {"title", QStringLiteral("title")},
+        {"artist", QStringLiteral("artist")},
+        {"album", QStringLiteral("album")},
+        {"genre", QStringLiteral("genre")},
+        {"track", QStringLiteral("track")},
+        {"releaseYear", QStringLiteral("year")},
+        {"author", QStringLiteral("author")},
+        {"publisher", QStringLiteral("publisher")},
+        {"pageCount", QStringLiteral("pages")},
+    };
+    // What the camera wrote, which is not among the columns
+    auto camera = [this, &properties](KFileMetaData::Property::Property property, const QString &key, const QString &format) {
+        const QVariant value = properties.value(property);
+        QString text = value.userType() == QMetaType::Double ? QLocale().toString(value.toDouble(), 'g', 4) : value.toString();
+        if (!text.isEmpty()) {
+            m_values.insert(key, format.isEmpty() ? text : format.arg(text));
+        }
+    };
+    camera(KFileMetaData::Property::Manufacturer, QStringLiteral("cameramake"), QString());
+    camera(KFileMetaData::Property::Model, QStringLiteral("cameramodel"), QString());
+    camera(KFileMetaData::Property::PhotoFNumber, QStringLiteral("aperture"), QStringLiteral("f/%1"));
+    camera(KFileMetaData::Property::PhotoExposureTime, QStringLiteral("exposure"), QStringLiteral("%1 s"));
+    camera(KFileMetaData::Property::PhotoISOSpeedRatings, QStringLiteral("iso"), QString());
+    camera(KFileMetaData::Property::PhotoFocalLength, QStringLiteral("focallength"), QStringLiteral("%1 mm"));
+
+    QSet<QByteArray> roles(keys.keyBegin(), keys.keyEnd());
+    roles << "width" << "height";
+    const auto values = KBalooRolesProvider::instance().roleValues(properties, m_items.first().localPath(), roles);
+    for (const auto &[role, value] : values) {
+        const QString key = keys.value(role);
+        if (role == "dimensions") {
+            const QSize size = value.toSize();
+            if (!size.isEmpty()) {
+                m_values.insert(key, QStringLiteral("%1 × %2").arg(size.width()).arg(size.height()));
+            }
+        } else if (!key.isEmpty()) {
+            m_values.insert(key, value.toString());
+        }
+    }
+}
+
+// Languages, channels and sample rate are not among what KDE's readers give: ffprobe has them
+void DolphinFileMetaDataWidget::readStreams()
+{
+    const KFileItem item = m_items.first();
+    const bool wanted = m_template.contains(QLatin1String("{audiolanguages}")) || m_template.contains(QLatin1String("{audiochannels}"))
+        || m_template.contains(QLatin1String("{samplerate}"));
+    const bool audible = item.mimetype().startsWith(QLatin1String("video/")) || item.mimetype().startsWith(QLatin1String("audio/"));
+    const QString ffprobe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (!wanted || !audible || ffprobe.isEmpty() || (item.isSlow() && !GeneralSettings::toolTipShareMedia())) {
+        return;
+    }
+    ++m_pending;
+    m_probe = new QProcess(this);
+    connect(m_probe, &QProcess::finished, this, [this] {
+        QProcess *probe = std::exchange(m_probe, nullptr);
+        const auto streams = QJsonDocument::fromJson(probe->readAllStandardOutput()).object().value(QLatin1String("streams")).toArray();
+        probe->deleteLater();
+        QStringList languages;
+        QStringList channels;
+        QStringList rates;
+        for (const auto &value : streams) {
+            const QJsonObject stream = value.toObject();
+            const QString language = stream.value(QLatin1String("tags")).toObject().value(QLatin1String("language")).toString();
+            if (!language.isEmpty() && language != QLatin1String("und")) {
+                languages << language;
+            }
+            if (const int count = stream.value(QLatin1String("channels")).toInt(); count > 0) {
+                channels << QString::number(count);
+            }
+            if (const int rate = stream.value(QLatin1String("sample_rate")).toString().toInt(); rate > 0) {
+                rates << i18nc("@info sample rate", "%1 kHz", QLocale().toString(rate / 1000.0, 'g', 4));
+            }
+        }
+        channels.removeDuplicates();
+        rates.removeDuplicates();
+        m_values.insert(QStringLiteral("audiolanguages"), languages.join(QLatin1String(", ")));
+        m_values.insert(QStringLiteral("audiochannels"), channels.join(QLatin1String(", ")));
+        m_values.insert(QStringLiteral("samplerate"), rates.join(QLatin1String(", ")));
+        render();
+        partFinished();
+    });
+    m_probe->start(ffprobe,
+                   {QStringLiteral("-v"),
+                    QStringLiteral("quiet"),
+                    QStringLiteral("-of"),
+                    QStringLiteral("json"),
+                    QStringLiteral("-select_streams"),
+                    QStringLiteral("a"),
+                    QStringLiteral("-show_entries"),
+                    QStringLiteral("stream=channels,sample_rate:stream_tags=language"),
+                    QStringLiteral("file:") + item.localPath()});
+}
+
+// The user's own commands, with the file as $1. Its name is never put into the script itself.
+void DolphinFileMetaDataWidget::runCommands()
+{
+    const QString path = m_items.first().localPath();
+    const QStringList commands = InfoTip::commands(m_template);
+    for (const QString &command : commands) {
+        auto process = new QProcess(this);
+        m_commands.append(process);
+        ++m_pending;
+        process->setStandardErrorFile(QProcess::nullDevice());
+        process->setWorkingDirectory(QFileInfo(path).path());
+        connect(process, &QProcess::finished, this, [this, process, command] {
+            const QString output = QString::fromLocal8Bit(process->read(4000)).trimmed();
+            m_values.insert(QLatin1String("command:") + command, output.section(QLatin1Char('\n'), 0, 9));
+            m_commands.removeOne(process);
+            process->deleteLater();
+            render();
+            partFinished();
+        });
+        QTimer::singleShot(30000, process, &QProcess::kill); // checksums and folder sizes take a while
+        process->start(QStringLiteral("bash"), {QStringLiteral("-c"), command, QStringLiteral("orca"), path});
+    }
+}
+
+/** Lets a program end by itself: one stuck on a share must not be waited for. */
+void DolphinFileMetaDataWidget::drop(QProcess *process)
+{
+    process->disconnect(this);
+    process->setParent(nullptr);
+    connect(process, &QProcess::finished, process, &QObject::deleteLater);
+    process->kill();
+    if (process->state() == QProcess::NotRunning) {
+        process->deleteLater();
+    }
+}
+
+void DolphinFileMetaDataWidget::render()
+{
+    QHash<QString, QString> values = m_values;
+    for (const char *key : {"name", "path", "folder", "tags", "comment"}) {
+        const auto it = values.find(QLatin1String(key));
+        if (it != values.end()) {
+            *it = wrapped(*it);
+        }
+    }
+    const qsizetype at = m_template.indexOf(QLatin1String("{thumbnail}"));
+    const QString above = InfoTip::render(at < 0 ? m_template : m_template.left(at), values);
+    const QString below = at < 0 ? QString() : InfoTip::render(m_template.mid(at + 11), values);
+    m_above->setText(above);
+    m_above->setVisible(!above.isEmpty());
+    m_preview->setVisible(at >= 0);
+    m_below->setText(below);
+    m_below->setVisible(!below.isEmpty());
+}
+
+void DolphinFileMetaDataWidget::partFinished()
+{
+    adjustSize();
+    if (isVisible()) {
+        window()->adjustSize();
+    }
+    if (--m_pending <= 0 && !std::exchange(m_finished, true)) {
+        m_patience.stop();
+        Q_EMIT metaDataRequestFinished(m_items);
+    }
 }
 
 #include "moc_dolphinfilemetadatawidget.cpp"

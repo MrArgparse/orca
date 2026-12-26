@@ -6,6 +6,7 @@
  */
 
 #include "dolphinview.h"
+#include "tooltips/infotip.h"
 
 #include "kitemviews/private/kfileitemclipboard.h"
 
@@ -1648,7 +1649,7 @@ bool DolphinView::toolTipsWanted() const
 
 void DolphinView::showHoveredItem(KItemListContainer *container, const KFileItem &item, int index)
 {
-    if (toolTipsWanted() && !m_dragging) {
+    if (toolTipsWanted() && !m_dragging && !item.isNull() && !InfoTip::typeOf(item).off) {
         QRectF itemRect = container->controller()->view()->itemContextRect(index);
         const QPoint pos = container->mapToGlobal(itemRect.topLeft().toPoint());
         itemRect.moveTo(pos);

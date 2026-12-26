@@ -84,7 +84,15 @@ The files on screen are read first and the columns fill in as they go. What was 
 
 Tick **Configure Orca → View → General → Show item information on hover**, then choose which of the Icons, Compact, Details and Columns views show it. All four are ticked to begin with.
 
-KDE leaves out media details for files on network shares. Tick **Include media details for files on network shares** to have Orca read them itself, for the tooltip and the Information panel (F11). It is off by default. Those rows always include everything found, whatever you have hidden in the panel's settings.
+**Customize Info Tips…** on the same page sets what the tooltip says. There is a layout for all files, and one each for folders, videos, music, images, documents, archives and programs. **New** and **Duplicate** make a type of your own for the extensions you give it (say `cr2 nef`), which wins over the built-in group. A type can also have no tooltip at all.
+
+A layout is plain text. **Insert Field** adds things like `{size}`, `{duration}` or `{dimensions}`, plus checksums, folder size and command output. Two or more spaces start a new column. A line whose fields are all empty is left out. Select some text and use **Bold**, **Italic**, **Underline**, **Bigger**, **Smaller** or **Color…** to style it. **Reset** brings back one built-in layout, **Restore Defaults** all of them; your own types stay.
+
+`{command:...}` puts the output of a bash command in the tooltip, with the file as `"$1"`. It runs again on every hover, for every file of that type, is stopped after 30 seconds, and only its first 10 lines are shown. Checksums and folder size work this way too, so on big files or slow shares they take a while.
+
+The layouts are used the same way for local files and network shares. The one difference is media details (duration, codecs, dimensions and so on): tick **Include media details for files on network shares** to have them read there. It is off by default.
+
+The Information panel (F11) doesn't use these layouts. It is still KDE's, with the media details added for shares when that box is ticked.
 
 ### Copying and moving
 

@@ -37,4 +37,6 @@ private:
     void show(const KFileMetaData::PropertyMultiMap &properties);
     QString m_awaited;
     QString m_path;
+    qint64 m_modified = 0;
+    qint64 m_size = 0;
 };
