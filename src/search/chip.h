@@ -39,6 +39,12 @@ class ChipBase : public QWidget, public UpdatableStateInterface
 public:
     ChipBase(std::shared_ptr<const DolphinQuery> dolphinQuery, QWidget *parent = nullptr);
 
+    /** Whether there is something to remove, for a chip which stays without a filter. */
+    void setRemovable(bool removable)
+    {
+        m_removeButton->setVisible(removable);
+    }
+
 Q_SIGNALS:
     /** Is emitted whenever settings have changed and a new search might be necessary. */
     void configurationChanged(const Search::DolphinQuery &dolphinQuery);

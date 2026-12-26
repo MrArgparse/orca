@@ -53,7 +53,7 @@ Ctrl+F has three buttons under the search box:
 
 Orca keeps its own list of the file names in the added folders, so searching them shows results as you type, without Baloo. Anywhere else the folders are read while you search.
 
-- The **Filter** button has Match case, Match whole words, Match path, Regular expression, a file type and a date. It works the same with all three buttons. Words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path.
+- The **Filter** button has Match case, Match whole words, Match path, Regular expression and a date. The file type is the drop-down under the search box. Both work the same with all three buttons. Words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path.
 - The lists are saved between runs. **Scan when Orca starts** can be turned off per folder; changes made while Orca was closed then show up at the next rescan.
 - While Orca is running, added folders with **Monitor for changes** on pick up changes made on this computer, by any program.
 - On network shares, changes made from other computers are only found by rescanning. An added share can be rescanned every so often.

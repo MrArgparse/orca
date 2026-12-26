@@ -15,7 +15,6 @@
 #include "instant/fileindex.h"
 #include "instant/instantsearch.h"
 #include "selectors/dateselector.h"
-#include "selectors/filetypeselector.h"
 #include "selectors/minimumratingselector.h"
 #include "selectors/tagsselector.h"
 
@@ -143,11 +142,6 @@ QWidget *Popup::init()
     }
     selectorsLayout->addSpacing(Dolphin::VERTICAL_SPACER_HEIGHT);
 
-    selectorsLayout->addWidget(new QLabel{i18nc("@title:group for filtering files based on their type", "File Type:"), containerWidget});
-    m_typeSelector = new FileTypeSelector{m_searchConfiguration, containerWidget};
-    connect(m_typeSelector, &FileTypeSelector::configurationChanged, this, &Popup::configurationChanged);
-    selectorsLayout->addWidget(m_typeSelector);
-
     selectorsLayout->addWidget(new QLabel{i18nc("@title:group for filtering files by modified date", "Modified since:"), containerWidget});
     m_dateSelector = new DateSelector{m_searchConfiguration, containerWidget};
     connect(m_dateSelector, &DateSelector::configurationChanged, this, &Popup::configurationChanged);
@@ -181,7 +175,6 @@ void Popup::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
         checkBox->setVisible(!isContents);
     }
     if (fromList) {
-        m_typeSelector->updateStateToMatch(dolphinQuery);
         m_dateSelector->updateStateToMatch(dolphinQuery);
         for (QCheckBox *checkBox : std::as_const(m_matchCheckBoxes)) {
             checkBox->setChecked(dolphinQuery->matchOptions() & checkBox->property("matchOption").toUInt());
