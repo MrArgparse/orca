@@ -91,6 +91,7 @@ private:
         bool locked = false;
         qint64 accessed = 0; // when the tab was last used
         QUrl back{}; // the folder its search was started from
+        bool keepsSearch = false; // locked while it showed search results, which closing the search box then leaves
     };
     struct Side {
         QList<Tab> tabs;

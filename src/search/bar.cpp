@@ -303,7 +303,11 @@ void Bar::setVisible(bool visible, Animated animated, HideBehavior hideBehavior)
         }
         m_history->popup()->hide();
         m_startSearchTimer->stop();
-        if (hideBehavior == HideBehavior::RestoreUrl) {
+        // A tab locked on search results stays on them
+        if (hideBehavior == HideBehavior::RestoreUrl && !(parentWidget() && parentWidget()->property("orcaKeepsSearch").toBool())) {
+            if (parentWidget()) {
+                parentWidget()->setProperty("orcaSearchLeftTo", m_searchConfiguration->searchPath());
+            }
             Q_EMIT urlChangeRequested(m_searchConfiguration->searchPath());
         }
         if (isAncestorOf(QApplication::focusWidget())) {
@@ -635,6 +639,9 @@ void Bar::commitCurrentConfiguration()
     // We return early and avoid searching when the user has not given any information we can search for. They might for example have deleted the search term.
     // In that case we want to show the files of the normal location again.
     if (!isSearchConfigured()) {
+        if (parentWidget()) {
+            parentWidget()->setProperty("orcaSearchLeftTo", m_searchConfiguration->searchPath());
+        }
         Q_EMIT urlChangeRequested(m_searchConfiguration->searchPath());
         return;
     }

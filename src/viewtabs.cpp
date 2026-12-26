@@ -495,7 +495,8 @@ QJsonObject ViewTabs::toJson(const Tab &tab)
             {QStringLiteral("pinned"), tab.pinned},
             {QStringLiteral("locked"), tab.locked},
             {QStringLiteral("accessed"), tab.accessed},
-            {QStringLiteral("back"), tab.back.toString()}};
+            {QStringLiteral("back"), tab.back.toString()},
+            {QStringLiteral("keeps"), tab.keepsSearch}};
 }
 
 ViewTabs::Tab ViewTabs::fromJson(const QJsonObject &object)
@@ -509,6 +510,8 @@ ViewTabs::Tab ViewTabs::fromJson(const QJsonObject &object)
     tab.locked = object.value(QLatin1String("locked")).toBool();
     tab.accessed = object.value(QLatin1String("accessed")).toInteger();
     tab.back = QUrl(object.value(QLatin1String("back")).toString());
+    // Tabs saved before this was noted: one locked on results counts as locked while showing them
+    tab.keepsSearch = object.contains(QLatin1String("keeps")) ? object.value(QLatin1String("keeps")).toBool() : tab.locked && isSearch(tab.url);
     return tab;
 }
 
@@ -768,8 +771,12 @@ void ViewTabs::update(int side)
         if (searching && !wasSearching) {
             tab.back = previous;
         }
-        const bool leftSearch =
-            !searching && wasSearching && (sameFolder(url, tab.back) || sameFolder(url, Search::DolphinQuery(previous, QUrl()).searchPath()));
+        // The search box says where it went when its text was erased or it was closed. An index
+        // search or one everywhere has no folder in its address to compare with.
+        const bool leftSearch = !searching && wasSearching
+            && (sameFolder(url, view->property("orcaSearchLeftTo").toUrl()) || sameFolder(url, tab.back)
+                || sameFolder(url, Search::DolphinQuery(previous, QUrl()).searchPath()));
+        view->setProperty("orcaSearchLeftTo", QVariant());
         if (leftSearch && tab.locked && tab.back.isValid() && !sameFolder(url, tab.back)) {
             // a saved search of another place: the locked tab returns to its own
             tab.url = tab.back;
@@ -791,6 +798,11 @@ void ViewTabs::update(int side)
             });
         }
     }
+
+    // Read by the search box when it is closed
+    Tab &shown = s.tabs[s.current];
+    shown.keepsSearch = shown.keepsSearch && shown.locked && isSearch(shown.url);
+    view->setProperty("orcaKeepsSearch", shown.keepsSearch);
 
     if (!s.panel || s.vertical != vertical || s.panel->parentWidget() != view
         || (vertical && (m_host.searchBox() != bool(s.search) || m_host.panelHeaders() != bool(s.header)))) {
@@ -1782,6 +1794,7 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
             }
             if (chosen == lock) {
                 tab.locked = !allLocked;
+                tab.keepsSearch = tab.locked && isSearch(tab.url);
             } else {
                 tab.color = chosen->data().toString();
             }
