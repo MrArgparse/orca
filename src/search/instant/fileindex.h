@@ -85,7 +85,8 @@ public:
      * Appends to @p matches the entries from number @p from onwards whose name
      * matches all words of @p query. A word containing * or ? is a wildcard
      * pattern for the whole name, and a word containing / is matched against the
-     * whole path.
+     * whole path. "a|b" matches either word, "!a" leaves out what matches, and
+     * quotes keep spaces, |, !, * and ? as they are.
      * @p options is a combination of MatchOption flags. Without MatchCase, upper
      * and lower case are treated alike.
      *

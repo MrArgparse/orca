@@ -370,6 +370,10 @@ void DolphinContextMenu::addItemContextMenu()
         m_mainWindow->customActions()->addToMenu(this, m_selectedItems);
     }
 
+    // Removing has a place of its own, away from what is clicked often
+    addSeparator();
+    insertRemoveActions(selectedItemsProps);
+
     // insert 'Properties...' entry
     addSeparator();
     QAction *propertiesAction = m_mainWindow->actionCollection()->action(QStringLiteral("properties"));
@@ -485,7 +489,10 @@ void DolphinContextMenu::insertDefaultItemActions(const KFileItemListProperties 
     }
 
     addSeparator();
+}
 
+void DolphinContextMenu::insertRemoveActions(const KFileItemListProperties &properties)
+{
     // Insert 'Move to Trash' and/or 'Delete'
     const bool showDeleteAction = (KSharedConfig::openConfig()->group(QStringLiteral("KDE")).readEntry("ShowDeleteCommand", false) || !properties.isLocal());
     const bool showMoveToTrashAction = (properties.isLocal() && properties.supportsMoving());

@@ -73,6 +73,8 @@ private:
     void addSearchViewportContextMenu();
 
     void insertDefaultItemActions(const KFileItemListProperties &);
+    /** Adds 'Move to Trash' and/or 'Delete'. */
+    void insertRemoveActions(const KFileItemListProperties &properties);
 
     bool placeExists(const QUrl &url) const;
 

@@ -5,6 +5,8 @@
 
 #include "operationswindow.h"
 
+#include "orcadate.h"
+
 #include <KLocalizedString>
 #include <KMessageBox>
 
@@ -78,8 +80,9 @@ void OperationsWindow::fill()
         auto row = new QTreeWidgetItem(m_list);
         const QLocale locale;
         row->setText(0,
-                     operation.time.date() == today ? locale.toString(operation.time.time(), QLocale::ShortFormat)
-                                                    : locale.toString(operation.time, QLocale::ShortFormat));
+                     OrcaDate::chosen()                   ? OrcaDate::iso(operation.time)
+                         : operation.time.date() == today ? locale.toString(operation.time.time(), QLocale::ShortFormat)
+                                                          : locale.toString(operation.time, QLocale::ShortFormat));
         row->setIcon(1, QIcon::fromTheme(QLatin1String(icons[operation.type])));
         row->setText(1, operation.title());
         row->setText(2, operation.where());

@@ -10,6 +10,7 @@
 #include "kitemlistview.h"
 
 #include "dolphin_contentdisplaysettings.h"
+#include "orcadate.h"
 
 #include <KFormat>
 #include <KLocalizedString>
@@ -54,6 +55,9 @@ QString KFileItemListWidgetInformant::roleText(const QByteArray &role, const Sma
     // use a hash + switch for a linear runtime.
 
     auto formatDate = [formatter, local, forUsageAs](const QDateTime &time) {
+        if (OrcaDate::chosen()) {
+            return OrcaDate::iso(time);
+        }
         if (ContentDisplaySettings::useShortRelativeDates()) {
             return formatter.formatRelativeDateTime(time,
                                                     forUsageAs == KStandardItemListWidgetInformant::ForUsageAs::DisplayedText ? QLocale::ShortFormat

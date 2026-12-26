@@ -399,6 +399,57 @@ bool containsWord(const char *text, const std::string &word)
     }
     return false;
 }
+
+struct Term {
+    std::string text; // what was typed, without the quotes and the !
+    std::string pattern; // the same for fnmatch(), with what was quoted taken literally
+    bool isPattern = false; // has a * or ? outside of quotes
+    bool negated = false;
+};
+
+/**
+ * Splits what was typed: spaces separate words which all have to match, "|" offers one word or
+ * another and binds tighter than a space, "!" in front of a word leaves matches out, and quotes
+ * keep spaces and these signs as they are.
+ */
+std::vector<std::vector<Term>> parseTerms(const std::string &query)
+{
+    std::vector<std::vector<Term>> groups;
+    Term term;
+    bool quoted = false;
+    bool either = false; // a | came since the last word
+    auto finish = [&] {
+        if (!term.text.empty()) {
+            if (!either || groups.empty()) {
+                groups.emplace_back();
+            }
+            groups.back().push_back(std::move(term));
+            either = false;
+        }
+        term = Term();
+    };
+    for (const char c : query) {
+        if (c == '"') {
+            quoted = !quoted;
+        } else if (!quoted && c == ' ') {
+            finish();
+        } else if (!quoted && c == '|') {
+            finish();
+            either = true;
+        } else if (!quoted && c == '!' && term.text.empty() && !term.negated) {
+            term.negated = true;
+        } else {
+            term.text += c;
+            if (quoted && (c == '*' || c == '?' || c == '[' || c == '\\')) {
+                term.pattern += '\\';
+            }
+            term.pattern += c;
+            term.isPattern = term.isPattern || (!quoted && (c == '*' || c == '?'));
+        }
+    }
+    finish();
+    return groups;
+}
 } // namespace
 
 size_t
@@ -413,8 +464,9 @@ FileIndex::search(const std::string &query, bool includeHidden, size_t from, siz
         std::string text;
         bool isPath;
         bool isPattern;
+        bool negated;
     };
-    std::vector<Word> words;
+    std::vector<std::vector<Word>> words; // every group has to match, with any one of its words
     std::string first; // a part of the name every match has, to look for quickly
     QRegularExpression expression;
     const bool pathRegex = regex && ((options & MatchPath) || query.find('/') != std::string::npos);
@@ -427,16 +479,12 @@ FileIndex::search(const std::string &query, bool includeHidden, size_t from, siz
             return size();
         }
     } else {
-        for (size_t start = 0; start < query.size();) {
-            size_t end = query.find(' ', start);
-            if (end == std::string::npos) {
-                end = query.size();
-            }
-            if (end > start) {
-                std::string word = query.substr(start, end - start);
-                const bool isPath = (options & MatchPath) || word.find('/') != std::string::npos;
-                const bool isPattern = word.find_first_of("*?") != std::string::npos;
-                if (!isPath && !isPattern) {
+        for (const std::vector<Term> &group : parseTerms(query)) {
+            std::vector<Word> any;
+            for (const Term &term : group) {
+                std::string word = term.isPattern ? term.pattern : term.text;
+                const bool isPath = (options & MatchPath) || term.text.find('/') != std::string::npos;
+                if (group.size() == 1 && !term.negated && !isPath && !term.isPattern) {
                     const std::string folded = fold(word);
                     if (folded.size() > first.size()) {
                         first = folded;
@@ -445,12 +493,12 @@ FileIndex::search(const std::string &query, bool includeHidden, size_t from, siz
                 if (!caseSensitive) {
                     word = fold(word);
                 }
-                if (isPath && isPattern && word.front() != '/' && word.front() != '*') {
+                if (isPath && term.isPattern && word.front() != '/' && word.front() != '*') {
                     word.insert(word.begin(), '*');
                 }
-                words.push_back({std::move(word), isPath, isPattern});
+                any.push_back({std::move(word), isPath, term.isPattern, term.negated});
             }
-            start = end + 1;
+            words.push_back(std::move(any));
         }
     }
 
@@ -483,19 +531,20 @@ FileIndex::search(const std::string &query, bool includeHidden, size_t from, siz
             return expression.match(pathRegex ? QString::fromStdString(wholePath(entry, name)) : QString::fromUtf8(name)).hasMatch();
         }
         const char *name = caseSensitive ? m_names.data() + entry.name : m_folded.data() + entry.folded;
-        for (const Word &word : words) {
+        auto has = [&](const Word &word) {
             std::string path;
             if (word.isPath) {
                 path = wholePath(entry, name);
             }
             const char *subject = word.isPath ? path.c_str() : name;
-            if (word.isPattern   ? fnmatch(word.text.c_str(), subject, 0) != 0
-                    : wholeWords ? !containsWord(subject, word.text)
-                                 : !strstr(subject, word.text.c_str())) {
-                return false;
-            }
-        }
-        return true;
+            const bool found = word.isPattern ? fnmatch(word.text.c_str(), subject, 0) == 0
+                : wholeWords                  ? containsWord(subject, word.text)
+                                              : strstr(subject, word.text.c_str()) != nullptr;
+            return found != word.negated;
+        };
+        return std::all_of(words.begin(), words.end(), [&](const std::vector<Word> &any) {
+            return std::any_of(any.begin(), any.end(), has);
+        });
     };
 
     auto accept = [&](size_t index) {

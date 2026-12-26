@@ -476,6 +476,9 @@ public Q_SLOTS:
      */
     void renameSelectedItems();
 
+    /** The window which renames by rules; F2 opens it when several items are selected. */
+    void advancedRename();
+
     /**
      * Moves all selected items to the trash.
      */
@@ -1208,6 +1211,7 @@ private:
     friend class DolphinViewTest; // Calls the protected setViewMode()
     friend class DolphinPart; // Accesses m_model
     friend class DolphinViewContainer; // Calls the protected setViewMode()
+    void followRenamed(const KFileItemList &items, const QList<QUrl> &urls);
     void updateSelectionState();
 };
 

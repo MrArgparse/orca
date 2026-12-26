@@ -7,6 +7,8 @@
 
 #include "dolphinview.h"
 
+#include "renaming/batchrenamedialog.h"
+
 #include "operations/operationslog.h"
 #include "tooltips/infotip.h"
 
@@ -961,7 +963,12 @@ void DolphinView::renameSelectedItems()
         return;
     }
 
-    if (items.count() == 1 && GeneralSettings::renameInline()) {
+    if (items.count() > 1) {
+        advancedRename();
+        return;
+    }
+
+    if (GeneralSettings::renameInline()) {
         DolphinItemListView *view = activeItemListView();
         const int index = activeModel()->index(items.first());
 
@@ -986,22 +993,7 @@ void DolphinView::renameSelectedItems()
             if (items.count() > 1) {
                 OperationsLog::instance().addRenamed(items.urlList(), urls);
             }
-            // The model may have already been updated, so it's possible that we don't find the old items.
-            KFileItemModel *model = activeModel();
-            for (int i = 0; i < items.count(); ++i) {
-                const int index = model->index(items[i]);
-                if (index >= 0) {
-                    SmallHash data;
-                    data.insert("text", urls[i].fileName());
-                    model->setData(index, data);
-                }
-            }
-
-            forceUrlsSelection(urls.first(), urls);
-            updateSelectionState();
-
-            // The renamed items are re-sorted but stay selected, so scroll to keep the first in view.
-            scrollToItemOnceResorted(urls.first());
+            followRenamed(items, urls);
         });
         connect(dialog, &KIO::RenameFileDialog::error, this, [this](KJob *job) {
             KMessageBox::error(this, job->errorString());
@@ -1014,6 +1006,54 @@ void DolphinView::renameSelectedItems()
     // will notify the view about changed items (which might result in
     // a changed sorting).
     m_assureVisibleCurrentIndex = true;
+}
+
+void DolphinView::advancedRename()
+{
+    const KFileItemList items = selectedItems();
+    if (items.isEmpty()) {
+        return;
+    }
+    // In the order of the view, which numbering follows
+    KFileItemList sorted = items;
+    std::sort(sorted.begin(), sorted.end(), [this](const KFileItem &a, const KFileItem &b) {
+        return activeModel()->index(a) < activeModel()->index(b);
+    });
+    hideToolTip();
+    auto dialog = new BatchRenameDialog(sorted, this);
+    connect(dialog, &BatchRenameDialog::renamed, this, [this, sorted](const QList<QUrl> &from, const QList<QUrl> &to) {
+        OperationsLog::instance().addRenamed(from, to);
+        KFileItemList done;
+        for (const QUrl &url : from) {
+            const auto it = std::find_if(sorted.cbegin(), sorted.cend(), [&url](const KFileItem &item) {
+                return item.url() == url;
+            });
+            done.append(it == sorted.cend() ? KFileItem(url) : *it);
+        }
+        followRenamed(done, to);
+    });
+    dialog->open();
+    m_assureVisibleCurrentIndex = true;
+}
+
+void DolphinView::followRenamed(const KFileItemList &items, const QList<QUrl> &urls)
+{
+    // The model may have already been updated, so it's possible that we don't find the old items.
+    KFileItemModel *model = activeModel();
+    for (int i = 0; i < items.count(); ++i) {
+        const int index = model->index(items[i]);
+        if (index >= 0) {
+            SmallHash data;
+            data.insert("text", urls[i].fileName());
+            model->setData(index, data);
+        }
+    }
+
+    forceUrlsSelection(urls.first(), urls);
+    updateSelectionState();
+
+    // The renamed items are re-sorted but stay selected, so scroll to keep the first in view.
+    scrollToItemOnceResorted(urls.first());
 }
 
 void DolphinView::trashSelectedItems()

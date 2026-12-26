@@ -6,6 +6,8 @@
 
 #include "searchhistory.h"
 
+#include "orcadate.h"
+
 #include <KLocalizedString>
 
 #include <QDialogButtonBox>
@@ -127,7 +129,10 @@ void HistoryDialog::fill()
         if (!entry.term.contains(m_filter->text(), Qt::CaseInsensitive)) {
             continue;
         }
-        auto item = new HistoryItem(m_list, {entry.term, locale().toString(entry.count), locale().toString(entry.lastUsed, QLocale::ShortFormat)});
+        auto item = new HistoryItem(m_list,
+                                    {entry.term,
+                                     locale().toString(entry.count),
+                                     OrcaDate::chosen() ? OrcaDate::iso(entry.lastUsed) : locale().toString(entry.lastUsed, QLocale::ShortFormat)});
         item->setData(0, Qt::UserRole, entry.term);
         item->setData(1, Qt::UserRole, entry.count);
         item->setData(2, Qt::UserRole, entry.lastUsed.toSecsSinceEpoch());

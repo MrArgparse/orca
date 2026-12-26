@@ -9,6 +9,8 @@
 #include "search/instant/instantsearch.h"
 #include "search/searchhistory.h"
 
+#include "orcadate.h"
+
 #include <KLocalization>
 #include <KLocalizedString>
 #include <KMessageBox>
@@ -402,11 +404,13 @@ void SearchSettingsPage::updateCounts()
         }
         m_table->topLevelItem(row)->setText(2, text);
         if (row == m_table->indexOfTopLevelItem(m_table->currentItem())) {
-            m_lastScan->setText(status.scanning            ? i18nc("@info", "Scanning now")
-                                    : status.lastScan == 0 ? i18nc("@info", "Not scanned yet")
-                                                           : i18nc("@info %1 is date and time",
-                                                                   "Last scanned: %1",
-                                                                   locale().toString(QDateTime::fromSecsSinceEpoch(status.lastScan), QLocale::ShortFormat)));
+            m_lastScan->setText(status.scanning ? i18nc("@info", "Scanning now")
+                                    : status.lastScan == 0
+                                    ? i18nc("@info", "Not scanned yet")
+                                    : i18nc("@info %1 is date and time",
+                                            "Last scanned: %1",
+                                            OrcaDate::chosen() ? OrcaDate::iso(QDateTime::fromSecsSinceEpoch(status.lastScan))
+                                                               : locale().toString(QDateTime::fromSecsSinceEpoch(status.lastScan), QLocale::ShortFormat)));
         }
     }
 }

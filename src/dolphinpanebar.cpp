@@ -156,6 +156,7 @@ QStringList DolphinPaneBar::availableItems()
             QStringLiteral("view_settings"),
             QStringLiteral("create_dir"),
             QStringLiteral("calculate_folder_sizes"),
+            KStandardAction::name(KStandardAction::RenameFile),
             QStringLiteral("edit_cut"),
             QStringLiteral("edit_copy"),
             QStringLiteral("edit_paste"),

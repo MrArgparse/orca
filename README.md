@@ -57,7 +57,7 @@ Ctrl+F has three buttons under the search box:
 
 Orca keeps its own list of the file names in the added folders, so searching them shows results as you type, without Baloo. Anywhere else the folders are read while you search.
 
-- The **Filter** button has Match case, Match whole words, Match path, Regular expression and a date. The file type is the drop-down under the search box. Both work the same with all three buttons. Words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path.
+- The **Filter** button has Match case, Match whole words, Match path, Regular expression and a date. The file type is the drop-down under the search box. Both work the same with all three buttons. Words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path. `a|b` finds either word, `!720p` leaves out what matches, and quotes keep spaces, `|`, `!`, `*` and `?` as they are, as in `"My Videos/kira"`. A regular expression is taken as written.
 - The lists are saved between runs. **Scan when Orca starts** can be turned off per folder; changes made while Orca was closed then show up at the next rescan.
 - While Orca is running, added folders with **Monitor for changes** on pick up changes made on this computer, by any program.
 - On network shares, changes made from other computers are only found by rescanning. An added share can be rescanned every so often.
@@ -71,6 +71,8 @@ Two things are off until you turn them on, under **Configure Orca → Search**, 
 - **Remembering the file type filter**, one choice for all panes or one for each. It is applied when you open the search bar, and nothing is searched until you type.
 
 ### New folders
+
+**Rename** or F2 on several items opens a window with search and replace (regular expressions too), a new name, prefix, suffix, letter case and numbering. It shows every new name first, and will not let two items end up with one name. One Undo takes the whole batch back.
 
 **Create New → Folder** and Ctrl+Shift+N open a box for the name. A `/` in a name makes folders inside folders. Tick **Create multiple folders** to type one name per line, and Ctrl+Enter creates them. In that list Ctrl+click adds another cursor, Ctrl+drag another selection, Ctrl+Shift+drag selects a column, and Esc goes back to one cursor. Names that are already there are left as they are. Each new folder is its own step for Undo.
 
@@ -115,6 +117,8 @@ The **Layout** button can keep the panes, their sizes, folders and tabs under a 
 To start with one, choose **A saved layout** under **Configure Orca → Interface → Folders & Tabs → Show on startup**. Window size is not part of a layout.
 
 ### File operations
+
+Dates can be shown as `2026-12-26 14:30` under **Configure Orca → View → Content Display**, Date style. The Information panel and KDE's own windows, such as Properties, keep their own format.
 
 The **Operations** button, also in the menu as **File Operations…**, lists what Orca has done to files: copy, move, rename, trash, link, new files and folders, and permanent deletion. It keeps 50 entries unless you choose another number, up to 100.
 

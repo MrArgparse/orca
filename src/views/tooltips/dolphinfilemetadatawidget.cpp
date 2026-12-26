@@ -9,6 +9,8 @@
 
 #include "dolphinfilemetadatawidget.h"
 
+#include "orcadate.h"
+
 #include "dolphin_generalsettings.h"
 #include "kitemviews/private/kbaloorolesprovider.h"
 #include "kitemviews/private/mediadetailsreader.h"
@@ -55,6 +57,12 @@ QString wrapped(const QString &text)
     }
     return out + text.mid(start);
 }
+}
+
+/** A date as the date style in the settings has it. */
+static QString dateText(const QDateTime &time)
+{
+    return OrcaDate::chosen() ? OrcaDate::iso(time) : KFormat().formatRelativeDateTime(time, QLocale::LongFormat);
 }
 
 DolphinFileMetaDataWidget::DolphinFileMetaDataWidget(QWidget *parent)
@@ -159,7 +167,7 @@ void DolphinFileMetaDataWidget::setItems(const KFileItemList &items)
     const KFormat format;
     auto date = [&format, &item](KFileItem::FileTimes which) {
         const QDateTime time = item.time(which);
-        return time.isValid() ? format.formatRelativeDateTime(time, QLocale::LongFormat) : QString();
+        return time.isValid() ? dateText(time) : QString();
     };
     m_values.insert(QStringLiteral("name"), item.text());
     const QString shownPath = item.localPath().isEmpty() ? item.url().toDisplayString() : item.localPath();
@@ -214,7 +222,7 @@ void DolphinFileMetaDataWidget::gatherInBackground()
             if (statx(AT_FDCWD, QFile::encodeName(path).constData(), 0, STATX_ATIME | STATX_BTIME, &info) == 0) {
                 auto addDate = [&found, &info](const QString &key, unsigned int bit, const statx_timestamp &stamp) {
                     if (info.stx_mask & bit) {
-                        found.insert(key, KFormat().formatRelativeDateTime(QDateTime::fromSecsSinceEpoch(stamp.tv_sec), QLocale::LongFormat));
+                        found.insert(key, dateText(QDateTime::fromSecsSinceEpoch(stamp.tv_sec)));
                     }
                 };
                 if (needAccessed) {
@@ -339,8 +347,7 @@ void DolphinFileMetaDataWidget::addMedia(const KFileMetaData::PropertyMultiMap &
     // Videos and documents carry the date they were made under another name than photos do
     const QVariant made = properties.value(KFileMetaData::Property::CreationDate);
     const QDateTime madeAt = made.toDateTime();
-    if (const QString text = madeAt.isValid() ? KFormat().formatRelativeDateTime(madeAt.toLocalTime(), QLocale::LongFormat) : made.toString();
-        !text.isEmpty()) {
+    if (const QString text = madeAt.isValid() ? dateText(madeAt.toLocalTime()) : made.toString(); !text.isEmpty()) {
         m_values.insert(QStringLiteral("datetaken"), text);
     }
 
@@ -355,7 +362,7 @@ void DolphinFileMetaDataWidget::addMedia(const KFileMetaData::PropertyMultiMap &
                 m_values.insert(key, QStringLiteral("%1 × %2").arg(size.width()).arg(size.height()));
             }
         } else if (!key.isEmpty()) {
-            m_values.insert(key, value.toString());
+            m_values.insert(key, value.userType() == QMetaType::QDateTime ? dateText(value.toDateTime()) : value.toString());
         }
     }
 }

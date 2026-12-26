@@ -9,6 +9,8 @@
 #include "../chip.h"
 #include "../dolphinquery.h"
 
+#include "orcadate.h"
+
 #include <KDatePicker>
 #include <KDatePickerPopup>
 #include <KFormat>
@@ -62,5 +64,6 @@ void DateSelector::updateState(const std::shared_ptr<const DolphinQuery> &dolphi
     setIcon(QIcon::fromTheme(QStringLiteral("view-calendar")));
     QLocale local;
     KFormat formatter(local);
-    setText(formatter.formatRelativeDate(dolphinQuery->modifiedSinceDate(), QLocale::ShortFormat));
+    const QDate since = dolphinQuery->modifiedSinceDate();
+    setText(OrcaDate::chosen() ? since.toString(Qt::ISODate) : formatter.formatRelativeDate(since, QLocale::ShortFormat));
 }

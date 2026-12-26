@@ -6,6 +6,8 @@
 
 #include "contentdisplaytab.h"
 
+#include "orcadate.h"
+
 #include <KFormat>
 #include <KLocalizedString>
 
@@ -86,12 +88,16 @@ ContentDisplayTab::ContentDisplayTab(QWidget *parent)
     m_useShortDates =
         new QRadioButton(i18nc("option:radio as in absolute date", "Absolute (e.g. '%1')", local.toString(thirtyMinutesAgo, QLocale::ShortFormat)));
 
+    m_useIsoDates = new QRadioButton(i18nc("option:radio as in a fixed date format", "Year-month-day, 24 hours (e.g. '%1')", OrcaDate::iso(thirtyMinutesAgo)));
+
     QButtonGroup *dateFormatGroup = new QButtonGroup(this);
     dateFormatGroup->addButton(m_useRelatetiveDates);
     dateFormatGroup->addButton(m_useShortDates);
+    dateFormatGroup->addButton(m_useIsoDates);
 
     topLayout->addRow(i18nc("@title:group", "Date style:"), m_useRelatetiveDates);
     topLayout->addRow(QString(), m_useShortDates);
+    topLayout->addRow(QString(), m_useIsoDates);
 
     m_useSymbolicPermissions = new QRadioButton(i18nc("option:radio as symbolic style ", "Symbolic (e.g. 'drwxr-xr-x')"));
     m_useNumericPermissions = new QRadioButton(i18nc("option:radio as numeric style", "Numeric (Octal) (e.g. '755')"));
@@ -137,6 +143,7 @@ ContentDisplayTab::ContentDisplayTab(QWidget *parent)
 
     connect(m_useRelatetiveDates, &QRadioButton::toggled, this, &SettingsPageBase::changed);
     connect(m_useShortDates, &QRadioButton::toggled, this, &SettingsPageBase::changed);
+    connect(m_useIsoDates, &QRadioButton::toggled, this, &SettingsPageBase::changed);
     connect(m_useSymbolicPermissions, &QRadioButton::toggled, this, &SettingsPageBase::changed);
     connect(m_useNumericPermissions, &QRadioButton::toggled, this, &SettingsPageBase::changed);
     connect(m_useCombinedPermissions, &QRadioButton::toggled, this, &SettingsPageBase::changed);
@@ -164,7 +171,11 @@ void ContentDisplayTab::applySettings()
     settings->setRecursiveDirectorySizeLimit(m_recursiveDirectorySizeLimit->value());
 #endif
     setSortingChoiceValue();
-    settings->setUseShortRelativeDates(m_useRelatetiveDates->isChecked());
+    // the choice between the other two stays as it was under the third
+    if (!m_useIsoDates->isChecked()) {
+        settings->setUseShortRelativeDates(m_useRelatetiveDates->isChecked());
+    }
+    settings->setUseIsoDates(m_useIsoDates->isChecked());
     settings->setReadMediaDetails(m_readMediaDetails->isChecked());
 
     if (m_useSymbolicPermissions->isChecked()) {
@@ -195,6 +206,9 @@ void ContentDisplayTab::loadSettings()
 #endif
     m_useRelatetiveDates->setChecked(settings->useShortRelativeDates());
     m_useShortDates->setChecked(!settings->useShortRelativeDates());
+    if (settings->useIsoDates()) {
+        m_useIsoDates->setChecked(true);
+    }
     m_readMediaDetails->setChecked(settings->readMediaDetails());
     m_useSymbolicPermissions->setChecked(settings->usePermissionsFormat() == ContentDisplaySettings::EnumUsePermissionsFormat::SymbolicFormat);
     m_useNumericPermissions->setChecked(settings->usePermissionsFormat() == ContentDisplaySettings::EnumUsePermissionsFormat::NumericFormat);

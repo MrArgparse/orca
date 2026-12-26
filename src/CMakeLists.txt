@@ -118,6 +118,8 @@ target_sources(dolphinprivate PRIVATE
     views/dolphinnewfilemenuobserver.cpp
     views/dolphinremoteencoding.cpp
     views/dolphinview.cpp
+    renaming/batchrename.cpp
+    renaming/batchrenamedialog.cpp
     views/foldersizecalculator.cpp
     views/dolphinviewactionhandler.cpp
     views/draganddrophelper.cpp
