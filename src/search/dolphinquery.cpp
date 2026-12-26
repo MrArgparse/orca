@@ -18,6 +18,7 @@
 #include <KLocalizedString>
 #include <KShell>
 
+#include <QFile>
 #include <QRegularExpression>
 #include <QUrlQuery>
 
@@ -131,6 +132,16 @@ QString searchTermToken(const QString &term)
 #endif
 }
 
+Search::SearchLocations Search::defaultLocations()
+{
+    const QString location = SearchSettings::location();
+    // "Everywhere" is what earlier versions wrote, and there it meant the indexed folders if there were any
+    if ((location == QLatin1String("Indexed") || location == QLatin1String("Everywhere")) && Instant::covers(QUrl())) {
+        return SearchLocations::IndexedFolders;
+    }
+    return location == QLatin1String("Disk") || location == QLatin1String("Everywhere") ? SearchLocations::Everywhere : SearchLocations::FromHere;
+}
+
 Search::DolphinQuery::DolphinQuery(const QUrl &url, const QUrl &backupSearchPath)
 {
     if (url.scheme() == QLatin1String("filenamesearch") || url.scheme() == QLatin1String("orcasearch")) {
@@ -140,8 +151,10 @@ Search::DolphinQuery::DolphinQuery(const QUrl &url, const QUrl &backupSearchPath
         const QUrl filenamesearchSearchPathUrl = QUrl::fromUserInput(filenamesearchSearchPathString, QString(), QUrl::AssumeLocalFile);
         if (!filenamesearchSearchPathUrl.isValid() || filenamesearchSearchPathString == filenamesearchEverywherePath) {
             // The parsed search location is either invalid or matches a string that
-            // represents searching "everywhere".
-            m_searchLocations = SearchLocations::Everywhere;
+            // represents searching "everywhere". An orcasearch without "walk" is one of the indexed folders.
+            m_searchLocations = url.scheme() == QLatin1String("orcasearch") && query.queryItemValue(QStringLiteral("walk")) != QLatin1String("yes")
+                ? SearchLocations::IndexedFolders
+                : SearchLocations::Everywhere;
             m_searchPath = backupSearchPath;
         } else {
             m_searchLocations = SearchLocations::FromHere;
@@ -186,8 +199,21 @@ Search::DolphinQuery::DolphinQuery(const QUrl &url, const QUrl &backupSearchPath
 
 bool DolphinQuery::usesFileList() const
 {
-    return m_searchTool == SearchTool::Filenamesearch && m_searchThrough == SearchThrough::FileNames
-        && Instant::covers(m_searchLocations == SearchLocations::Everywhere ? QUrl() : m_searchPath);
+    if (m_searchTool != SearchTool::Filenamesearch || m_searchThrough != SearchThrough::FileNames || m_searchLocations == SearchLocations::Everywhere) {
+        return false;
+    }
+    return Instant::covers(m_searchLocations == SearchLocations::IndexedFolders ? QUrl() : m_searchPath);
+}
+
+bool DolphinQuery::walksDisk() const
+{
+    return m_searchTool == SearchTool::Filenamesearch && m_searchThrough == SearchThrough::FileNames && !usesFileList() && hasFilters()
+        && m_searchLocations != SearchLocations::IndexedFolders;
+}
+
+bool DolphinQuery::hasFilters() const
+{
+    return m_searchTool == SearchTool::Filenamesearch && (m_searchLocations != SearchLocations::FromHere || m_searchPath.isLocalFile());
 }
 
 QUrl DolphinQuery::toUrl() const
@@ -195,11 +221,11 @@ QUrl DolphinQuery::toUrl() const
     // The following pre-conditions are sanity checks on this DolphinQuery object. If they fail, the issue is that we ever allowed the DolphinQuery to be in an
     // inconsistent state to begin with. This should be fixed by bringing this DolphinQuery object into a reasonable state at the end of the constructors or
     // setter methods which caused this impossible-to-fulfill combination of conditions.
-    Q_ASSERT_X(m_searchLocations == SearchLocations::Everywhere || m_searchPath.isValid(),
+    Q_ASSERT_X(m_searchLocations != SearchLocations::FromHere || m_searchPath.isValid(),
                "DolphinQuery::toUrl()",
                "We are supposed to search in a specific location but we do not know where!");
 #if HAVE_BALOO
-    Q_ASSERT_X(m_searchLocations == SearchLocations::Everywhere || m_searchTool != SearchTool::Baloo || isIndexingEnabledIn(m_searchPath),
+    Q_ASSERT_X(m_searchLocations != SearchLocations::FromHere || m_searchTool != SearchTool::Baloo || isIndexingEnabledIn(m_searchPath),
                "DolphinQuery::toUrl()",
                "We are asking Baloo to search in a location which Baloo is not supposed to have indexed!");
 #endif
@@ -253,13 +279,19 @@ QUrl DolphinQuery::toUrl() const
     }
 #endif
 
-    /// Create Filenamsearch search URL
+    /// Create Filenamsearch search URL. Orca's own worker answers from the file lists, reads the disk itself for names,
+    /// and filters what filenamesearch finds in file contents.
+    const bool filtered = m_fileType != KFileMetaData::Type::Empty || m_modifiedSinceDate.isValid();
+    const bool contents = m_searchThrough == SearchThrough::FileContents;
+    const bool indexed = m_searchLocations == SearchLocations::IndexedFolders;
     const bool fromList = usesFileList();
-    url.setScheme(fromList ? QStringLiteral("orcasearch") : QStringLiteral("filenamesearch"));
+    const bool walk = walksDisk();
+    const bool ownWorker = fromList || walk || (contents && hasFilters() && (filtered || indexed));
+    url.setScheme(ownWorker ? QStringLiteral("orcasearch") : QStringLiteral("filenamesearch"));
 
     QUrlQuery qUrlQuery;
     qUrlQuery.addQueryItem(QStringLiteral("search"), QUrl::toPercentEncoding(m_searchTerm));
-    if (m_searchThrough == SearchThrough::FileContents) {
+    if (contents) {
         qUrlQuery.addQueryItem(QStringLiteral("checkContent"), QStringLiteral("yes"));
     }
 
@@ -269,13 +301,24 @@ QUrl DolphinQuery::toUrl() const
         // Search in root which is considered searching "everywhere".
         qUrlQuery.addQueryItem(QStringLiteral("url"), QUrl::toPercentEncoding(filenamesearchEverywherePath));
     }
-    if (fromList && m_fileType != KFileMetaData::Type::Empty) {
+    if (ownWorker && !indexed && (walk || contents)) {
+        qUrlQuery.addQueryItem(QStringLiteral("walk"), QStringLiteral("yes"));
+    }
+    if (ownWorker && indexed) {
+        const auto folders = Instant::folders();
+        for (const auto &folder : folders) {
+            if (folder.active) {
+                qUrlQuery.addQueryItem(QStringLiteral("folder"), QUrl::toPercentEncoding(QFile::decodeName(folder.path.c_str())));
+            }
+        }
+    }
+    if (ownWorker && m_fileType != KFileMetaData::Type::Empty) {
         qUrlQuery.addQueryItem(QStringLiteral("type"), fileTypeName(m_fileType));
     }
-    if (fromList && m_matchOptions) {
+    if (ownWorker && !contents && m_matchOptions) {
         qUrlQuery.addQueryItem(QStringLiteral("match"), QString::number(m_matchOptions));
     }
-    if (fromList && m_modifiedSinceDate.isValid()) {
+    if (ownWorker && m_modifiedSinceDate.isValid()) {
         qUrlQuery.addQueryItem(QStringLiteral("since"), m_modifiedSinceDate.toString(Qt::ISODate));
     }
     qUrlQuery.addQueryItem(QStringLiteral("title"), QUrl::toPercentEncoding(title()));
@@ -453,7 +496,6 @@ QString DolphinQuery::title() const
                      prettySearchLocation);
     }
 
-    Q_ASSERT(m_searchLocations == SearchLocations::Everywhere);
     // A great title clearly identifies a search results page among many tabs, windows, or links in the Places panel.
     // Using the search term is phenomenal for this because the user has typed this very specific string with a clear intention, so we definitely want to reuse
     // the search term in the title if possible.

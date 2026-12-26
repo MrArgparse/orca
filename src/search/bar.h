@@ -22,6 +22,9 @@ class QLineEdit;
 class QToolButton;
 class QVBoxLayout;
 
+class QCompleter;
+class QStringListModel;
+
 namespace Search
 {
 class BarSecondRowFlowLayout;
@@ -108,6 +111,13 @@ public:
      */
     QString queryTitle() const;
 
+    /** Chooses the file type remembered for this pane, if the user wants that. Call for a bar
+     * which is not showing a search yet; nothing is searched until something is entered. */
+    void applyRememberedType();
+
+    /** Adds the words searched for to the history, if it is switched on. */
+    void rememberSearch();
+
 Q_SIGNALS:
     /**
      * This signals a request for the attached view container to switch to @p url.
@@ -145,6 +155,8 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
     /** Allows moving the focus to the view with the Down arrow key. */
     void keyReleaseEvent(QKeyEvent *event) override;
+    /** Handles the list of past searches. */
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private Q_SLOTS:
     /**
@@ -177,6 +189,12 @@ private Q_SLOTS:
      */
     void commitCurrentConfiguration();
 
+    /** Lists the past searches containing @p text. */
+    void showHistory(const QString &text);
+
+    /** Searches for an entry chosen from the list of past searches. */
+    void searchFor(const QString &term);
+
     /** Adds the current search as a link/favorite to the Places panel. */
     void slotSaveSearch();
 
@@ -198,11 +216,16 @@ private:
 
     QLineEdit *m_searchTermEditor = nullptr;
     QAction *m_saveSearchAction = nullptr;
+    QCompleter *m_history = nullptr;
+    QStringListModel *m_historyModel = nullptr;
+    /** Set while the file type comes from the memory: alone it does not start a search. */
+    bool m_typeWasRemembered = false;
     /// The main popup of this bar that allows configuring most search parameters.
     Popup *m_popup = nullptr;
     BarSecondRowFlowLayout *m_secondRowLayout = nullptr;
     QToolButton *m_fromHereButton = nullptr;
     QToolButton *m_everywhereButton = nullptr;
+    QToolButton *m_indexedButton = nullptr;
     Chip<FileTypeSelector> *m_fileTypeSelectorChip = nullptr;
     Chip<DateSelector> *m_modifiedSinceDateSelectorChip = nullptr;
     Chip<MinimumRatingSelector> *m_minimumRatingSelectorChip = nullptr;

@@ -2,9 +2,11 @@
  * SPDX-FileCopyrightText: 2026 MrArgparse
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
+#include "fileindex.h"
 #include "protocol.h"
 
 #include <KFileMetaData/TypeInfo>
+#include <KIO/ListJob>
 #include <KIO/WorkerBase>
 #include <KLocalizedString>
 
@@ -14,15 +16,20 @@
 #include <QLocalSocket>
 #include <QMimeDatabase>
 #include <QRegularExpression>
+#include <QSet>
 #include <QUrl>
 #include <QUrlQuery>
 
 #include <sys/stat.h>
 
+#include <optional>
+
 /**
- * Turns orcasearch:?search=…&url=… into a list of files. The searching is done
- * inside Orca, which keeps the file lists; this worker asks Orca for matching
- * paths and looks up what the view wants to know about them.
+ * Turns orcasearch:?search=…&url=… into a list of files, keeping those of the
+ * chosen type and date. The names come from one of three places:
+ *  - Orca, which keeps file lists of the indexed folders;
+ *  - this worker reading the folders itself ("walk");
+ *  - KDE's filenamesearch, for searches in file contents ("checkContent").
  */
 class SearchWorker : public KIO::WorkerBase
 {
@@ -33,6 +40,11 @@ public:
     KIO::WorkerResult stat(const QUrl &url) override;
 
 private:
+    struct Request;
+    KIO::WorkerResult listFromOrca(const Request &request, const QString &folder, const QString &term);
+    void listFromDisk(const Request &request, const QString &folder, const QString &term);
+    KIO::WorkerResult listFromContents(const Request &request, const QUrlQuery &query);
+    void listDot();
 };
 
 namespace
@@ -78,6 +90,80 @@ bool isOfType(const QString &mime, KFileMetaData::Type::Type type)
 }
 } // namespace
 
+/** What the user chose apart from the words. */
+struct SearchWorker::Request {
+    qint64 earliest = 0;
+    QString typeName;
+    unsigned options = 0;
+    QStringList roots; // the folders searched, with a trailing slash
+
+    /** Whether a match is below a hidden folder or is hidden itself, seen from the searched
+     * folder. Such matches are listed as hidden, so the view shows them or not as chosen. */
+    bool isHidden(const QString &path) const
+    {
+        for (const QString &root : roots) {
+            if (path.startsWith(root)) {
+                return QStringView(path).sliced(root.size() - 1).contains(QLatin1String("/."));
+            }
+        }
+        return path.contains(QLatin1String("/."));
+    }
+
+    /** Whether a file passes the type and date filters. */
+    bool wants(const QString &path, bool isDir, qint64 modified) const
+    {
+        if (modified < earliest) {
+            return false;
+        }
+        if (typeName.isEmpty()) {
+            return true;
+        }
+        if (typeName == QLatin1String("Folder")) {
+            return isDir;
+        }
+        if (isDir) {
+            return false;
+        }
+        if (typeName == QLatin1String("Files")) {
+            return true;
+        }
+        const QString mime = QMimeDatabase().mimeTypeForFile(path, QMimeDatabase::MatchExtension).name();
+        if (typeName == QLatin1String("Applications")) {
+            return mime == QLatin1String("application/x-desktop") || mime.contains(QLatin1String("appimage"));
+        }
+        return isOfType(mime, KFileMetaData::TypeInfo::fromName(typeName).type());
+    }
+
+    KIO::UDSEntry entry(const QString &path, uint32_t mode, qint64 size, qint64 modified, bool isLink) const
+    {
+        KIO::UDSEntry entry;
+        entry.reserve(10);
+        if (isHidden(path)) {
+            entry.fastInsert(KIO::UDSEntry::UDS_HIDDEN, 1);
+        }
+        entry.fastInsert(KIO::UDSEntry::UDS_NAME, path.section(QLatin1Char('/'), -1));
+        entry.fastInsert(KIO::UDSEntry::UDS_URL, QUrl::fromLocalFile(path).url());
+        entry.fastInsert(KIO::UDSEntry::UDS_LOCAL_PATH, path);
+        entry.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, mode & S_IFMT);
+        entry.fastInsert(KIO::UDSEntry::UDS_ACCESS, mode & 07777);
+        entry.fastInsert(KIO::UDSEntry::UDS_SIZE, size);
+        entry.fastInsert(KIO::UDSEntry::UDS_MODIFICATION_TIME, modified);
+        if (isLink) {
+            entry.fastInsert(KIO::UDSEntry::UDS_LINK_DEST, QFile::symLinkTarget(path));
+        }
+        return entry;
+    }
+};
+
+void SearchWorker::listDot()
+{
+    KIO::UDSEntry dot;
+    dot.fastInsert(KIO::UDSEntry::UDS_NAME, QStringLiteral("."));
+    dot.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, S_IFDIR);
+    dot.fastInsert(KIO::UDSEntry::UDS_ACCESS, 0500);
+    listEntry(dot);
+}
+
 KIO::WorkerResult SearchWorker::stat(const QUrl &url)
 {
     KIO::UDSEntry entry;
@@ -97,18 +183,26 @@ KIO::WorkerResult SearchWorker::listDir(const QUrl &url)
     };
 
     const QUrl folderUrl = QUrl::fromUserInput(value(QStringLiteral("url")), QString(), QUrl::AssumeLocalFile);
-    QString folder = folderUrl.isLocalFile() ? folderUrl.toLocalFile() : QString();
-    if (folder == QLatin1String("/")) {
-        folder.clear(); // "Everywhere"
-    }
+    const QString folder = folderUrl.isLocalFile() ? folderUrl.toLocalFile() : QString();
+
+    Request request;
     const QDate since = QDate::fromString(value(QStringLiteral("since")), Qt::ISODate);
-    const QString typeName = value(QStringLiteral("type"));
-    const bool onlyFolders = typeName == QLatin1String("Folder");
-    const bool onlyFiles = typeName == QLatin1String("Files");
-    const bool onlyApplications = typeName == QLatin1String("Applications");
-    const auto type = typeName.isEmpty() || onlyFiles || onlyApplications ? KFileMetaData::Type::Empty : KFileMetaData::TypeInfo::fromName(typeName).type();
-    const unsigned options = value(QStringLiteral("match")).toUInt();
-    const bool regex = options & 8; // FileIndex::Regex
+    request.earliest = since.isValid() ? since.startOfDay().toSecsSinceEpoch() : 0;
+    request.typeName = value(QStringLiteral("type"));
+    request.options = value(QStringLiteral("match")).toUInt();
+    QStringList roots = query.allQueryItemValues(QStringLiteral("folder"), QUrl::FullyDecoded);
+    if (roots.isEmpty()) {
+        roots.append(folder.isEmpty() ? QStringLiteral("/") : folder);
+    }
+    for (QString root : std::as_const(roots)) {
+        request.roots.append(root.endsWith(QLatin1Char('/')) ? root : root + QLatin1Char('/'));
+    }
+
+    if (value(QStringLiteral("checkContent")) == QLatin1String("yes")) {
+        return listFromContents(request, query);
+    }
+
+    const bool regex = request.options & Search::FileIndex::Regex;
     QString term = value(QStringLiteral("search"));
     if (term.isEmpty()) {
         term = regex ? QStringLiteral(".") : QStringLiteral("*"); // Only filters were chosen
@@ -116,8 +210,17 @@ KIO::WorkerResult SearchWorker::listDir(const QUrl &url)
         warning(i18n("Not a valid regular expression: %1", QRegularExpression(term).errorString()));
         return KIO::WorkerResult::pass();
     }
-    QMimeDatabase mimeDatabase;
 
+    if (value(QStringLiteral("walk")) == QLatin1String("yes")) {
+        listFromDisk(request, folder, term);
+        return KIO::WorkerResult::pass();
+    }
+    // An empty folder, or "/", stands for all indexed folders
+    return listFromOrca(request, folder == QLatin1String("/") ? QString() : folder, term);
+}
+
+KIO::WorkerResult SearchWorker::listFromOrca(const Request &request, const QString &folder, const QString &term)
+{
     QLocalSocket socket;
     socket.connectToServer(qEnvironmentVariable(Search::Protocol::SocketVariable));
     if (!socket.waitForConnected(5000)) {
@@ -132,20 +235,14 @@ KIO::WorkerResult SearchWorker::listDir(const QUrl &url)
     };
     send(Search::Protocol::Folder, QFile::encodeName(folder));
     send(Search::Protocol::Term, term.toUtf8());
-    send(Search::Protocol::Options, QByteArray::number(options));
-    // Views decide themselves whether to show hidden files
-    send(Search::Protocol::Hidden, value(QStringLiteral("hidden")) == QLatin1String("yes") ? "1" : "0");
+    send(Search::Protocol::Options, QByteArray::number(request.options));
+    send(Search::Protocol::Hidden, "1"); // views decide themselves whether to show hidden files
     send(Search::Protocol::Go, QByteArray());
     socket.flush();
 
-    KIO::UDSEntry dot;
-    dot.fastInsert(KIO::UDSEntry::UDS_NAME, QStringLiteral("."));
-    dot.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, S_IFDIR);
-    dot.fastInsert(KIO::UDSEntry::UDS_ACCESS, 0500);
-    listEntry(dot);
+    listDot();
 
     QByteArray buffer;
-    const qint64 earliest = since.isValid() ? since.startOfDay().toSecsSinceEpoch() : 0;
     while (!wasKilled()) {
         qsizetype used = 0;
         KIO::UDSEntryList entries;
@@ -169,33 +266,9 @@ KIO::WorkerResult SearchWorker::listDir(const QUrl &url)
             }
             memcpy(&info, data, sizeof(info));
             const QString path = QFile::decodeName(QByteArray(data + sizeof(info), length - sizeof(info)));
-            const bool isDir = S_ISDIR(info.mode);
-            if (since.isValid() && info.modified < earliest) {
-                continue;
+            if (request.wants(path, S_ISDIR(info.mode), info.modified)) {
+                entries.append(request.entry(path, info.mode, info.size, info.modified, info.isLink));
             }
-            if (onlyFolders ? !isDir : isDir && (onlyFiles || onlyApplications || type != KFileMetaData::Type::Empty)) {
-                continue;
-            }
-            if (onlyApplications || (type != KFileMetaData::Type::Empty && type != KFileMetaData::Type::Folder)) {
-                const QString mime = mimeDatabase.mimeTypeForFile(path, QMimeDatabase::MatchExtension).name();
-                if (onlyApplications ? mime != QLatin1String("application/x-desktop") && !mime.contains(QLatin1String("appimage")) : !isOfType(mime, type)) {
-                    continue;
-                }
-            }
-
-            KIO::UDSEntry entry;
-            entry.reserve(9);
-            entry.fastInsert(KIO::UDSEntry::UDS_NAME, path.section(QLatin1Char('/'), -1));
-            entry.fastInsert(KIO::UDSEntry::UDS_URL, QUrl::fromLocalFile(path).url());
-            entry.fastInsert(KIO::UDSEntry::UDS_LOCAL_PATH, path);
-            entry.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, info.mode & S_IFMT);
-            entry.fastInsert(KIO::UDSEntry::UDS_ACCESS, info.mode & 07777);
-            entry.fastInsert(KIO::UDSEntry::UDS_SIZE, info.size);
-            entry.fastInsert(KIO::UDSEntry::UDS_MODIFICATION_TIME, info.modified);
-            if (info.isLink) {
-                entry.fastInsert(KIO::UDSEntry::UDS_LINK_DEST, QFile::symLinkTarget(path));
-            }
-            entries.append(entry);
         }
         buffer.remove(0, used);
         if (!entries.isEmpty()) {
@@ -210,6 +283,97 @@ KIO::WorkerResult SearchWorker::listDir(const QUrl &url)
         buffer += socket.readAll();
     }
     return KIO::WorkerResult::pass();
+}
+
+void SearchWorker::listFromDisk(const Request &request, const QString &folder, const QString &term)
+{
+    Search::IndexOptions options;
+    options.excludes = {"/run/user"}; // /proc, /sys and /dev are always left out
+    // Reads with several threads, and matches names the same way as the indexed search
+    Search::FileIndex index(QFile::encodeName(folder.isEmpty() ? QStringLiteral("/") : folder).toStdString(), options);
+    index.startScan();
+
+    listDot();
+
+    const std::string words = term.toStdString();
+    size_t next = 0;
+    while (!wasKilled()) {
+        const bool complete = index.isComplete(); // asked before looking, so nothing is missed
+        index.waitForMore(next);
+        std::vector<Search::FileIndex::Match> matches;
+        next = index.search(words, true, next, 500, matches, Search::FileIndex::Root, request.options);
+        KIO::UDSEntryList entries;
+        for (const Search::FileIndex::Match &match : matches) {
+            const QString path = QFile::decodeName(match.path.c_str());
+            if (request.wants(path, match.isDir, match.modified)) {
+                entries.append(request.entry(path, match.mode, match.size, match.modified, match.isLink));
+            }
+        }
+        if (!entries.isEmpty()) {
+            listEntries(entries);
+        }
+        if (complete && next >= index.size()) {
+            break;
+        }
+    }
+}
+
+KIO::WorkerResult SearchWorker::listFromContents(const Request &request, const QUrlQuery &query)
+{
+    // Contents are read by KDE's filenamesearch; its results are filtered here
+    QStringList folders = query.allQueryItemValues(QStringLiteral("folder"), QUrl::FullyDecoded);
+    if (folders.isEmpty()) {
+        folders.append(query.queryItemValue(QStringLiteral("url"), QUrl::FullyDecoded));
+    }
+
+    listDot();
+
+    QSet<QString> listed; // indexed folders may be inside each other
+    std::optional<KIO::WorkerResult> failure;
+    for (const QString &folder : std::as_const(folders)) {
+        if (wasKilled()) {
+            break;
+        }
+        QUrlQuery contentQuery;
+        contentQuery.addQueryItem(QStringLiteral("search"), query.queryItemValue(QStringLiteral("search"), QUrl::FullyEncoded));
+        contentQuery.addQueryItem(QStringLiteral("checkContent"), QStringLiteral("yes"));
+        const QUrl folderUrl = QUrl::fromUserInput(folder, QString(), QUrl::AssumeLocalFile);
+        contentQuery.addQueryItem(QStringLiteral("url"), QString::fromLatin1(QUrl::toPercentEncoding(folderUrl.url())));
+        QUrl url;
+        url.setScheme(QStringLiteral("filenamesearch"));
+        url.setQuery(contentQuery);
+
+        KIO::ListJob *job = KIO::listDir(url, KIO::HideProgressInfo);
+        job->setUiDelegate(nullptr);
+        QObject::connect(job, &KIO::ListJob::entries, job, [this, job, &request, &listed](KIO::Job *, const KIO::UDSEntryList &found) {
+            if (wasKilled()) {
+                job->kill(KJob::EmitResult);
+                return;
+            }
+            KIO::UDSEntryList entries;
+            for (const KIO::UDSEntry &entry : found) {
+                QString path = entry.stringValue(KIO::UDSEntry::UDS_LOCAL_PATH);
+                if (path.isEmpty()) {
+                    path = QUrl(entry.stringValue(KIO::UDSEntry::UDS_URL)).toLocalFile();
+                }
+                if (path.isEmpty() || listed.contains(path)) {
+                    continue;
+                }
+                const bool isDir = entry.isDir();
+                if (request.wants(path, isDir, entry.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME))) {
+                    listed.insert(path);
+                    entries.append(entry);
+                }
+            }
+            if (!entries.isEmpty()) {
+                listEntries(entries);
+            }
+        });
+        if (!job->exec() && job->error() != KIO::ERR_USER_CANCELED) {
+            failure = KIO::WorkerResult::fail(job->error(), job->errorText());
+        }
+    }
+    return failure.value_or(KIO::WorkerResult::pass());
 }
 
 class KIOPluginForMetaData : public QObject

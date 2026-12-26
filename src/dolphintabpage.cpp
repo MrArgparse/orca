@@ -116,6 +116,11 @@ DolphinViewContainer *DolphinTabPage::addPane(int position, const QUrl &url)
 
 void DolphinTabPage::arrange(bool resetSizes)
 {
+    for (int i = 0; i < PaneCount; ++i) {
+        if (m_panes[i]) {
+            m_panes[i]->setProperty("orcaPane", i); // the search bar remembers filters per pane
+        }
+    }
     for (int column = 0; column < 2; ++column) {
         int index = 0;
         for (int position = column; position < PaneCount; position += 2) {

@@ -18,5 +18,22 @@
             <label>SearchTool</label>
             <default>Filenamesearch</default>
         </entry>
+        <entry name="HistoryEnabled" type="Bool">
+            <label>Remember past searches</label>
+            <default>false</default>
+        </entry>
+        <entry name="HistorySize" type="Int">
+            <label>How many past searches are kept</label>
+            <default>50</default>
+            <min>1</min>
+            <max>500</max>
+        </entry>
+        <entry name="RememberTypeFilter" type="Int">
+            <label>Remember the file type filter: 0 no, 1 one for all panes, 2 one per pane</label>
+            <default>0</default>
+        </entry>
+        <entry name="RememberedTypes" type="StringList">
+            <label>The file type filter of each pane; the first is also the shared one</label>
+        </entry>
     </group>
 </kcfg>

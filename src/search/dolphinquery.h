@@ -34,7 +34,8 @@ namespace Search
 /** Specifies which locations the user expects to be searched for matches. */
 enum class SearchLocations {
     FromHere, /// Search in m_searchUrl and its sub-folders.
-    Everywhere, /// Search "Everywhere" as far as possible.
+    IndexedFolders, /// Search all the folders Orca keeps file lists of.
+    Everywhere, /// Search "Everywhere" as far as possible, reading the disk.
 };
 
 /** Specifies if items should be added to the search results when their file names or contents matches the search term. */
@@ -87,6 +88,9 @@ constexpr auto ApplicationsType = KFileMetaData::Type::Type(KFileMetaData::Type:
 QString fileTypeName(KFileMetaData::Type::Type type);
 KFileMetaData::Type::Type fileTypeFromName(const QString &name);
 QString fileTypeDisplayName(KFileMetaData::Type::Type type);
+
+/** The location chosen last, in SearchSettings. */
+SearchLocations defaultLocations();
 
 class DolphinQuery
 {
@@ -153,7 +157,12 @@ public:
     };
     /** @returns whether this is a name search which Orca answers from its file lists, rather than
      * by reading the folder while searching. */
+    /** Whether the names come from Orca's file lists. */
     bool usesFileList() const;
+    /** Whether Orca reads the folders itself to find names. */
+    bool walksDisk() const;
+    /** Whether the file type and date filters apply to this search. */
+    bool hasFilters() const;
 
     /** @returns the search tool to be used for this search. */
     inline SearchTool searchTool() const
@@ -267,7 +276,7 @@ private:
 
 private:
     /** Specifies which locations will be searched for the search terms. */
-    SearchLocations m_searchLocations = SearchSettings::location() == QLatin1String("Everywhere") ? SearchLocations::Everywhere : SearchLocations::FromHere;
+    SearchLocations m_searchLocations = defaultLocations();
 
     /**
      * Specifies where searching will begin.

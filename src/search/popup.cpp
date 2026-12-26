@@ -174,9 +174,12 @@ void Popup::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     m_searchInFileContentsRadioButton->setText(i18nc("@option:radio Search in:", "File contents (slower)"));
     m_contentsHelpButton->setVisible(isContents);
 
-    // Filters apply to searches in the file lists
-    const bool fromList = dolphinQuery->usesFileList();
+    // Type and date apply wherever Orca can check them; how names match only to searches for names
+    const bool fromList = dolphinQuery->hasFilters();
     m_selectorsLayoutWidget->setVisible(fromList);
+    for (QCheckBox *checkBox : std::as_const(m_matchCheckBoxes)) {
+        checkBox->setVisible(!isContents);
+    }
     if (fromList) {
         m_typeSelector->updateStateToMatch(dolphinQuery);
         m_dateSelector->updateStateToMatch(dolphinQuery);

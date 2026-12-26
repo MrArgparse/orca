@@ -41,6 +41,7 @@
 
 #ifndef QT_NO_ACCESSIBILITY
 #include <QAccessible>
+#include <QScopeGuard>
 #endif
 #include <QApplication>
 #include <QDesktopServices>
@@ -597,6 +598,11 @@ void DolphinViewContainer::setSearchBarVisible(bool visible)
     // that search. And even if there is no search URL loaded in the view currently, we still need to figure out where the Search::Bar should be searching if
     // the user starts a search from there. Let's figure out the search location in this method and let the DolphinQuery constructor figure out the rest from
     // the current m_urlNavigator->locationUrl().
+    const auto rememberedType = qScopeGuard([this]() {
+        if (!isSearchUrl(m_urlNavigator->locationUrl())) {
+            m_searchBar->applyRememberedType();
+        }
+    });
     for (int i = m_urlNavigator->historyIndex(); i < m_urlNavigator->historySize(); i++) {
         QUrl url = m_urlNavigator->locationUrl(i);
         if (isSearchUrl(url)) {
@@ -1021,6 +1027,10 @@ void DolphinViewContainer::slotItemActivated(const KFileItem &item)
     // results in an active view.
     m_view->setActive(true);
 
+    if (isSearchBarVisible() && isSearchUrl(m_view->url())) {
+        m_searchBar->rememberSearch(); // a result is being opened
+    }
+
     const QUrl &url = DolphinView::openItemAsFolderUrl(item, GeneralSettings::browseThroughArchives());
     if (!url.isEmpty()) {
         const auto modifiers = QGuiApplication::keyboardModifiers();
@@ -1379,7 +1389,9 @@ void DolphinViewContainer::showScanProgress()
     Search::IndexService::Status status;
     if (url.scheme() == QLatin1String("orcasearch")) {
         const Search::DolphinQuery query(url, QUrl{});
-        status = Search::Instant::status(query.searchLocations() == Search::SearchLocations::Everywhere ? QString() : query.searchPath().toLocalFile());
+        if (query.usesFileList()) {
+            status = Search::Instant::status(query.searchLocations() == Search::SearchLocations::FromHere ? query.searchPath().toLocalFile() : QString());
+        }
     } else {
         m_scanTimer->stop();
     }
@@ -1400,7 +1412,7 @@ void DolphinViewContainer::stopDirectoryLoading()
 {
     if (m_showsScan) {
         const Search::DolphinQuery query(m_view->url(), QUrl{});
-        Search::Instant::cancelScan(query.searchLocations() == Search::SearchLocations::Everywhere ? QString() : query.searchPath().toLocalFile());
+        Search::Instant::cancelScan(query.searchLocations() == Search::SearchLocations::FromHere ? query.searchPath().toLocalFile() : QString());
     }
     m_view->stopLoading();
     m_statusBar->showProgress(QString(), 100);

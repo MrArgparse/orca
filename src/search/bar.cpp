@@ -14,18 +14,24 @@
 #include "dolphin_searchsettings.h"
 #include "dolphinplacesmodelsingleton.h"
 #include "popup.h"
+#include "searchhistory.h"
 #include "widgetmenu.h"
 
 #include "config-dolphin.h"
 #include <KLocalizedString>
 
+#include <QAbstractItemView>
 #include <QApplication>
+#include <QCompleter>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPainter>
 #include <QScrollArea>
+#include <QStringListModel>
+#include <QStyledItemDelegate>
 #include <QTimer>
 #include <QToolButton>
 
@@ -41,12 +47,52 @@ bool isSearchConfigured(const std::shared_ptr<const DolphinQuery> &searchConfigu
     // A type or date alone is enough for a search in the file lists, for example to list all
     // videos in a folder
     return !searchConfiguration->searchTerm().isEmpty()
-        || (searchConfiguration->usesFileList()
+        || (searchConfiguration->hasFilters() && searchConfiguration->searchThrough() == SearchThrough::FileNames
             && (searchConfiguration->fileType() != KFileMetaData::Type::Empty || searchConfiguration->modifiedSinceDate().isValid()))
         || (searchConfiguration->searchTool() != SearchTool::Filenamesearch
             && (searchConfiguration->fileType() != KFileMetaData::Type::Empty || searchConfiguration->modifiedSinceDate().isValid()
                 || searchConfiguration->minimumRating() > 0 || !searchConfiguration->requiredTags().isEmpty()));
 };
+}
+
+namespace
+{
+/** A past search, with a cross for forgetting it. */
+class HistoryDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    static QRect crossRect(const QRect &row)
+    {
+        return QRect(row.right() - row.height(), row.top(), row.height(), row.height());
+    }
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        QStyledItemDelegate::paint(painter, option, index);
+        const int size = option.fontMetrics.height() * 3 / 4;
+        QRect icon(0, 0, size, size);
+        icon.moveCenter(crossRect(option.rect).center());
+        QIcon::fromTheme(QStringLiteral("window-close-symbolic"), QIcon::fromTheme(QStringLiteral("dialog-close"))).paint(painter, icon);
+    }
+
+protected:
+    void initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        option->textElideMode = Qt::ElideMiddle;
+    }
+};
+
+/** Where the file type filter of this pane is kept in SearchSettings::rememberedTypes(). */
+int rememberedTypeSlot(const QWidget *bar)
+{
+    if (SearchSettings::rememberTypeFilter() != 2 || !bar->parentWidget()) {
+        return 0;
+    }
+    return std::clamp(bar->parentWidget()->property("orcaPane").toInt(), 0, 3);
+}
 }
 
 Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *parent)
@@ -61,6 +107,19 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
     connect(m_searchTermEditor, &QLineEdit::returnPressed, this, &Bar::slotReturnPressed);
     connect(m_searchTermEditor, &QLineEdit::textEdited, this, &Bar::slotSearchTermEdited);
     setFocusProxy(m_searchTermEditor);
+
+    // The list of past searches under the search box
+    m_historyModel = new QStringListModel(this);
+    m_history = new QCompleter(m_historyModel, this);
+    m_history->setWidget(m_searchTermEditor);
+    m_history->setCaseSensitivity(Qt::CaseInsensitive);
+    m_history->setFilterMode(Qt::MatchContains);
+    m_history->setMaxVisibleItems(10);
+    m_history->popup()->setItemDelegate(new HistoryDelegate(m_history->popup()));
+    // Filters installed last are asked first, so these come before the completer's own
+    m_history->popup()->installEventFilter(this);
+    m_history->popup()->viewport()->installEventFilter(this);
+    connect(m_history, qOverload<const QString &>(&QCompleter::activated), this, &Bar::searchFor);
 
     // Add "Save search" button inside search box
     m_saveSearchAction = new QAction(this);
@@ -118,6 +177,22 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
         slotConfigurationChanged(searchConfigurationCopy);
     });
 
+    m_indexedButton = new QToolButton(contentsContainer);
+    m_indexedButton->setText(i18nc("action:button search all indexed folders", "Indexed Folders"));
+    m_indexedButton->setAutoRaise(true);
+    m_indexedButton->setCheckable(true);
+    connect(m_indexedButton, &QToolButton::clicked, this, [this]() {
+        if (m_searchConfiguration->searchLocations() == SearchLocations::IndexedFolders) {
+            m_indexedButton->setChecked(true); // Already selected.
+            return;
+        }
+        SearchSettings::setLocation(QStringLiteral("Indexed"));
+        SearchSettings::self()->save();
+        DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
+        searchConfigurationCopy.setSearchLocations(SearchLocations::IndexedFolders);
+        slotConfigurationChanged(searchConfigurationCopy);
+    });
+
     m_everywhereButton = new QToolButton(contentsContainer);
     m_everywhereButton->setText(i18nc("action:button search everywhere", "Everywhere"));
     m_everywhereButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -127,7 +202,7 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
         if (m_searchConfiguration->searchLocations() == SearchLocations::Everywhere) {
             return; // Already selected.
         }
-        SearchSettings::setLocation(QStringLiteral("Everywhere"));
+        SearchSettings::setLocation(QStringLiteral("Disk"));
         SearchSettings::self()->save();
         DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
         searchConfigurationCopy.setSearchLocations(SearchLocations::Everywhere);
@@ -144,6 +219,7 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
         // If this Search::Bar is not enabled we can safely assume that this widget is currently in an animation to hide itself and we do nothing.
     });
     m_secondRowLayout->addWidget(m_fromHereButton);
+    m_secondRowLayout->addWidget(m_indexedButton);
     m_secondRowLayout->addWidget(m_everywhereButton);
 
     m_topLayout = new QVBoxLayout(contentsContainer);
@@ -195,6 +271,10 @@ void Bar::selectAll()
 void Bar::setVisible(bool visible, Animated animated, HideBehavior hideBehavior)
 {
     if (!visible) {
+        if (isVisible()) {
+            rememberSearch();
+        }
+        m_history->popup()->hide();
         m_startSearchTimer->stop();
         if (hideBehavior == HideBehavior::RestoreUrl) {
             Q_EMIT urlChangeRequested(m_searchConfiguration->searchPath());
@@ -223,8 +303,12 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
                                                ? i18nc("@info:placeholder", "Search in file contents…")
                                                : i18n("Search…"));
     m_saveSearchAction->setEnabled(::isSearchConfigured(dolphinQuery));
+    const bool baloo = dolphinQuery->searchTool() != SearchTool::Filenamesearch; // only for tags and ratings
+    const bool indexed = dolphinQuery->searchLocations() == SearchLocations::IndexedFolders;
     m_fromHereButton->setChecked(dolphinQuery->searchLocations() == SearchLocations::FromHere);
-    m_everywhereButton->setChecked(dolphinQuery->searchLocations() == SearchLocations::Everywhere);
+    m_indexedButton->setChecked(indexed && !baloo);
+    m_everywhereButton->setChecked(dolphinQuery->searchLocations() == SearchLocations::Everywhere || (indexed && baloo));
+    m_indexedButton->setEnabled(!baloo && Instant::covers(QUrl()));
 
     if (m_popup && m_popup->isVisible()) {
         // The user actually sees the popup, so update it now! Normally the popup is only updated when Popup::aboutToShow() is emitted.
@@ -235,16 +319,16 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     const QUrl cleanedUrl = dolphinQuery->searchPath().adjusted(QUrl::RemoveUserInfo | QUrl::StripTrailingSlash);
     m_fromHereButton->setToolTip(
         xi18nc("@info:tooltip", "Limit the search to <filename>%1</filename> and its subfolders.", cleanedUrl.toString(QUrl::PreferLocalFile)));
+    m_indexedButton->setToolTip(m_indexedButton->isEnabled() ? i18nc("@info:tooltip", "Search all indexed folders at once, using their file lists.")
+                                                             : i18nc("@info:tooltip", "No folders are indexed. Folders can be added in the settings."));
     m_everywhereButton->setToolTip(
-        dolphinQuery->searchThrough() == SearchThrough::FileNames && dolphinQuery->searchTool() == SearchTool::Filenamesearch && Instant::covers(QUrl())
-            ? i18nc("@info:tooltip", "Search all indexed folders.")
-            : dolphinQuery->searchTool() == SearchTool::Filenamesearch
-            // clang-format off
+        !baloo
             // i18n: The "Everywhere" button makes Orca search all files in "/" recursively.
-            ? i18nc("@info:tooltip", "Search all directories from the root up.")
+            ? i18nc("@info:tooltip", "Search all directories from the root up, including mounted drives and network shares. This reads the disk and is slow.")
             // i18n: Tooltip for "Everywhere" button as opposed to searching for files in specific folders.
-            : xi18nc("@info:tooltip", "Search all indexed locations.<nl/><nl/>Configure which locations are indexed in <interface>System Settings|Workspace|Search</interface>."));
-    // clang-format on
+            : xi18nc(
+                  "@info:tooltip",
+                  "Search all indexed locations.<nl/><nl/>Configure which locations are indexed in <interface>System Settings|Workspace|Search</interface>."));
 
     auto updateChip = [this, &dolphinQuery]<typename Selector>(bool shouldExist, Chip<Selector> *chip) -> Chip<Selector> * {
         if (shouldExist) {
@@ -267,10 +351,10 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     };
 
     m_fileTypeSelectorChip = updateChip.template operator()<FileTypeSelector>(
-        (dolphinQuery->searchTool() != SearchTool::Filenamesearch || dolphinQuery->usesFileList()) && dolphinQuery->fileType() != KFileMetaData::Type::Empty,
+        (dolphinQuery->searchTool() != SearchTool::Filenamesearch || dolphinQuery->hasFilters()) && dolphinQuery->fileType() != KFileMetaData::Type::Empty,
         m_fileTypeSelectorChip);
     m_modifiedSinceDateSelectorChip = updateChip.template operator()<DateSelector>(
-        (dolphinQuery->searchTool() != SearchTool::Filenamesearch || dolphinQuery->usesFileList()) && dolphinQuery->modifiedSinceDate().isValid(),
+        (dolphinQuery->searchTool() != SearchTool::Filenamesearch || dolphinQuery->hasFilters()) && dolphinQuery->modifiedSinceDate().isValid(),
         m_modifiedSinceDateSelectorChip);
     m_minimumRatingSelectorChip =
         updateChip.template operator()<MinimumRatingSelector>(dolphinQuery->searchTool() != SearchTool::Filenamesearch && dolphinQuery->minimumRating() > 0,
@@ -303,10 +387,110 @@ void Bar::keyReleaseEvent(QKeyEvent *event)
 
 void Bar::slotConfigurationChanged(const DolphinQuery &searchConfiguration)
 {
+    if (searchConfiguration.fileType() != m_searchConfiguration->fileType()) {
+        m_typeWasRemembered = false; // chosen by hand now
+        if (SearchSettings::rememberTypeFilter() != 0) {
+            QStringList types = SearchSettings::rememberedTypes();
+            const int slot = rememberedTypeSlot(this);
+            while (types.size() <= slot) {
+                types.append(QString());
+            }
+            types[slot] = fileTypeName(searchConfiguration.fileType());
+            SearchSettings::setRememberedTypes(types);
+            SearchSettings::self()->save();
+        }
+    }
     Q_ASSERT_X(*m_searchConfiguration != searchConfiguration, "Bar::updateState()", "Redundantly updating to a state that is identical to the previous state.");
     updateStateToMatch(std::make_shared<const DolphinQuery>(searchConfiguration));
 
     commitCurrentConfiguration();
+}
+
+void Bar::applyRememberedType()
+{
+    m_typeWasRemembered = false;
+    if (SearchSettings::rememberTypeFilter() == 0) {
+        return;
+    }
+    const auto type = fileTypeFromName(SearchSettings::rememberedTypes().value(rememberedTypeSlot(this)));
+    if (type == KFileMetaData::Type::Empty) {
+        return;
+    }
+    DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
+    searchConfigurationCopy.setFileType(type);
+    m_typeWasRemembered = true;
+    updateStateToMatch(std::make_shared<const DolphinQuery>(std::move(searchConfigurationCopy)));
+}
+
+void Bar::rememberSearch()
+{
+    History::add(m_searchTermEditor->text());
+}
+
+void Bar::showHistory(const QString &text)
+{
+    if (text.isEmpty() || !SearchSettings::historyEnabled()) {
+        m_history->popup()->hide();
+        return;
+    }
+    QStringList entries = History::entries();
+    entries.removeAll(text); // what is typed already is no suggestion
+    m_historyModel->setStringList(entries);
+    m_history->setCompletionPrefix(text);
+    if (m_history->completionCount() == 0) {
+        m_history->popup()->hide();
+        return;
+    }
+    m_history->complete();
+    m_history->popup()->setCurrentIndex(QModelIndex()); // Enter keeps searching for what was typed
+}
+
+void Bar::searchFor(const QString &term)
+{
+    m_history->popup()->hide();
+    m_searchTermEditor->setText(term);
+    slotSearchTermEdited(term);
+    m_history->popup()->hide();
+    slotReturnPressed();
+}
+
+bool Bar::eventFilter(QObject *watched, QEvent *event)
+{
+    QAbstractItemView *popup = m_history ? m_history->popup() : nullptr;
+    if (popup && watched == popup && event->type() == QEvent::KeyPress) {
+        const int key = static_cast<QKeyEvent *>(event)->key();
+        const QModelIndex current = popup->currentIndex();
+        const bool chosen = current.isValid() && popup->selectionModel()->isSelected(current);
+        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+            if (chosen) {
+                searchFor(current.data().toString());
+            } else {
+                popup->hide();
+                slotReturnPressed();
+            }
+            return true;
+        }
+        if (key == Qt::Key_Escape) {
+            popup->hide();
+            return true;
+        }
+        if (key == Qt::Key_Delete && chosen) {
+            History::remove(current.data().toString());
+            showHistory(m_searchTermEditor->text());
+            return true;
+        }
+    } else if (popup && watched == popup->viewport() && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease)) {
+        const QPoint position = static_cast<QMouseEvent *>(event)->position().toPoint();
+        const QModelIndex index = popup->indexAt(position);
+        if (index.isValid() && HistoryDelegate::crossRect(popup->visualRect(index)).contains(position)) {
+            if (event->type() == QEvent::MouseButtonRelease) {
+                History::remove(index.data().toString());
+                showHistory(m_searchTermEditor->text());
+            }
+            return true;
+        }
+    }
+    return AnimatedHeightWidget::eventFilter(watched, event);
 }
 
 void Bar::slotSearchTermEdited(const QString &text)
@@ -314,6 +498,7 @@ void Bar::slotSearchTermEdited(const QString &text)
     DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
     searchConfigurationCopy.setSearchTerm(text);
     updateStateToMatch(std::make_shared<const DolphinQuery>(searchConfigurationCopy));
+    showHistory(text);
 
     if (searchConfigurationCopy.searchThrough() == SearchThrough::FileContents && !text.isEmpty()) {
         m_startSearchTimer->stop(); // Reading through files takes long, so it waits for Enter
@@ -327,6 +512,8 @@ void Bar::slotSearchTermEdited(const QString &text)
 
 void Bar::slotReturnPressed()
 {
+    m_history->popup()->hide();
+    rememberSearch();
     commitCurrentConfiguration();
     Q_EMIT focusViewRequest();
 }
@@ -356,6 +543,9 @@ void Bar::slotSaveSearch()
 
 bool Bar::isSearchConfigured() const
 {
+    if (m_typeWasRemembered && m_searchConfiguration->searchTerm().isEmpty() && !m_searchConfiguration->modifiedSinceDate().isValid()) {
+        return false; // the search waits for something to be typed
+    }
     return ::isSearchConfigured(m_searchConfiguration);
 }
 

@@ -43,16 +43,26 @@ The colors to start with are your icon theme's own folder colors, and the status
 
 Labels are saved in `~/.local/share/orca-files/folder-labels.json`, and your own list of colors and statuses next to it. Colors are also written to the folder's `.directory` file. Other file managers show your theme's version of a built-in color; a color of your own is an icon stored in your home folder, so it only shows on this computer. Labels follow renames and moves on the same drive done from KDE programs. Moving a folder to another drive, or renaming it from a terminal or another computer, loses them.
 
-### Search as you type
+### Search
 
-Add the folders you search most under **Configure Orca → Search**. Orca keeps its own list of their file names, so Ctrl+F in them shows results as you type, without Baloo. Any other folder is searched the way Dolphin does it: the folder is read while you search, which is slower.
+Ctrl+F has three buttons under the search box:
 
+- **Here** searches the current folder and everything below it.
+- **Indexed Folders** searches all the folders you added under **Configure Orca → Search** at once. It is greyed out until you add one.
+- **Everywhere** reads the disk from the root, mounted drives and shares included. It is slow.
+
+Orca keeps its own list of the file names in the added folders, so searching them shows results as you type, without Baloo. Anywhere else the folders are read while you search.
+
+- The **Filter** button has Match case, Match whole words, Match path, Regular expression, a file type and a date. It works the same with all three buttons. Words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path.
 - The lists are saved between runs. **Scan when Orca starts** can be turned off per folder; changes made while Orca was closed then show up at the next rescan.
-- In added folders the **Filter** button has Match case, Match whole words, Match path, Regular expression, a file type and a date.
-- In added folders, words are matched separately, `*` and `?` work as wildcards, and a word with a `/` is matched against the whole path.
 - While Orca is running, added folders with **Monitor for changes** on pick up changes made on this computer, by any program.
 - On network shares, changes made from other computers are only found by rescanning. An added share can be rescanned every so often.
-- Searching in file contents still reads the files, and starts when you press Enter. It is faster with `ripgrep`, and `ripgrep-all` adds PDFs, documents and subtitles.
+- Searching in file contents still reads the files, and starts when you press Enter. It is faster with `ripgrep`, and `ripgrep-all` adds PDFs, documents and subtitles. The file type and date filters work here too.
+
+Two things are off until you turn them on, under **Configure Orca → Search**, Search Bar:
+
+- **Search history.** Past searches that contain what you are typing are listed under the box. Up and down choose one, Enter searches for it, Delete or the cross forgets it, and Esc closes the list. A search is kept when you press Enter, open a result or close the bar. Only the words are stored, in `~/.local/share/orca-files/search-history`. Clear History deletes them.
+- **Remembering the file type filter**, one choice for all panes or one for each. It is applied when you open the search bar, and nothing is searched until you type.
 
 ### Copying and moving
 

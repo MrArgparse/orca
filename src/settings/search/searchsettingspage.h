@@ -12,10 +12,12 @@
 class QCheckBox;
 class QLabel;
 class QListWidget;
+class QRadioButton;
 class QSpinBox;
 class QTreeWidget;
 
-/** Which folders the name search keeps file lists of, and what it leaves out.
+/** Which folders the name search keeps file lists of, what it leaves out, and what the search
+ * bar remembers.
  */
 class SearchSettingsPage : public SettingsPageBase
 {
@@ -51,5 +53,8 @@ private:
     QLabel *m_networkNote;
     QLabel *m_lastScan;
     QListWidget *m_excludes;
+    QCheckBox *m_history;
+    QSpinBox *m_historySize;
+    QRadioButton *m_typeMemory[3];
     bool m_isLoading = false;
 };

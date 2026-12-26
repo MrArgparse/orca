@@ -4,7 +4,9 @@
  */
 #include "searchsettingspage.h"
 
+#include "dolphin_searchsettings.h"
 #include "search/instant/instantsearch.h"
+#include "search/searchhistory.h"
 
 #include <KLocalization>
 #include <KLocalizedString>
@@ -21,6 +23,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QSpinBox>
 #include <QStorageInfo>
 #include <QTabWidget>
@@ -53,7 +56,12 @@ SearchSettingsPage::SearchSettingsPage(QWidget *parent)
 
     auto foldersPage = new QWidget;
     tabs->addTab(foldersPage, i18nc("@title:tab", "Indexed Folders"));
-    auto columns = new QHBoxLayout(foldersPage);
+    auto foldersLayout = new QVBoxLayout(foldersPage);
+    auto foldersNote = new QLabel(i18nc("@info", "Searched by the Indexed Folders button. Here is also faster inside them."));
+    foldersNote->setWordWrap(true);
+    foldersLayout->addWidget(foldersNote);
+    auto columns = new QHBoxLayout;
+    foldersLayout->addLayout(columns);
 
     auto left = new QVBoxLayout;
     columns->addLayout(left, 1);
@@ -142,10 +150,60 @@ SearchSettingsPage::SearchSettingsPage(QWidget *parent)
     excludeButtons->addWidget(excludeRemove);
     excludeButtons->addStretch();
 
-    auto footer = new QLabel(i18nc("@info", "Ctrl+F in a folder outside this list reads it while searching, which is slower and has fewer filters."));
-    footer->setWordWrap(true);
-    footer->setEnabled(false);
-    layout->addWidget(footer);
+    auto barPage = new QWidget;
+    tabs->addTab(barPage, i18nc("@title:tab", "Search Bar"));
+    auto barLayout = new QVBoxLayout(barPage);
+    auto barNote = new QLabel(i18nc("@info", "These apply to all three search buttons."));
+    barNote->setWordWrap(true);
+    barLayout->addWidget(barNote);
+    barLayout->addSpacing(fontMetrics().height());
+
+    m_history = new QCheckBox(i18nc("@option:check", "Remember past searches and suggest them while typing"));
+    barLayout->addWidget(m_history);
+    auto sizeRow = new QHBoxLayout;
+    auto sizeLabel = new QLabel(i18nc("@label:spinbox", "Searches to remember:"));
+    m_historySize = new QSpinBox;
+    m_historySize->setRange(1, 500);
+    sizeLabel->setBuddy(m_historySize);
+    auto clearHistory = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-clear-history")), i18nc("@action:button", "Clear History"));
+    clearHistory->setToolTip(i18nc("@info:tooltip", "Forget all past searches now"));
+    sizeRow->addSpacing(fontMetrics().height() * 3 / 2);
+    sizeRow->addWidget(sizeLabel);
+    sizeRow->addWidget(m_historySize);
+    sizeRow->addWidget(clearHistory);
+    sizeRow->addStretch();
+    barLayout->addLayout(sizeRow);
+    connect(m_history, &QCheckBox::toggled, this, [this](bool on) {
+        m_historySize->setEnabled(on);
+        if (!m_isLoading) {
+            Q_EMIT changed();
+        }
+    });
+    connect(m_historySize, &QSpinBox::valueChanged, this, [this] {
+        if (!m_isLoading) {
+            Q_EMIT changed();
+        }
+    });
+    connect(clearHistory, &QPushButton::clicked, this, [clearHistory] {
+        Search::History::clear();
+        clearHistory->setEnabled(false);
+    });
+
+    barLayout->addSpacing(fontMetrics().height());
+    barLayout->addWidget(new QLabel(i18nc("@title:group", "File type filter (Videos, Audio, Documents…):")));
+    const QString memoryChoices[] = {i18nc("@option:radio", "Don't remember it"),
+                                     i18nc("@option:radio", "One choice for all panes"),
+                                     i18nc("@option:radio", "A separate choice for each pane")};
+    for (int i = 0; i < 3; ++i) {
+        m_typeMemory[i] = new QRadioButton(memoryChoices[i]);
+        barLayout->addWidget(m_typeMemory[i]);
+        connect(m_typeMemory[i], &QRadioButton::toggled, this, [this](bool on) {
+            if (on && !m_isLoading) {
+                Q_EMIT changed();
+            }
+        });
+    }
+    barLayout->addStretch();
 
     connect(m_table, &QTreeWidget::itemSelectionChanged, this, &SearchSettingsPage::showSelected);
     connect(m_table, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item, int column) {
@@ -223,6 +281,12 @@ void SearchSettingsPage::load()
     }
     m_excludes->clear();
     m_excludes->addItems(Search::Instant::excludes());
+    m_isLoading = true;
+    m_history->setChecked(SearchSettings::historyEnabled());
+    m_historySize->setValue(SearchSettings::historySize());
+    m_historySize->setEnabled(SearchSettings::historyEnabled());
+    m_typeMemory[std::clamp(SearchSettings::rememberTypeFilter(), 0, 2)]->setChecked(true);
+    m_isLoading = false;
     if (m_table->topLevelItemCount() > 0) {
         m_table->setCurrentItem(m_table->topLevelItem(0));
     }
@@ -310,6 +374,14 @@ void SearchSettingsPage::applySettings()
         excludes.append(m_excludes->item(i)->text());
     }
     Search::Instant::save(m_folders, excludes);
+    SearchSettings::setHistoryEnabled(m_history->isChecked());
+    SearchSettings::setHistorySize(m_historySize->value());
+    for (int i = 0; i < 3; ++i) {
+        if (m_typeMemory[i]->isChecked()) {
+            SearchSettings::setRememberTypeFilter(i);
+        }
+    }
+    SearchSettings::self()->save();
 }
 
 void SearchSettingsPage::restoreDefaults()
@@ -318,6 +390,9 @@ void SearchSettingsPage::restoreDefaults()
     m_folders.clear();
     m_excludes->clear();
     showSelected();
+    m_history->setChecked(false);
+    m_historySize->setValue(50);
+    m_typeMemory[0]->setChecked(true);
     Q_EMIT changed();
 }
 

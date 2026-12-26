@@ -14,7 +14,7 @@ using namespace Search;
 
 namespace
 {
-constexpr int searchLocationButtonsCount = 2;
+constexpr int searchLocationButtonsCount = 3;
 }
 
 BarSecondRowFlowLayout::BarSecondRowFlowLayout(QWidget *parent)
