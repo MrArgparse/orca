@@ -90,6 +90,7 @@ private:
         bool pinned = false;
         bool locked = false;
         qint64 accessed = 0; // when the tab was last used
+        QUrl back{}; // the folder its search was started from
     };
     struct Side {
         QList<Tab> tabs;

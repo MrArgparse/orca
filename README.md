@@ -31,7 +31,7 @@ Each pane has its own tabs, on top or in a sidebar. Turn on **Vertical Tabs** in
 
 - Switching tabs doesn't reload the folder, and your selection and scroll position stay put.
 - Right-click a tab to pin, lock, rename, color or duplicate it, move it to another pane, or detach it.
-- A locked tab keeps its folder. Opening another folder from it opens a new tab.
+- A locked tab keeps its folder. Opening another folder from it opens a new tab. Searching is not affected: results show in the same tab, and clearing the search returns to the folder.
 - Select several tabs with Ctrl or Shift to move, sort or close them together.
 - Folders opened from other programs go to a new tab on the active side instead of undoing your split. This needs the setting that opens new folders in tabs.
 

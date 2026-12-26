@@ -428,6 +428,12 @@ bool sameFolder(const QUrl &a, const QUrl &b)
 {
     return a.matches(b, QUrl::StripTrailingSlash);
 }
+
+// What Ctrl+F shows. A tag is a place which one goes to, so it does not count.
+bool isSearch(const QUrl &url)
+{
+    return url.scheme() != QLatin1String("tags") && Search::isSupportedSearchScheme(url.scheme());
+}
 }
 
 ViewTabs::ViewTabs(const Host &host, QAction *verticalAction, QAction *leftAction, QAction *rightAction, QObject *parent)
@@ -495,7 +501,8 @@ QJsonObject ViewTabs::toJson(const Tab &tab)
             {QStringLiteral("color"), tab.color},
             {QStringLiteral("pinned"), tab.pinned},
             {QStringLiteral("locked"), tab.locked},
-            {QStringLiteral("accessed"), tab.accessed}};
+            {QStringLiteral("accessed"), tab.accessed},
+            {QStringLiteral("back"), tab.back.toString()}};
 }
 
 ViewTabs::Tab ViewTabs::fromJson(const QJsonObject &object)
@@ -508,6 +515,7 @@ ViewTabs::Tab ViewTabs::fromJson(const QJsonObject &object)
     tab.pinned = object.value(QLatin1String("pinned")).toBool();
     tab.locked = object.value(QLatin1String("locked")).toBool();
     tab.accessed = object.value(QLatin1String("accessed")).toInteger();
+    tab.back = QUrl(object.value(QLatin1String("back")).toString());
     return tab;
 }
 
@@ -757,13 +765,28 @@ void ViewTabs::update(int side)
             tab.url = url;
         }
     } else if (!sameFolder(url, s.seen)) { // the user went somewhere else
+        const QUrl previous = s.seen;
         s.seen = url;
         Tab &tab = s.tabs[s.current];
-        if (!tab.locked) {
+        // A lock does not apply to searching: results show in the tab itself, and
+        // leaving them brings it back to the folder without opening another one.
+        const bool searching = isSearch(url);
+        const bool wasSearching = isSearch(previous);
+        if (searching && !wasSearching) {
+            tab.back = previous;
+        }
+        const bool leftSearch =
+            !searching && wasSearching && (sameFolder(url, tab.back) || sameFolder(url, Search::DolphinQuery(previous, QUrl()).searchPath()));
+        if (leftSearch && tab.locked && tab.back.isValid() && !sameFolder(url, tab.back)) {
+            // a saved search of another place: the locked tab returns to its own
+            tab.url = tab.back;
+            m_host.setUrl(view, tab.url);
+            s.seen = m_host.url(view);
+            save();
+        } else if (!tab.locked || searching || leftSearch) {
             tab.url = url;
             save();
-        } else if (!sameFolder(url, tab.url)) { // a locked tab keeps its
-                                                // folder: go there in a new tab
+        } else if (!sameFolder(url, tab.url)) { // a locked tab keeps what it shows: go there in a new tab
             m_host.setUrl(view, tab.url);
             s.seen = m_host.url(view);
             // Only once the folder is back, so that its scroll position is too.
