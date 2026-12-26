@@ -17,6 +17,9 @@
 
 #include <QElapsedTimer>
 #include <QHash>
+#include <atomic>
+#include <memory>
+
 #include <QObject>
 #include <QSet>
 #include <QSize>
@@ -295,6 +298,13 @@ private:
      */
     void startPreviewJob();
 
+    /** Looks for folder pictures for the folders among @p items. */
+    void requestFolderPictures(const KFileItemList &items);
+    void slotFolderPicture(const QString &folder, const QImage &picture, const std::shared_ptr<std::atomic_bool> &cancelled);
+    /** The folder's own picture if one was found, otherwise a null pixmap. */
+    QPixmap folderPicture(const KFileItem &item) const;
+    void forgetFolderPictures();
+
     /**
      * Transforms a raw preview image from a PreviewJob, applying scale and frame.
      * The transform is done in QImage space and converted to a QPixmap once.
@@ -402,6 +412,10 @@ private:
     QSet<KFileItem> m_finishedItems;
 
     KFileItemModel *m_model;
+
+    QHash<QString, QPixmap> m_folderPictures;
+    QHash<QString, QUrl> m_folderPictureUrls;
+    std::shared_ptr<std::atomic_bool> m_folderPicturesCancelled;
     QSize m_iconSize;
     qreal m_devicePixelRatio;
     int m_firstVisibleIndex;

@@ -1,0 +1,156 @@
+/*
+ * SPDX-FileCopyrightText: 2026 MrArgparse
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "folderpictures.h"
+
+#include <KConfigGroup>
+#include <KSharedConfig>
+
+#include <QCoreApplication>
+#include <QDirIterator>
+#include <QIcon>
+#include <QImageReader>
+#include <QPainter>
+#include <QRegularExpression>
+#include <QThreadPool>
+
+namespace
+{
+constexpr int PictureSize = 256;
+
+KConfigGroup settingsGroup()
+{
+    return KSharedConfig::openConfig()->group(QStringLiteral("FolderPictures"));
+}
+}
+
+FolderPictures &FolderPictures::instance()
+{
+    // Never destroyed: a thread stuck on a share must not keep the program from ending
+    static FolderPictures *pictures = new FolderPictures;
+    return *pictures;
+}
+
+FolderPictures::FolderPictures()
+    : m_pool(new QThreadPool)
+{
+    m_pool->setMaxThreadCount(4);
+    read();
+    m_watcher = KConfigWatcher::create(KSharedConfig::openConfig());
+    connect(m_watcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
+        if (group.name() == QLatin1String("FolderPictures")) {
+            read();
+            Q_EMIT changed();
+        }
+    });
+}
+
+QStringList FolderPictures::defaultNames()
+{
+    return {QStringLiteral("folder.jpg"), QStringLiteral("folder.png"), QStringLiteral("cover.*"), QStringLiteral("*-poster.jpg")};
+}
+
+void FolderPictures::read()
+{
+    const KConfigGroup group = settingsGroup();
+    m_settings.enabled = group.readEntry("Enabled", false);
+    m_settings.names = group.readEntry("Names", defaultNames());
+    m_settings.onShares = group.readEntry("OnShares", true);
+    m_settings.pictureOnly = group.readEntry("PictureOnly", false);
+}
+
+const FolderPictures::Settings &FolderPictures::settings() const
+{
+    return m_settings;
+}
+
+void FolderPictures::store(const Settings &settings)
+{
+    KConfigGroup group = settingsGroup();
+    const auto flags = KConfig::Persistent | KConfig::Notify;
+    group.writeEntry("Enabled", settings.enabled, flags);
+    group.writeEntry("Names", settings.names, flags);
+    group.writeEntry("OnShares", settings.onShares, flags);
+    group.writeEntry("PictureOnly", settings.pictureOnly, flags);
+    group.sync();
+    m_settings = settings;
+    Q_EMIT changed();
+}
+
+void FolderPictures::request(const QString &folder, const std::shared_ptr<std::atomic_bool> &cancelled)
+{
+    m_pool->start([this, folder, names = m_settings.names, cancelled] {
+        if (*cancelled) {
+            return;
+        }
+        const QImage picture = find(folder, names);
+        QMetaObject::invokeMethod(
+            this,
+            [this, folder, picture, cancelled] {
+                Q_EMIT loaded(folder, picture, cancelled);
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+QImage FolderPictures::find(const QString &folder, const QStringList &names)
+{
+    QList<QRegularExpression> patterns;
+    for (const QString &name : names) {
+        patterns.append(QRegularExpression::fromWildcard(name, Qt::CaseInsensitive));
+    }
+    // The folder is gone through once; for each pattern the files which fit it are noted
+    QList<QStringList> matches(patterns.size());
+    QDirIterator entries(folder, QDir::Files | QDir::Hidden);
+    while (entries.hasNext()) {
+        entries.next();
+        const QString name = entries.fileName();
+        for (int i = 0; i < patterns.size(); ++i) {
+            if (patterns.at(i).match(name).hasMatch()) {
+                matches[i].append(name);
+                break;
+            }
+        }
+    }
+    for (QStringList &candidates : matches) {
+        candidates.sort(Qt::CaseInsensitive);
+        for (const QString &name : std::as_const(candidates)) {
+            QImageReader reader(folder + QLatin1Char('/') + name);
+            reader.setDecideFormatFromContent(true);
+            reader.setAutoTransform(true);
+            const QSize size = reader.size();
+            if (size.isValid() && (size.width() > PictureSize || size.height() > PictureSize)) {
+                // Enough for both ways of showing it
+                const QSize scaled = size.scaled(PictureSize, PictureSize, Qt::KeepAspectRatioByExpanding);
+                if (scaled.width() < size.width()) {
+                    reader.setScaledSize(scaled);
+                }
+            }
+            const QImage image = reader.read();
+            if (!image.isNull()) {
+                return image;
+            }
+        }
+    }
+    return QImage();
+}
+
+QImage FolderPictures::onFolder(const QImage &picture, const QIcon &folderIcon)
+{
+    QImage result(PictureSize, PictureSize, QImage::Format_ARGB32_Premultiplied);
+    result.fill(Qt::transparent);
+    QPainter painter(&result);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    folderIcon.paint(&painter, result.rect());
+
+    // The front of the folder: below the tab, inside the edges
+    const QRect front(PictureSize * 11 / 100, PictureSize * 30 / 100, PictureSize * 78 / 100, PictureSize * 56 / 100);
+    QRect source(QPoint(0, 0), front.size().scaled(picture.size(), Qt::KeepAspectRatio));
+    source.moveCenter(picture.rect().center());
+    painter.drawImage(front, picture, source);
+    return result;
+}
+
+#include "moc_folderpictures.cpp"

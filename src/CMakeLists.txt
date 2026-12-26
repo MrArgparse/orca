@@ -196,7 +196,7 @@ ecm_qt_declare_logging_category(dolphinprivate
     EXPORT DOLPHIN
 )
 
-target_sources(dolphinprivate PRIVATE views/tooltips/infotip.cpp)
+target_sources(dolphinprivate PRIVATE views/tooltips/infotip.cpp kitemviews/private/folderpictures.cpp)
 
 if(HAVE_BALOO)
     target_sources(dolphinprivate PRIVATE
@@ -374,6 +374,7 @@ target_sources(dolphinstatic PRIVATE
     settings/viewmodes/contentdisplaytab.cpp
     settings/viewmodes/generalviewsettingspage.cpp
     settings/viewmodes/infotipsdialog.cpp
+    settings/viewmodes/folderpicturesdialog.cpp
     statusbar/diskspaceusagemenu.cpp
     statusbar/dolphinstatusbar.cpp
     statusbar/mountpointobserver.cpp

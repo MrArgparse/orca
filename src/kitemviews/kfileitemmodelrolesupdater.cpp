@@ -9,6 +9,7 @@
 #include "dolphindebug.h"
 #include "kfileitemmodel.h"
 #include "private/folderlabels.h"
+#include "private/folderpictures.h"
 #include "private/kdirectorycontentscounter.h"
 #include "private/kpixmapmodifier.h"
 
@@ -106,6 +107,12 @@ KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QO
     , m_balooFileMonitor(nullptr)
 #endif
 {
+    m_folderPicturesCancelled = std::make_shared<std::atomic_bool>(false);
+    connect(&FolderPictures::instance(), &FolderPictures::loaded, this, &KFileItemModelRolesUpdater::slotFolderPicture);
+    connect(&FolderPictures::instance(), &FolderPictures::changed, this, [this] {
+        forgetFolderPictures();
+        resetFolderPreviews();
+    });
     Q_ASSERT(model);
 
     const KConfigGroup globalConfig(KSharedConfig::openConfig(), QStringLiteral("PreviewSettings"));
@@ -154,6 +161,7 @@ KFileItemModelRolesUpdater::~KFileItemModelRolesUpdater()
 #if HAVE_BALOO
     forgetAwaitedDetails();
 #endif
+    *m_folderPicturesCancelled = true;
     killPreviewJob();
 }
 
@@ -444,6 +452,9 @@ void KFileItemModelRolesUpdater::slotItemsRemoved(const KItemRangeList &itemRang
     Q_UNUSED(itemRanges)
 
     const bool allItemsRemoved = (m_model->count() == 0);
+    if (allItemsRemoved) {
+        forgetFolderPictures();
+    }
 
 #if HAVE_BALOO
     if (allItemsRemoved) {
@@ -616,6 +627,11 @@ void KFileItemModelRolesUpdater::slotGotPreview(const KFileItem &item, const QIm
         return;
     }
 
+    if (!folderPicture(item).isNull()) {
+        slotPreviewFailed(item); // which puts the folder's own picture there
+        return;
+    }
+
     // A colored folder keeps its icon: the preview would be drawn on the icon theme's folder.
     if (item.isDir() && !FolderLabels::instance()->color(item).isEmpty()) {
         slotPreviewFailed(item);
@@ -644,7 +660,7 @@ void KFileItemModelRolesUpdater::slotPreviewFailed(const KFileItem &item)
     const int index = m_model->index(item);
     if (index >= 0) {
         SmallHash data;
-        data.insert("iconPixmap", QPixmap());
+        data.insert("iconPixmap", folderPicture(item));
 
         setModelData(index, data);
 
@@ -1123,6 +1139,71 @@ void KFileItemModelRolesUpdater::updateVisibleIcons()
     // remaining items.
 }
 
+void KFileItemModelRolesUpdater::requestFolderPictures(const KFileItemList &items)
+{
+    FolderPictures &pictures = FolderPictures::instance();
+    const FolderPictures::Settings &settings = pictures.settings();
+    if (!settings.enabled) {
+        return;
+    }
+    for (const KFileItem &item : items) {
+        const QString path = item.localPath();
+        if (path.isEmpty() || !item.isDir() || (!settings.onShares && item.isSlow())) {
+            continue;
+        }
+        m_folderPictureUrls.insert(path, item.url());
+        pictures.request(path, m_folderPicturesCancelled);
+    }
+}
+
+void KFileItemModelRolesUpdater::slotFolderPicture(const QString &folder, const QImage &picture, const std::shared_ptr<std::atomic_bool> &cancelled)
+{
+    if (cancelled != m_folderPicturesCancelled || !m_previewShown) {
+        return;
+    }
+    const int index = m_model->index(m_folderPictureUrls.value(folder));
+    if (index < 0) {
+        return;
+    }
+    const KFileItem item = m_model->fileItem(index);
+    if (picture.isNull()) {
+        // It has gone: the folder gets its usual look back
+        if (m_folderPictures.remove(folder)) {
+            SmallHash data;
+            data.insert("iconPixmap", QPixmap());
+            setModelData(index, data);
+        }
+        return;
+    }
+    QImage image = picture;
+    if (!FolderPictures::instance().settings().pictureOnly) {
+        QString name = FolderLabels::instance()->iconName(item);
+        if (name.isEmpty()) {
+            name = item.iconName();
+        }
+        image = FolderPictures::onFolder(picture, QIcon::fromTheme(name, QIcon::fromTheme(QStringLiteral("folder"))));
+    }
+    const QPixmap pixmap = transformPreviewImage(image);
+    m_folderPictures.insert(folder, pixmap);
+    SmallHash data;
+    data.insert("iconPixmap", pixmap);
+    data.insert("hoverSequencePixmaps", QVariant::fromValue(QVector<QPixmap>()));
+    setModelData(index, data);
+}
+
+QPixmap KFileItemModelRolesUpdater::folderPicture(const KFileItem &item) const
+{
+    return item.isDir() ? m_folderPictures.value(item.localPath()) : QPixmap();
+}
+
+void KFileItemModelRolesUpdater::forgetFolderPictures()
+{
+    *m_folderPicturesCancelled = true;
+    m_folderPicturesCancelled = std::make_shared<std::atomic_bool>(false);
+    m_folderPictures.clear();
+    m_folderPictureUrls.clear();
+}
+
 void KFileItemModelRolesUpdater::startPreviewJob()
 {
     m_state = PreviewJobRunning;
@@ -1134,6 +1215,7 @@ void KFileItemModelRolesUpdater::startPreviewJob()
 
     const KFileItemList items = m_pendingPreviewItems;
     m_pendingPreviewItems.clear();
+    requestFolderPictures(items);
 
     KIO::PreviewJob *job = new KIO::PreviewJob(items, cacheSize(), &m_enabledPlugins);
     job->setDevicePixelRatio(m_devicePixelRatio);
@@ -1207,7 +1289,7 @@ QSize KFileItemModelRolesUpdater::cacheSize()
 
 void KFileItemModelRolesUpdater::loadNextHoverSequencePreview()
 {
-    if (m_hoverSequenceItem.isNull() || m_hoverSequencePreviewJob) {
+    if (m_hoverSequenceItem.isNull() || m_hoverSequencePreviewJob || !folderPicture(m_hoverSequenceItem).isNull()) {
         return;
     }
 

@@ -8,6 +8,7 @@
 #include "dolphin_generalsettings.h"
 #include "dolphindebug.h"
 #include "dolphinmainwindow.h"
+#include "folderpicturesdialog.h"
 #include "infotipsdialog.h"
 #include "views/viewproperties.h"
 
@@ -69,6 +70,14 @@ GeneralViewSettingsPage::GeneralViewSettingsPage(const QUrl &url, QWidget *paren
     topLayout->addRow(i18nc("@title:group", "Browsing: "), m_openArchivesAsFolder);
     topLayout->addRow(QString(), m_autoExpandFolders);
 
+    // Saved by its own OK button too
+    auto folderPictures = new QPushButton(i18nc("@action:button", "Folder Pictures…"));
+    connect(folderPictures, &QPushButton::clicked, this, [this] {
+        FolderPicturesDialog dialog(this);
+        dialog.exec();
+    });
+    topLayout->addRow(QString(), folderPictures);
+
     topLayout->addItem(new QSpacerItem(0, Dolphin::VERTICAL_SPACER_HEIGHT, QSizePolicy::Fixed, QSizePolicy::Fixed));
 
 #if HAVE_BALOO
@@ -105,6 +114,7 @@ GeneralViewSettingsPage::GeneralViewSettingsPage(const QUrl &url, QWidget *paren
     });
     connect(m_toolTipShareMedia, &QCheckBox::toggled, this, &GeneralViewSettingsPage::changed);
     topLayout->addRow(QString(), toolTipOptions);
+
     // The information panel uses the last box too, so it stays usable without tooltips
     connect(m_showToolTips, &QCheckBox::toggled, this, [this, infoTips](bool shown) {
         for (QCheckBox *view : m_toolTipViews) {
