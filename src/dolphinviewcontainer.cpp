@@ -652,6 +652,13 @@ void DolphinViewContainer::setFocusToSearchBar()
     m_searchBar->selectAll();
 }
 
+void DolphinViewContainer::restoreSearchTerm()
+{
+    if (isSearchBarVisible() && !isSearchUrl(m_urlNavigator->locationUrl())) {
+        m_searchBar->restoreKeptTerm();
+    }
+}
+
 void DolphinViewContainer::setSelectionModeEnabled(bool enabled, KActionCollection *actionCollection, SelectionMode::BottomBar::Contents bottomBarContents)
 {
     const bool wasEnabled = m_view->selectionMode();

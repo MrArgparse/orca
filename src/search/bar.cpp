@@ -281,9 +281,26 @@ void Bar::selectAll()
     m_searchTermEditor->selectAll();
 }
 
+void Bar::restoreKeptTerm()
+{
+    if (m_keptTerm.isEmpty() || !m_searchTermEditor->text().isEmpty()) {
+        return;
+    }
+    DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
+    searchConfigurationCopy.setSearchTerm(m_keptTerm);
+    updateStateToMatch(std::make_shared<const DolphinQuery>(searchConfigurationCopy));
+    // Reading through files takes long, so that waits for Enter
+    if (searchConfigurationCopy.searchThrough() != SearchThrough::FileContents) {
+        commitCurrentConfiguration();
+    }
+}
+
 void Bar::setVisible(bool visible, Animated animated, HideBehavior hideBehavior)
 {
     if (!visible) {
+        if (isVisible() && isEnabled()) { // not while it is already closing
+            m_keptTerm = m_searchTermEditor->text();
+        }
         m_history->popup()->hide();
         m_startSearchTimer->stop();
         if (hideBehavior == HideBehavior::RestoreUrl) {
@@ -389,12 +406,7 @@ void Bar::keyPressEvent(QKeyEvent *event)
 {
     QWidget::keyPressEvent(event);
     if (event->key() == Qt::Key_Escape) {
-        if (m_searchTermEditor->text().isEmpty()) {
-            setVisible(false, WithAnimation);
-        } else {
-            // Clear the text input
-            slotSearchTermEdited(QString());
-        }
+        setVisible(false, WithAnimation);
     }
 }
 

@@ -89,6 +89,9 @@ public:
      */
     void selectAll();
 
+    /** Puts back what was in the box when the bar was last closed, and searches for it again. */
+    void restoreKeptTerm();
+
     /**
      * All showing and hiding of this bar is supposed to go through this method. When hiding this bar, it emits all the necessary signals to restore the view
      * container to a non-search URL.
@@ -154,7 +157,7 @@ Q_SIGNALS:
     void visibilityChanged(bool visible);
 
 protected:
-    /** Handles Escape key presses to clear the search field or close this bar. */
+    /** Closes this bar on Escape. */
     void keyPressEvent(QKeyEvent *event) override;
     /** Allows moving the focus to the view with the Down arrow key. */
     void keyReleaseEvent(QKeyEvent *event) override;
@@ -244,6 +247,10 @@ private:
     QTimer *m_startSearchTimer = nullptr;
 
     friend DolphinSearchBarTest;
+
+private:
+    /** What the box held when the bar was last closed. */
+    QString m_keptTerm;
 };
 
 }

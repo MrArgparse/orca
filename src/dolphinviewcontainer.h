@@ -197,6 +197,9 @@ public:
      */
     void setFocusToSearchBar();
 
+    /** For a search bar which was just opened again: see Search::Bar::restoreKeptTerm(). */
+    void restoreSearchTerm();
+
     /**
      * Sets a selection mode that is useful for quick and easy selecting or deselecting of files.
      * This method is the central authority about enabling or disabling selection mode:

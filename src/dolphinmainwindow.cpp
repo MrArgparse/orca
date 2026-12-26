@@ -1459,7 +1459,11 @@ void DolphinMainWindow::paste()
 
 void DolphinMainWindow::find()
 {
+    const bool reopened = !m_activeViewContainer->isSearchBarVisible();
     m_activeViewContainer->setSearchBarVisible(true);
+    if (reopened) {
+        m_activeViewContainer->restoreSearchTerm();
+    }
     m_activeViewContainer->setFocusToSearchBar();
 }
 
