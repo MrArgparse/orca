@@ -194,6 +194,9 @@ private Q_SLOTS:
 
     /** Lists the past searches containing @p text. */
     void showHistory(const QString &text);
+    /** The button, Down and Ctrl+Space: the matching past searches, or all if none match. */
+    void askForHistory();
+    void updateHistoryButton();
 
     /** As asked for with Ctrl+Space: fills in the only past search which matches, or lists those
      * which do. */

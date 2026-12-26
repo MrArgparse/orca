@@ -128,7 +128,7 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
     m_historyAction->setText(i18nc("action:button", "Past searches (Ctrl+Space)"));
     connect(m_historyAction, &QAction::triggered, this, [this] {
         m_searchTermEditor->setFocus();
-        showHistory(m_searchTermEditor->text());
+        askForHistory();
     });
 
     // Add "Save search" button inside search box
@@ -136,6 +136,8 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
     m_saveSearchAction->setIcon(QIcon::fromTheme(QStringLiteral("document-save-symbolic")));
     m_saveSearchAction->setText(i18nc("action:button", "Save this search to quickly access it again in the future"));
     m_searchTermEditor->addAction(m_historyAction, QLineEdit::TrailingPosition);
+    // Switched on or off in the settings: the arrow follows at once
+    connect(SearchSettings::self(), &SearchSettings::configChanged, this, &Bar::updateHistoryButton);
     m_searchTermEditor->addAction(m_saveSearchAction, QLineEdit::TrailingPosition);
     connect(m_saveSearchAction, &QAction::triggered, this, &Bar::slotSaveSearch);
 
@@ -293,7 +295,7 @@ void Bar::setVisible(bool visible, Animated animated, HideBehavior hideBehavior)
     }
     if (visible) {
         SearchSettings::self()->load();
-        m_historyAction->setVisible(SearchSettings::historyEnabled());
+        updateHistoryButton();
         Instant::prepare(m_searchConfiguration->searchPath()); // Scanning starts before anything is typed
     }
     AnimatedHeightWidget::setVisible(visible, animated);
@@ -445,12 +447,29 @@ void Bar::applyRememberedType()
 void Bar::rememberSearch()
 {
     History::add(m_searchTermEditor->text());
+    updateHistoryButton();
+}
+
+void Bar::updateHistoryButton()
+{
+    // Never a button which would do nothing: gone with the history off or empty
+    m_historyAction->setVisible(SearchSettings::historyEnabled() && !History::entries().isEmpty());
+}
+
+void Bar::askForHistory()
+{
+    SearchSettings::self()->load();
+    updateHistoryButton();
+    showHistory(m_searchTermEditor->text());
+    if (!m_history->popup()->isVisible()) {
+        showHistory(QString()); // nothing matches what is typed: all of them
+    }
 }
 
 void Bar::showHistory(const QString &text)
 {
     SearchSettings::self()->load(); // may have been changed in another window, which is another program
-    m_historyAction->setVisible(SearchSettings::historyEnabled());
+    updateHistoryButton();
     if (!SearchSettings::historyEnabled()) {
         m_history->popup()->hide();
         return;
@@ -502,6 +521,8 @@ bool Bar::eventFilter(QObject *watched, QEvent *event)
     if (watched == m_searchTermEditor) {
         if (event->type() == QEvent::FocusIn) {
             m_clickedIntoBox = static_cast<QFocusEvent *>(event)->reason() == Qt::MouseFocusReason;
+            SearchSettings::self()->load(); // may have been changed in another window
+            updateHistoryButton();
         } else if (event->type() == QEvent::MouseButtonRelease && std::exchange(m_clickedIntoBox, false)
                    && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton && !m_searchTermEditor->hasSelectedText()) {
             // After the box has placed its cursor
@@ -524,10 +545,7 @@ bool Bar::eventFilter(QObject *watched, QEvent *event)
         auto key = static_cast<QKeyEvent *>(event);
         if (key->key() == Qt::Key_Down && !(key->modifiers() & ~Qt::KeypadModifier)) {
             if (event->type() == QEvent::KeyPress) {
-                showHistory(m_searchTermEditor->text());
-                if (!m_history->popup()->isVisible()) {
-                    showHistory(QString()); // nothing matches what is typed: all of them
-                }
+                askForHistory();
                 if (!m_history->popup()->isVisible()) {
                     Q_EMIT focusViewRequest();
                 }
