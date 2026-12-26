@@ -11,7 +11,7 @@
 class QTreeWidget;
 
 /**
- * The colors and statuses that can be given to folders.
+ * The colors and statuses that can be given to folders, and the colors for tabs.
  */
 class LabelsSettingsPage : public SettingsPageBase
 {
@@ -27,6 +27,7 @@ public:
 private:
     struct List {
         bool isColor = false;
+        bool forTabs = false;
         QTreeWidget *tree = nullptr;
         QList<FolderLabels::Style> styles;
     };
@@ -37,6 +38,7 @@ private:
 
     List m_colors;
     List m_statuses;
+    List m_tabColors;
 };
 
 #endif

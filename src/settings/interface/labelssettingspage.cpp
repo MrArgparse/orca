@@ -18,11 +18,35 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
 #include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStandardPaths>
 #include <QTreeWidget>
 #include <QUuid>
 #include <QVBoxLayout>
+
+namespace
+{
+/** Asks for the height of its content, but scrolls instead of making the dialog too tall for the screen. */
+class FittingScrollArea : public QScrollArea
+{
+public:
+    using QScrollArea::QScrollArea;
+
+    QSize sizeHint() const override
+    {
+        const QSize content = widget()->sizeHint();
+        return QSize(content.width(), qMin(content.height(), screen()->availableGeometry().height() * 3 / 5));
+    }
+    QSize minimumSizeHint() const override
+    {
+        return QSize(widget()->minimumSizeHint().width() + verticalScrollBar()->sizeHint().width(), 200);
+    }
+};
+}
 
 LabelsSettingsPage::LabelsSettingsPage(QWidget *parent)
     : SettingsPageBase(parent)
@@ -31,12 +55,25 @@ LabelsSettingsPage::LabelsSettingsPage(QWidget *parent)
     m_colors.isColor = true;
     m_colors.styles = labels->colorStyles();
     m_statuses.styles = labels->statusStyles();
+    m_tabColors.isColor = true;
+    m_tabColors.forTabs = true;
+    m_tabColors.styles = labels->tabColorStyles();
 
-    auto layout = new QVBoxLayout(this);
+    auto outer = new QVBoxLayout(this);
+    outer->setContentsMargins({});
+    auto scroll = new FittingScrollArea(this);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    outer->addWidget(scroll);
+    auto content = new QWidget(scroll);
+    auto layout = new QVBoxLayout(content);
     layout->addWidget(new QLabel(i18nc("@label", "Folder colors:"), this));
     layout->addWidget(createList(m_colors), 2);
     layout->addWidget(new QLabel(i18nc("@label", "Folder statuses:"), this));
     layout->addWidget(createList(m_statuses), 1);
+    layout->addWidget(new QLabel(i18nc("@label", "Tab colors:"), this));
+    layout->addWidget(createList(m_tabColors), 1);
+    scroll->setWidget(content);
 }
 
 QWidget *LabelsSettingsPage::createList(List &list)
@@ -118,7 +155,7 @@ QWidget *LabelsSettingsPage::createList(List &list)
         if (i < 0) {
             return;
         }
-        const int used = FolderLabels::instance()->folderCount(list.styles.at(i).id, list.isColor);
+        const int used = list.forTabs ? 0 : FolderLabels::instance()->folderCount(list.styles.at(i).id, list.isColor);
         if (used > 0
             && KMessageBox::warningContinueCancel(this,
                                                   i18ncp("@info",
@@ -151,14 +188,16 @@ QWidget *LabelsSettingsPage::createList(List &list)
         move(1);
     });
     connect(defaults, &QPushButton::clicked, this, [this, &list, update] {
-        const auto wanted = list.isColor ? FolderLabels::defaultColors() : FolderLabels::defaultStatuses();
+        const auto wanted = list.forTabs ? FolderLabels::defaultTabColors() : list.isColor ? FolderLabels::defaultColors() : FolderLabels::defaultStatuses();
         if (list.styles == wanted) {
             return;
         }
         if (KMessageBox::warningContinueCancel(this,
-                                               i18nc("@info",
-                                                     "This removes your own entries and changes to this list. Folders using an entry of yours go back to "
-                                                     "normal when you apply."))
+                                               list.forTabs
+                                                   ? i18nc("@info", "This removes your own entries and changes to this list.")
+                                                   : i18nc("@info",
+                                                           "This removes your own entries and changes to this list. Folders using an entry of yours go back to "
+                                                           "normal when you apply."))
             != KMessageBox::Continue) {
             return;
         }
@@ -180,7 +219,18 @@ void LabelsSettingsPage::fill(const List &list, int current)
         auto item = new QTreeWidgetItem(list.tree, {style.name});
         // The solid large folder for colors, not the outline the theme draws at small sizes
         const int extent = list.isColor ? 64 : 22;
-        const QPixmap pixmap = FolderLabels::preview(style, list.isColor).pixmap(QSize(extent, extent), devicePixelRatioF());
+        QPixmap pixmap;
+        if (list.forTabs) {
+            pixmap = QPixmap(QSize(22, 22));
+            pixmap.fill(Qt::transparent);
+            QPainter painter(&pixmap);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(style.look));
+            painter.drawRoundedRect(QRectF(2, 4, 18, 14), 3, 3);
+        } else {
+            pixmap = FolderLabels::preview(style, list.isColor).pixmap(QSize(extent, extent), devicePixelRatioF());
+        }
         // The same when selected: theme icons would otherwise be recolored to plain white
         QIcon icon(pixmap);
         icon.addPixmap(pixmap, QIcon::Selected);
@@ -195,14 +245,16 @@ void LabelsSettingsPage::fill(const List &list, int current)
 bool LabelsSettingsPage::edit(FolderLabels::Style &style, const List &list)
 {
     QDialog dialog(this);
-    dialog.setWindowTitle(list.isColor ? i18nc("@title:window", "Folder Color") : i18nc("@title:window", "Folder Status"));
+    dialog.setWindowTitle(list.forTabs       ? i18nc("@title:window", "Tab Color")
+                              : list.isColor ? i18nc("@title:window", "Folder Color")
+                                             : i18nc("@title:window", "Folder Status"));
     auto form = new QFormLayout(&dialog);
 
     auto name = new QLineEdit(style.name, &dialog);
     form->addRow(i18nc("@label:textbox", "Name:"), name);
 
     bool builtIn = false;
-    if (list.isColor) {
+    if (list.isColor && !list.forTabs) {
         for (const FolderLabels::Style &s : FolderLabels::defaultColors()) {
             builtIn |= s.id == style.id;
         }
@@ -290,6 +342,7 @@ void LabelsSettingsPage::applySettings()
         }
     }
     FolderLabels::instance()->setStyles(m_colors.styles, m_statuses.styles);
+    FolderLabels::instance()->setTabColorStyles(m_tabColors.styles);
 }
 
 void LabelsSettingsPage::restoreDefaults()

@@ -18,7 +18,7 @@ class QIcon;
 class QFileSystemWatcher;
 
 /**
- * A color and a status per folder. They are kept in one file in the user's data directory,
+ * A color and a status per folder, and the list of colors for tabs. They are kept in one file in the user's data directory,
  * so they work the same on network mounts and don't change anything about each other.
  * The color is also written to the folder's .directory file for other programs to see.
  */
@@ -41,8 +41,14 @@ public:
 
     static QList<Style> defaultColors();
     static QList<Style> defaultStatuses();
+    static QList<Style> defaultTabColors();
     QList<Style> colorStyles() const;
     QList<Style> statusStyles() const;
+    /** Their ids are what a tab remembers; the ids of the built-in ones are their original "#rrggbb". */
+    QList<Style> tabColorStyles() const;
+    void setTabColorStyles(const QList<Style> &colors);
+    /** The "#rrggbb" a tab with this color is drawn in, empty for none or a removed one. */
+    QString tabColor(const QString &id) const;
     /** Replaces both lists. Folders that had a color or status that is gone lose it. */
     void setStyles(const QList<Style> &colors, const QList<Style> &statuses);
     int folderCount(const QString &id, bool isColor) const;
@@ -98,6 +104,7 @@ private:
     QString m_iconDir;
     QList<Style> m_colors;
     QList<Style> m_statuses;
+    QList<Style> m_tabColors;
     QHash<QString, Label> m_labels;
     int m_pins = 0;
     QFileSystemWatcher *m_watcher;

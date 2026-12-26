@@ -1,5 +1,6 @@
 /* Local addition: separate tabs for each split view, horizontal or vertical. */
 #include "viewtabs.h"
+#include "kitemviews/private/folderlabels.h"
 #include "panelheader.h"
 
 #include "search/dolphinquery.h"
@@ -44,16 +45,6 @@ enum {
 };
 constexpr int CloseSize = 18;
 const char DetachedEnv[] = "DOLPHIN_DETACHED_TAB";
-
-const std::pair<const char *, const char *> Palette[] = {{"None", ""},
-                                                         {"Red", "#da4453"},
-                                                         {"Orange", "#f67400"},
-                                                         {"Yellow", "#fdbc4b"},
-                                                         {"Green", "#27ae60"},
-                                                         {"Cyan", "#1abc9c"},
-                                                         {"Blue", "#3daee9"},
-                                                         {"Violet", "#9b59b6"},
-                                                         {"Grey", "#7f8c8d"}};
 
 QColor mix(const QColor &top, const QColor &bottom, qreal amount)
 {
@@ -449,6 +440,8 @@ ViewTabs::ViewTabs(const Host &host, QAction *verticalAction, QAction *leftActio
     m_detached = qgetenv(DetachedEnv);
     qunsetenv(DetachedEnv);
     load();
+    // colors edited in the settings, here or in another window
+    connect(FolderLabels::instance(), &FolderLabels::changed, this, &ViewTabs::later);
     connect(m_vertical, &QAction::toggled, this, [this](bool vertical) {
         m_left->setEnabled(vertical);
         m_right->setEnabled(vertical);
@@ -1038,7 +1031,11 @@ void ViewTabs::draw(int side)
     const int style = m_host.tabStyle();
     QString state = QStringLiteral("%1,%2,%3,%4").arg(s.current).arg(closable).arg(style).arg(canClose(side));
     for (const Tab &tab : std::as_const(s.tabs)) {
-        state += QStringLiteral("|%1,%2,%3,%4,%5,%6").arg(tab.id).arg(tab.url.toString(), tab.name, tab.color).arg(tab.pinned).arg(tab.locked);
+        state += QStringLiteral("|%1,%2,%3,%4,%5,%6")
+                     .arg(tab.id)
+                     .arg(tab.url.toString(), tab.name, FolderLabels::instance()->tabColor(tab.color))
+                     .arg(tab.pinned)
+                     .arg(tab.locked);
     }
     for (const Tab &tab : std::as_const(s.tabs)) {
         state += s.selected.contains(tab.id) ? QLatin1Char('1') : QLatin1Char('0');
@@ -1065,7 +1062,7 @@ void ViewTabs::draw(int side)
             auto item = new QListWidgetItem(iconFor(tab), title(tab), s.list);
             item->setToolTip(tipFor(tab));
             item->setData(IdRole, tab.id);
-            item->setData(ColorRole, tab.color);
+            item->setData(ColorRole, FolderLabels::instance()->tabColor(tab.color));
             item->setData(PinnedRole, tab.pinned);
             item->setData(SelectedRole, s.selected.contains(tab.id));
         }
@@ -1088,7 +1085,7 @@ void ViewTabs::draw(int side)
             text.replace(QLatin1Char('&'), QStringLiteral("&&"));
             s.bar->addTab(iconFor(tab), text);
             s.bar->setTabToolTip(i, tipFor(tab));
-            s.bar->setTabData(i, QVariantList{tab.color, tab.pinned, s.selected.contains(tab.id)});
+            s.bar->setTabData(i, QVariantList{FolderLabels::instance()->tabColor(tab.color), tab.pinned, s.selected.contains(tab.id)});
         }
         s.bar->setElideMode(Qt::ElideRight); // lays the tabs out again, now that pins are known
         s.bar->setCurrentIndex(s.current);
@@ -1379,12 +1376,13 @@ void ViewTabs::sort(int side, const QList<int> &ids, int key)
     const int currentId = s.tabs[s.current].id;
     s.tabs[s.current].accessed = QDateTime::currentMSecsSinceEpoch(); // the tab in use is the latest
     auto colorRank = [](const Tab &tab) {
-        for (int i = 1; i < int(std::size(Palette)); ++i) {
-            if (tab.color == QLatin1String(Palette[i].second)) {
+        const auto colors = FolderLabels::instance()->tabColorStyles();
+        for (int i = 0; i < colors.size(); ++i) {
+            if (tab.color == colors[i].id) {
                 return i;
             }
         }
-        return int(std::size(Palette)); // no color: last
+        return int(colors.size()); // no color: last
     };
     auto before = [&](const Tab &a, const Tab &b) {
         switch (key) {
@@ -1702,14 +1700,18 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
     QAction *lock = add(&menu, "object-locked", allLocked ? label("Unlock Tab", "Unlock Tabs") : label("Lock Tab", "Lock Tabs"));
     QMenu *colorMenu = menu.addMenu(QIcon::fromTheme(QStringLiteral("color-management")), QStringLiteral("Tab Color"));
     QList<QAction *> colors;
-    for (const auto &[name, value] : Palette) {
-        QAction *action = colorMenu->addAction(QString::fromLatin1(name));
-        action->setData(QString::fromLatin1(value));
+    const FolderLabels *labels = FolderLabels::instance();
+    QList<FolderLabels::Style> choices = labels->tabColorStyles();
+    choices.prepend({QString(), QStringLiteral("None"), QString()});
+    for (const FolderLabels::Style &choice : std::as_const(choices)) {
+        QAction *action = colorMenu->addAction(QString(choice.name).replace(QLatin1Char('&'), QLatin1String("&&")));
+        action->setData(choice.id);
         action->setCheckable(true);
-        action->setChecked(sameColor && first.color == action->data().toString());
-        if (*value) {
+        // a tab whose color was removed counts as having none
+        action->setChecked(sameColor && (labels->tabColor(first.color).isEmpty() ? choice.id.isEmpty() : first.color == choice.id));
+        if (!choice.look.isEmpty()) {
             QPixmap swatch(CloseSize, CloseSize);
-            swatch.fill(QColor(QString::fromLatin1(value)));
+            swatch.fill(QColor(choice.look));
             action->setIcon(QIcon(swatch));
         }
         colors << action;

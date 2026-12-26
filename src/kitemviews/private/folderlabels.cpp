@@ -47,6 +47,49 @@ QList<FolderLabels::Style> FolderLabels::defaultStatuses()
             {QStringLiteral("pinned"), QStringLiteral("Pinned"), QStringLiteral("window-pin"), true}};
 }
 
+QList<FolderLabels::Style> FolderLabels::defaultTabColors()
+{
+    const std::pair<const char *, const char *> colors[] = {{"Red", "#da4453"},
+                                                            {"Orange", "#f67400"},
+                                                            {"Yellow", "#fdbc4b"},
+                                                            {"Green", "#27ae60"},
+                                                            {"Cyan", "#1abc9c"},
+                                                            {"Blue", "#3daee9"},
+                                                            {"Violet", "#9b59b6"},
+                                                            {"Grey", "#7f8c8d"}};
+    QList<Style> list;
+    for (const auto &[name, value] : colors) {
+        list << Style{QLatin1String(value), QLatin1String(name), QLatin1String(value)};
+    }
+    return list;
+}
+
+QList<FolderLabels::Style> FolderLabels::tabColorStyles() const
+{
+    return m_tabColors;
+}
+
+QString FolderLabels::tabColor(const QString &id) const
+{
+    for (const Style &style : m_tabColors) {
+        if (style.id == id) {
+            return style.look;
+        }
+    }
+    return QString();
+}
+
+void FolderLabels::setTabColorStyles(const QList<Style> &colors)
+{
+    load();
+    if (colors == m_tabColors) {
+        return;
+    }
+    m_tabColors = colors;
+    saveStyles();
+    Q_EMIT changed({});
+}
+
 QList<FolderLabels::Style> FolderLabels::colorStyles() const
 {
     return m_colors;
@@ -212,25 +255,35 @@ bool FolderLabels::loadStyles()
     }
     const QList<Style> colors = readStyles(root.value(QLatin1String("colors")), defaultColors());
     const QList<Style> statuses = readStyles(root.value(QLatin1String("statuses")), defaultStatuses());
-    if (colors == m_colors && statuses == m_statuses) {
+    const QList<Style> tabColors = readStyles(root.value(QLatin1String("tabColors")), defaultTabColors());
+    if (colors == m_colors && statuses == m_statuses && tabColors == m_tabColors) {
         return false;
     }
     m_colors = colors;
     m_statuses = statuses;
+    m_tabColors = tabColors;
     return true;
 }
 
 void FolderLabels::saveStyles() const
 {
     // Untouched lists are not written, so that they stay the defaults
-    if (m_colors == defaultColors() && m_statuses == defaultStatuses()) {
+    QJsonObject root;
+    const auto add = [&root](const QString &key, const QList<Style> &styles, const QList<Style> &defaults) {
+        if (styles != defaults) {
+            root.insert(key, writeStyles(styles));
+        }
+    };
+    add(QStringLiteral("colors"), m_colors, defaultColors());
+    add(QStringLiteral("statuses"), m_statuses, defaultStatuses());
+    add(QStringLiteral("tabColors"), m_tabColors, defaultTabColors());
+    if (root.isEmpty()) {
         QFile::remove(m_stylesFile);
         return;
     }
     QSaveFile file(m_stylesFile);
     if (file.open(QIODevice::WriteOnly)) {
-        file.write(
-            QJsonDocument(QJsonObject{{QStringLiteral("colors"), writeStyles(m_colors)}, {QStringLiteral("statuses"), writeStyles(m_statuses)}}).toJson());
+        file.write(QJsonDocument(root).toJson());
         file.commit();
     }
 }
