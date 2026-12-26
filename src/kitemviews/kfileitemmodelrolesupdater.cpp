@@ -28,6 +28,7 @@
 
 #if HAVE_BALOO
 #include "private/kbaloorolesprovider.h"
+#include "private/mediadetailsreader.h"
 #include <Baloo/File>
 #include <Baloo/FileMonitor>
 #endif
@@ -126,6 +127,9 @@ KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QO
     m_resolvableRoles.insert("isExpandable");
 #if HAVE_BALOO
     m_resolvableRoles += KBalooRolesProvider::instance().roles();
+
+    m_readMediaDetails = ContentDisplaySettings::readMediaDetails();
+    connect(ContentDisplaySettings::self(), &KCoreConfigSkeleton::configChanged, this, &KFileItemModelRolesUpdater::slotMediaSettingChanged);
 #endif
 
     m_directoryContentsCounter = new KDirectoryContentsCounter(m_model, this);
@@ -147,6 +151,9 @@ KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QO
 
 KFileItemModelRolesUpdater::~KFileItemModelRolesUpdater()
 {
+#if HAVE_BALOO
+    forgetAwaitedDetails();
+#endif
     killPreviewJob();
 }
 
@@ -439,6 +446,10 @@ void KFileItemModelRolesUpdater::slotItemsRemoved(const KItemRangeList &itemRang
     const bool allItemsRemoved = (m_model->count() == 0);
 
 #if HAVE_BALOO
+    if (allItemsRemoved) {
+        // The folder was left: what is still waiting need not be read
+        forgetAwaitedDetails();
+    }
     if (m_balooFileMonitor) {
         // Don't let the FileWatcher watch for removed items
         if (allItemsRemoved) {
@@ -906,9 +917,29 @@ void KFileItemModelRolesUpdater::applyChangedBalooRolesForItem(const KFileItem &
         data.insert(role, QVariant());
     }
 
-    const SmallHash roleValues = rolesProvider.roleValues(file, m_roles);
+    SmallHash roleValues = rolesProvider.roleValues(file, m_roles);
     for (const auto &[key, value] : roleValues) {
         data.insert(key, value);
+    }
+
+    if (readsMediaDetails(item)) {
+        const QString path = item.localPath();
+        const qint64 modified = item.time(KFileItem::ModificationTime).toSecsSinceEpoch();
+        const qint64 size = item.size();
+        MediaDetailsReader &reader = MediaDetailsReader::instance();
+        KFileMetaData::PropertyMultiMap properties;
+        if (reader.lookup(path, modified, size, properties)) {
+            roleValues = rolesProvider.roleValues(properties, path, m_roles);
+            for (const auto &[key, value] : roleValues) {
+                data.insert(key, value);
+            }
+        } else {
+            connect(&reader, &MediaDetailsReader::ready, this, &KFileItemModelRolesUpdater::slotMediaDetailsReady, Qt::UniqueConnection);
+            if (!m_awaitedDetails.contains(path)) {
+                reader.request(path, modified, size);
+            }
+            m_awaitedDetails.insert(path, item.url());
+        }
     }
 
     const int index = m_model->index(item);
@@ -917,6 +948,67 @@ void KFileItemModelRolesUpdater::applyChangedBalooRolesForItem(const KFileItem &
 #ifndef Q_CC_MSVC
     Q_UNUSED(item)
 #endif
+#endif
+}
+
+bool KFileItemModelRolesUpdater::readsMediaDetails(const KFileItem &item)
+{
+#if HAVE_BALOO
+    if (!m_readMediaDetails || item.isDir() || item.localPath().isEmpty()) {
+        return false;
+    }
+    const QSet<QByteArray> wanted = QSet<QByteArray>(m_roles).intersect(KBalooRolesProvider::instance().mediaRoles());
+    if (wanted.isEmpty()) {
+        return false;
+    }
+    // Counting lines and words means reading a text file from end to end
+    if (!wanted.contains("lineCount") && !wanted.contains("wordCount") && item.mimetype().startsWith(QLatin1String("text/"))) {
+        return false;
+    }
+    const QString folder = QFileInfo(item.localPath()).path();
+    auto it = m_folderLacksIndex.constFind(folder);
+    if (it == m_folderLacksIndex.constEnd()) {
+        it = m_folderLacksIndex.insert(folder, !KFileItemModel::indexLacksReason(QUrl::fromLocalFile(folder)).isEmpty());
+    }
+    return it.value();
+#else
+    Q_UNUSED(item)
+    return false;
+#endif
+}
+
+void KFileItemModelRolesUpdater::slotMediaDetailsReady(const QString &path)
+{
+    const auto it = m_awaitedDetails.constFind(path);
+    if (it == m_awaitedDetails.constEnd()) {
+        return;
+    }
+    const KFileItem item = m_model->fileItem(it.value());
+    m_awaitedDetails.erase(it);
+    if (!item.isNull()) {
+        applyChangedBalooRolesForItem(item);
+    }
+}
+
+void KFileItemModelRolesUpdater::slotMediaSettingChanged()
+{
+    if (m_readMediaDetails == ContentDisplaySettings::readMediaDetails()) {
+        return;
+    }
+    m_readMediaDetails = !m_readMediaDetails;
+    forgetAwaitedDetails();
+    m_finishedItems.clear();
+    startUpdating();
+}
+
+void KFileItemModelRolesUpdater::forgetAwaitedDetails()
+{
+#if HAVE_BALOO
+    for (auto it = m_awaitedDetails.constBegin(); it != m_awaitedDetails.constEnd(); ++it) {
+        MediaDetailsReader::instance().cancel(it.key());
+    }
+    m_awaitedDetails.clear();
+    m_folderLacksIndex.clear();
 #endif
 }
 
@@ -958,6 +1050,17 @@ void KFileItemModelRolesUpdater::startUpdating()
     // Terminate all updates that are currently active.
     killPreviewJob();
     m_pendingIndexes.clear();
+
+#if HAVE_BALOO
+    // What is on screen now is read before what was asked for earlier
+    if (m_readMediaDetails && !m_awaitedDetails.isEmpty()) {
+        QStringList visible;
+        for (int i = m_firstVisibleIndex; i <= m_lastVisibleIndex && i < m_model->count(); ++i) {
+            visible.append(m_model->fileItem(i).localPath());
+        }
+        MediaDetailsReader::instance().prioritize(visible);
+    }
+#endif
 
     QElapsedTimer timer;
     timer.start();
@@ -1456,6 +1559,8 @@ SmallHash KFileItemModelRolesUpdater::rolesData(const KFileItem &item, int index
 #if HAVE_BALOO
     if (m_balooFileMonitor) {
         m_balooFileMonitor->addFile(item.localPath());
+        applyChangedBalooRolesForItem(item);
+    } else if (readsMediaDetails(item)) {
         applyChangedBalooRolesForItem(item);
     }
 #endif

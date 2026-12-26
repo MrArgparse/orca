@@ -1381,6 +1381,21 @@ QList<KFileItemModel::RoleInfo> KFileItemModel::rolesInformation()
 QString KFileItemModel::indexerUnavailableReason(const QUrl &folder)
 {
 #if HAVE_BALOO
+    // What the index does not have is read from the files then, which only local paths allow
+    if (ContentDisplaySettings::readMediaDetails()
+        && (folder.isLocalFile() || folder.scheme() == QLatin1String("orcasearch") || folder.scheme() == QLatin1String("filenamesearch"))) {
+        return QString();
+    }
+    return indexLacksReason(folder);
+#else
+    Q_UNUSED(folder)
+    return i18nc("@info:tooltip", "This information comes from File Search, which this version of Orca was built without.");
+#endif
+}
+
+QString KFileItemModel::indexLacksReason(const QUrl &folder)
+{
+#if HAVE_BALOO
     const Baloo::IndexerConfig config;
     if (!config.fileIndexingEnabled()) {
         return i18nc("@info:tooltip", "File Search is disabled. Enable it in System Settings to see this information.");
@@ -1394,7 +1409,7 @@ QString KFileItemModel::indexerUnavailableReason(const QUrl &folder)
     return QString();
 #else
     Q_UNUSED(folder)
-    return i18nc("@info:tooltip", "This information comes from File Search, which this version of Orca was built without.");
+    return QString();
 #endif
 }
 

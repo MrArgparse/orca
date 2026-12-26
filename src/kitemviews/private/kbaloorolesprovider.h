@@ -11,6 +11,8 @@
 #include "dolphin_export.h"
 #include "smallhash.h"
 
+#include <KFileMetaData/Properties>
+
 #include <QHash>
 #include <QSet>
 #include <QVariant>
@@ -42,6 +44,12 @@ public:
      *         with the URL \a url.
      */
     SmallHash roleValues(const Baloo::File &file, const QSet<QByteArray> &roles) const;
+
+    /** The same, with the properties of the file @p path already at hand. */
+    SmallHash roleValues(const KFileMetaData::PropertyMultiMap &properties, const QString &path, const QSet<QByteArray> &roles) const;
+
+    /** The roles which are read out of the file's contents. */
+    QSet<QByteArray> mediaRoles() const;
 
 protected:
     KBalooRolesProvider();

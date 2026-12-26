@@ -86,13 +86,27 @@ QSet<QByteArray> KBalooRolesProvider::roles() const
     return m_roles;
 }
 
+QSet<QByteArray> KBalooRolesProvider::mediaRoles() const
+{
+    QSet<QByteArray> roles = m_roles;
+    // These are kept beside the file, not inside it
+    for (const char *role : {"tags", "rating", "comment", "originUrl"}) {
+        roles.remove(role);
+    }
+    return roles;
+}
+
 SmallHash KBalooRolesProvider::roleValues(const Baloo::File &file, const QSet<QByteArray> &roles) const
+{
+    return roleValues(file.properties(), file.path(), roles);
+}
+
+SmallHash KBalooRolesProvider::roleValues(const KFileMetaData::PropertyMultiMap &propMap, const QString &path, const QSet<QByteArray> &roles) const
 {
     SmallHash values;
 
     using entry = std::pair<const KFileMetaData::Property::Property &, const QVariant &>;
 
-    const auto &propMap = file.properties();
     auto rangeBegin = propMap.constKeyValueBegin();
 
     while (rangeBegin != propMap.constKeyValueEnd()) {
@@ -160,7 +174,7 @@ SmallHash KBalooRolesProvider::roleValues(const Baloo::File &file, const QSet<QB
         return values;
     }
 
-    KFileMetaData::UserMetaData md(file.path());
+    KFileMetaData::UserMetaData md(path);
     attributes = md.queryAttributes(attributes);
 
     if (attributes & KFileMetaData::UserMetaData::Tags) {

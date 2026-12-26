@@ -10,6 +10,7 @@
 #include "dolphin_generalsettings.h"
 #include "settings/settingspagebase.h"
 
+class QCheckBox;
 class QRadioButton;
 class QSpinBox;
 
@@ -45,6 +46,7 @@ private:
     QRadioButton *m_useCombinedPermissions;
     QRadioButton *m_elideMiddle;
     QRadioButton *m_elideEnding;
+    QCheckBox *m_readMediaDetails = nullptr;
 };
 
 #endif // GENERALTAB_H

@@ -265,6 +265,9 @@ private Q_SLOTS:
 
     void applyChangedBalooRoles(const QString &file);
     void applyChangedBalooRolesForItem(const KFileItem &file);
+    /** A file whose details were asked for has been read. */
+    void slotMediaDetailsReady(const QString &path);
+    void slotMediaSettingChanged();
 
     void slotDirectoryContentsCountReceived(const QString &path, int count, long long size);
 
@@ -453,6 +456,13 @@ private:
 #if HAVE_BALOO
     Baloo::FileMonitor *m_balooFileMonitor;
     Baloo::IndexerConfig m_balooConfig;
+
+    /** Whether the media details of @p item are to be read from the file itself. */
+    bool readsMediaDetails(const KFileItem &item);
+    void forgetAwaitedDetails();
+    bool m_readMediaDetails = false;
+    QHash<QString, bool> m_folderLacksIndex;
+    QHash<QString, QUrl> m_awaitedDetails; // path, and the item it belongs to
 #endif
 };
 

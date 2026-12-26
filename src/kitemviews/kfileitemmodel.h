@@ -227,6 +227,10 @@ public:
      */
     static QString indexerUnavailableReason(const QUrl &folder);
 
+    /** Why the file index has no details for @p folder; empty if it has them. Unlike the above, this
+     * does not count reading them from the files. */
+    static QString indexLacksReason(const QUrl &folder);
+
     /** set to true to hide application/x-trash files */
     void setShowTrashMime(bool show);
 

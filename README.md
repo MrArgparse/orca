@@ -74,6 +74,12 @@ Two things are off until you turn them on, under **Configure Orca → Search**, 
 
 Folders show their number of items, as in Dolphin. **Calculate Folder Sizes** (Ctrl+K, or the right-click menu) adds up what is inside the selected folders, or inside all of them if no folder is selected, hidden files included. It turns the Size column on. A `~` means the figure is still being counted, or part of the folder could not be read. The sizes stay until you press F5 or leave the folder, and do not follow later changes. Links inside a folder are not followed. It is not available in the columns view. You can add it to a pane's toolbar, change its shortcut, or take it out of the menu under **Configure Orca → Context Menu**.
 
+### Media columns on shares and other drives
+
+Columns such as Duration, Dimensions, Video Codec or Artist normally come from File Search, so they are greyed out for folders it has not read. Tick **Configure Orca → View → Content Display → Read media details from the files when File Search has none** and Orca reads them out of the files themselves. It is off by default.
+
+The files on screen are read first and the columns fill in as they go. What was read is kept in `~/.cache/orca-files/media-details`, so a file is read again only when its size or modification time changes. Sorting by one of these columns reads every file in the folder, which can take a while on a share. This works for mounted shares, not for `smb://` addresses.
+
 ### Copying and moving
 
 Copies and moves started in Orca share one window: the list of transfers on one side (the ⇆ button moves it to the other), and on the other the chosen one with its speed, a graph in your accent color, the time left, **Pause** and **Cancel**. When nothing arrives for a few seconds it says **Stalled**.

@@ -201,6 +201,7 @@ if(HAVE_BALOO)
         views/tooltips/dolphinfilemetadatawidget.cpp
         views/tooltips/tooltipmanager.cpp
         kitemviews/private/kbaloorolesprovider.cpp
+        kitemviews/private/mediadetailsreader.cpp
         views/tooltips/dolphinfilemetadatawidget.h
         views/tooltips/tooltipmanager.h
         kitemviews/private/kbaloorolesprovider.h
@@ -262,6 +263,8 @@ set_target_properties(dolphinprivate PROPERTIES
     VERSION ${DOLPHINPRIVATE_VERSION}
     SOVERSION ${DOLPHINPRIVATE_SOVERSION}
 )
+
+target_compile_definitions(dolphinprivate PRIVATE ORCA_METADATA_HELPER="${KDE_INSTALL_FULL_LIBEXECDIR}/orca-files-metadata")
 
 install(TARGETS dolphinprivate ${KDE_INSTALL_TARGETS_DEFAULT_ARGS} LIBRARY NAMELINK_SKIP)
 
@@ -512,6 +515,11 @@ add_library(orcasearch MODULE search/instant/worker.cpp search/instant/fileindex
 target_link_libraries(orcasearch PRIVATE Qt6::Core Qt6::Network KF6::KIOCore KF6::I18n KF6::FileMetaData)
 set_target_properties(orcasearch PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/kf6/kio")
 install(TARGETS orcasearch DESTINATION ${KDE_INSTALL_PLUGINDIR}/kf6/kio)
+
+# Reads media details for the columns, apart from the window
+add_executable(orca-files-metadata mediadetails/main.cpp)
+target_link_libraries(orca-files-metadata PRIVATE Qt6::Core KF6::FileMetaData)
+install(TARGETS orca-files-metadata DESTINATION ${KDE_INSTALL_LIBEXECDIR})
 
 add_executable(dolphin)
 set_target_properties(dolphin PROPERTIES OUTPUT_NAME orca-files)

@@ -10,8 +10,10 @@
 #include <KLocalizedString>
 
 #include <QButtonGroup>
+#include <QCheckBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QRadioButton>
 #include <QSpinBox>
 
@@ -114,6 +116,16 @@ ContentDisplayTab::ContentDisplayTab(QWidget *parent)
     elidingModeGroup->addButton(m_elideMiddle);
     elidingModeGroup->addButton(m_elideEnding);
 
+    m_readMediaDetails = new QCheckBox(i18nc("@option:check", "Read media details from the files when File Search has none"));
+    topLayout->addRow(i18nc("@title:group", "Media columns:"), m_readMediaDetails);
+    auto mediaNote = new QLabel(i18nc("@info",
+                                      "Fills the video, audio, image and document columns on network shares and other drives too. "
+                                      "Files on screen are read first. Reading from a share can be slow."));
+    mediaNote->setWordWrap(true);
+    mediaNote->setEnabled(false);
+    topLayout->addRow(QString(), mediaNote);
+    connect(m_readMediaDetails, &QCheckBox::toggled, this, &SettingsPageBase::changed);
+
 #ifndef Q_OS_WIN
     connect(m_recursiveDirectorySizeLimit, &QSpinBox::valueChanged, this, &SettingsPageBase::changed);
     connect(m_numberOfItems, &QRadioButton::toggled, this, &SettingsPageBase::changed);
@@ -153,6 +165,7 @@ void ContentDisplayTab::applySettings()
 #endif
     setSortingChoiceValue();
     settings->setUseShortRelativeDates(m_useRelatetiveDates->isChecked());
+    settings->setReadMediaDetails(m_readMediaDetails->isChecked());
 
     if (m_useSymbolicPermissions->isChecked()) {
         settings->setUsePermissionsFormat(ContentDisplaySettings::EnumUsePermissionsFormat::SymbolicFormat);
@@ -182,6 +195,7 @@ void ContentDisplayTab::loadSettings()
 #endif
     m_useRelatetiveDates->setChecked(settings->useShortRelativeDates());
     m_useShortDates->setChecked(!settings->useShortRelativeDates());
+    m_readMediaDetails->setChecked(settings->readMediaDetails());
     m_useSymbolicPermissions->setChecked(settings->usePermissionsFormat() == ContentDisplaySettings::EnumUsePermissionsFormat::SymbolicFormat);
     m_useNumericPermissions->setChecked(settings->usePermissionsFormat() == ContentDisplaySettings::EnumUsePermissionsFormat::NumericFormat);
     m_useCombinedPermissions->setChecked(settings->usePermissionsFormat() == ContentDisplaySettings::EnumUsePermissionsFormat::CombinedFormat);
