@@ -30,10 +30,16 @@ public:
 
 Q_SIGNALS:
     void errorMessage(const QString &error);
+    /** "New Folder" was chosen in the menu. Orca asks for the name itself. */
+    void folderRequested(const QUrl &parent);
 
 protected Q_SLOTS:
     /** @see KNewFileMenu::slotResult() */
     void slotResult(KJob *job) override;
+
+private:
+    /** Makes the menu's folder entry emit folderRequested() instead of opening KDE's dialog. */
+    void takeOverFolderEntry();
 };
 
 #endif

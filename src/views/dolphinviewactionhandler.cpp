@@ -167,6 +167,17 @@ void DolphinViewActionHandler::createActions(SelectionMode::ActionTextHelper *ac
     m_actionCollection->setDefaultShortcuts(propertiesAction, {Qt::ALT | Qt::Key_Return, Qt::ALT | Qt::Key_Enter});
     connect(propertiesAction, &QAction::triggered, this, &DolphinViewActionHandler::slotProperties);
 
+    QAction *folderSizesAction = m_actionCollection->addAction(QStringLiteral("calculate_folder_sizes"));
+    folderSizesAction->setText(i18nc("@action", "Calculate Folder Sizes"));
+    folderSizesAction->setWhatsThis(i18nc("@info:whatsthis",
+                                          "Adds up the sizes of the selected folders, or of all folders shown if none is selected. "
+                                          "A ~ marks a size which is still being counted or has parts which can't be read."));
+    folderSizesAction->setIcon(QIcon::fromTheme(QStringLiteral("accessories-calculator")));
+    m_actionCollection->setDefaultShortcuts(folderSizesAction, {Qt::CTRL | Qt::Key_K});
+    connect(folderSizesAction, &QAction::triggered, this, [this] {
+        m_currentView->calculateFolderSizes();
+    });
+
     QAction *copyPathAction = m_actionCollection->addAction(QStringLiteral("copy_location"));
     copyPathAction->setText(i18nc("@action:incontextmenu", "Copy Location"));
     copyPathAction->setWhatsThis(i18nc("@info:whatsthis copy_location", "This will copy the path of the first selected item into the clipboard."));

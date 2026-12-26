@@ -454,6 +454,13 @@ SmallHash KFileItemModel::data(int index) const
         }
 
         SmallHash result = data->values;
+        if (!m_calculatedSizes.isEmpty() && data->item.isDir()) {
+            const auto calculated = m_calculatedSizes.constFind(data->item.url());
+            if (calculated != m_calculatedSizes.cend()) {
+                result.insert(sharedValue("calculatedSize"), calculated->first);
+                result.insert(sharedValue("calculatedPartial"), calculated->second);
+            }
+        }
         // The url is not stored per item (it is derivable from the KFileItem); inject it here.
         result.insert(sharedValue("url"), data->item.url());
         return result;
@@ -465,6 +472,34 @@ QUrl KFileItemModel::url(int index) const
 {
     // "url" is not stored in the per-item role cache; read it straight from the item.
     return fileItem(index).url();
+}
+
+void KFileItemModel::setCalculatedSize(const QUrl &url, qulonglong bytes, bool partial)
+{
+    const int position = index(url);
+    if (position < 0) {
+        return;
+    }
+    m_calculatedSizes.insert(url, {bytes, partial});
+    Q_EMIT itemsChanged(KItemRangeList() << KItemRange(position, 1), {"size", "calculatedSize", "calculatedPartial"});
+}
+
+void KFileItemModel::clearCalculatedSizes()
+{
+    if (m_calculatedSizes.isEmpty()) {
+        return;
+    }
+    m_calculatedSizes.clear();
+    if (count() > 0) {
+        Q_EMIT itemsChanged(KItemRangeList() << KItemRange(0, count()), {"size", "calculatedSize", "calculatedPartial"});
+    }
+}
+
+void KFileItemModel::sortCalculatedSizes()
+{
+    if (sortRole() == "size") {
+        resortAllItems();
+    }
 }
 
 bool KFileItemModel::setData(int index, const SmallHash &values)
@@ -1904,6 +1939,7 @@ void KFileItemModel::slotClear()
     qDeleteAll(m_filteredItems);
     m_filteredItems.clear();
     m_groups.clear();
+    m_calculatedSizes.clear();
 
     m_maximumUpdateIntervalTimer->stop();
     m_resortAllItemsTimer->stop();
@@ -2667,6 +2703,21 @@ int KFileItemModel::sortRoleCompare(const ItemData *a, const ItemData *b, const 
     }
 
     case SizeRole: {
+        if (!m_calculatedSizes.isEmpty() && itemA.isDir()) {
+            const auto calculatedA = m_calculatedSizes.constFind(itemA.url());
+            const auto calculatedB = m_calculatedSizes.constFind(itemB.url());
+            const bool hasA = calculatedA != m_calculatedSizes.cend();
+            const bool hasB = calculatedB != m_calculatedSizes.cend();
+            if (hasA || hasB) {
+                if (hasA != hasB) {
+                    return hasA ? +1 : -1;
+                }
+                if (calculatedA->first != calculatedB->first) {
+                    return calculatedA->first < calculatedB->first ? -1 : +1;
+                }
+                break;
+            }
+        }
         if (ContentDisplaySettings::directorySizeMode() == ContentDisplaySettings::EnumDirectorySizeMode::ContentCount && itemA.isDir()) {
             // folders first then
             // items A and B are folders thanks to lessThan checks

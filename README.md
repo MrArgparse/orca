@@ -64,6 +64,14 @@ Two things are off until you turn them on, under **Configure Orca → Search**, 
 - **Search history.** Past searches that contain what you are typing are listed under the box. Up and down choose one, Enter searches for it, Delete or the cross forgets it, and Esc closes the list. A search is kept when you press Enter, open a result or close the bar. Only the words are stored, in `~/.local/share/orca-files/search-history`. Clear History deletes them.
 - **Remembering the file type filter**, one choice for all panes or one for each. It is applied when you open the search bar, and nothing is searched until you type.
 
+### New folders
+
+**Create New → Folder** and Ctrl+Shift+N open a box for the name. A `/` in a name makes folders inside folders. Tick **Create multiple folders** to type one name per line, and Ctrl+Enter creates them. In that list Ctrl+click adds another cursor, Ctrl+drag another selection, Ctrl+Shift+drag selects a column, and Esc goes back to one cursor. Names that are already there are left as they are. Each new folder is its own step for Undo.
+
+### Folder sizes
+
+Folders show their number of items, as in Dolphin. **Calculate Folder Sizes** (Ctrl+K, or the right-click menu) adds up what is inside the selected folders, or inside all of them if no folder is selected, hidden files included. It turns the Size column on. A `~` means the figure is still being counted, or part of the folder could not be read. The sizes stay until you press F5 or leave the folder, and do not follow later changes. Links inside a folder are not followed. It is not available in the columns view. You can add it to a pane's toolbar, change its shortcut, or take it out of the menu under **Configure Orca → Context Menu**.
+
 ### Copying and moving
 
 Copies and moves started in Orca share one window: the list of transfers on one side (the ⇆ button moves it to the other), and on the other the chosen one with its speed, a graph in your accent color, the time left, **Pause** and **Cancel**. When nothing arrives for a few seconds it says **Stalled**.
@@ -83,6 +91,7 @@ Orca has a tray icon while it runs, and closing the last window leaves it there,
 - Expanding a folder in details view could select the items inside it.
 - Cut files stopped looking cut if you started another move before the first one finished.
 - Locked panels keep their title.
+- Erasing the search box closed the search bar, so one Backspace too many went back a folder.
 - **Rescan Now** scans the added search folders again. Add it to the main toolbar with **Configure Toolbars**.
 - "File Already Exists" opens on top of the transfer window and gets the keyboard.
 - Right-clicking empty space in search results no longer offers Empty Trash.

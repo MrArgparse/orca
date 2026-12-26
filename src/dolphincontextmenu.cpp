@@ -257,6 +257,10 @@ void DolphinContextMenu::addDirectoryItemContextMenu()
         newFileMenu->deleteLater();
     });
     connect(newFileMenu, &DolphinNewFileMenu::directoryCreationRejected, newFileMenu, &DolphinNewFileMenu::deleteLater);
+    connect(newFileMenu, &DolphinNewFileMenu::folderRequested, m_mainWindow, [newFileMenu, mainWindow = m_mainWindow](const QUrl &parent) {
+        mainWindow->createDirectory(parent);
+        newFileMenu->deleteLater();
+    });
 
     QMenu *menu = newFileMenu->menu();
     menu->setTitle(i18nc("@title:menu Create new folder, file, link, etc.", "Create New"));
@@ -392,6 +396,10 @@ void DolphinContextMenu::addViewportContextMenu()
     }
     addSeparator();
 
+    if (ContextMenuSettings::showCalculateFolderSizes()) {
+        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("calculate_folder_sizes")));
+    }
+
     // Insert 'Sort By' and 'View Mode'
     if (ContextMenuSettings::showSortBy()) {
         addAction(m_mainWindow->actionCollection()->action(QStringLiteral("sort")));
@@ -418,6 +426,9 @@ void DolphinContextMenu::addSearchViewportContextMenu()
     if (ContextMenuSettings::showAddToPlaces() && !placeExists(m_mainWindow->activeViewContainer()->url())) {
         addAction(m_mainWindow->actionCollection()->action(QStringLiteral("add_to_places")));
         addSeparator();
+    }
+    if (ContextMenuSettings::showCalculateFolderSizes()) {
+        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("calculate_folder_sizes")));
     }
     if (ContextMenuSettings::showSortBy()) {
         addAction(m_mainWindow->actionCollection()->action(QStringLiteral("sort")));
@@ -451,6 +462,12 @@ void DolphinContextMenu::insertDefaultItemActions(const KFileItemListProperties 
 
     // Insert 'Rename'
     addAction(collection->action(KStandardAction::name(KStandardAction::RenameFile)));
+
+    if (ContextMenuSettings::showCalculateFolderSizes() && std::any_of(m_selectedItems.cbegin(), m_selectedItems.cend(), [](const KFileItem &item) {
+            return item.isDir();
+        })) {
+        addAction(collection->action(QStringLiteral("calculate_folder_sizes")));
+    }
 
     // Insert 'Add to Places' entry if appropriate
     if (ContextMenuSettings::showAddToPlaces() && m_selectedItems.count() == 1 && m_fileInfo.isDir() && !placeExists(m_fileInfo.url())) {

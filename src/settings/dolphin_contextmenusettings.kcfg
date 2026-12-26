@@ -6,6 +6,10 @@
       http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
     <kcfgfile name="orca-filesrc"/>
     <group name="ContextMenu">
+        <entry name="ShowCalculateFolderSizes" type="Bool">
+            <label>Show 'Calculate Folder Sizes' in context menu.</label>
+            <default>true</default>
+        </entry>
         <entry name="ShowCopyMoveMenu" type="Bool">
             <label>Show 'Copy To' and 'Move To' commands in context menu</label>
             <default>false</default>

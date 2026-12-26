@@ -62,7 +62,8 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
                                                                 QStringLiteral("duplicate"),
                                                                 QStringLiteral("open_terminal_here"),
                                                                 QStringLiteral("copy_to_inactive_split_view"),
-                                                                QStringLiteral("move_to_inactive_split_view")});
+                                                                QStringLiteral("move_to_inactive_split_view"),
+                                                                QStringLiteral("calculate_folder_sizes")});
     KPageWidgetItem *contextMenuSettingsFrame = addPage(contextMenuSettingsPage, i18nc("@title:group", "Context Menu"));
     contextMenuSettingsFrame->setIcon(QIcon::fromTheme(QStringLiteral("preferences-desktop-menu-edit")));
     connect(contextMenuSettingsPage, &ContextMenuSettingsPage::changed, this, &DolphinSettingsDialog::enableApply);

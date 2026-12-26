@@ -14,6 +14,7 @@
 #include "dolphinitemlistview.h"
 #include "dolphinnewfilemenuobserver.h"
 #include "draganddrophelper.h"
+#include "foldersizecalculator.h"
 #ifndef QT_NO_ACCESSIBILITY
 #include "kitemviews/accessibility/kitemlistviewaccessible.h"
 #endif
@@ -504,6 +505,59 @@ void DolphinView::markUrlsAsSelected(const QList<QUrl> &urls)
     m_selectJobCreatedItems = false;
 }
 
+void DolphinView::selectCreated(const QList<QUrl> &urls)
+{
+    if (urls.isEmpty()) {
+        return;
+    }
+    forceUrlsSelection(urls.first(), urls);
+    m_selectJobCreatedItems = true; // those listed later are added to the selection
+    updateSelectionState();
+}
+
+void DolphinView::calculateFolderSizes()
+{
+    if (m_mode == ColumnsView) {
+        Q_EMIT errorMessage(i18nc("@info:status", "Folder sizes can be shown in the Icons, Compact and Details views."), KIO::ERR_UNKNOWN);
+        return;
+    }
+
+    KFileItemList folders;
+    const KFileItemList selected = selectedItems();
+    for (const KFileItem &item : selected) {
+        if (item.isDir()) {
+            folders.append(item);
+        }
+    }
+    if (folders.isEmpty()) {
+        for (int i = 0; i < m_model->count(); ++i) {
+            const KFileItem item = m_model->fileItem(i);
+            if (item.isDir()) {
+                folders.append(item);
+            }
+        }
+    }
+    if (folders.isEmpty()) {
+        return;
+    }
+
+    if (!visibleRoles().contains("size")) {
+        setVisibleRoles(visibleRoles() << QByteArrayLiteral("size"));
+    }
+    if (!m_folderSizes) {
+        m_folderSizes = new FolderSizeCalculator(this);
+        connect(m_folderSizes, &FolderSizeCalculator::size, this, [this](const QUrl &url, qulonglong bytes, bool partial) {
+            m_model->setCalculatedSize(url, bytes, partial);
+        });
+        connect(m_folderSizes, &FolderSizeCalculator::finished, this, [this] {
+            m_model->sortCalculatedSizes();
+        });
+    }
+    for (const KFileItem &item : std::as_const(folders)) {
+        m_folderSizes->add(item.url(), item.localPath());
+    }
+}
+
 void DolphinView::markUrlAsCurrent(const QUrl &url)
 {
     m_currentItemUrl = url;
@@ -666,6 +720,11 @@ void DolphinView::reload()
     QByteArray viewState;
     QDataStream saveStream(&viewState, QIODevice::WriteOnly);
     saveState(saveStream);
+
+    if (m_folderSizes) {
+        m_folderSizes->cancel();
+    }
+    m_model->clearCalculatedSizes();
 
     setUrl(url());
     loadDirectory(url(), true);
@@ -831,6 +890,9 @@ void DolphinView::setUrl(const QUrl &url)
     }
 
     clearSelection();
+    if (m_folderSizes) {
+        m_folderSizes->cancel();
+    }
 
     m_url = url;
 

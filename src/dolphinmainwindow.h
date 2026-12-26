@@ -45,6 +45,7 @@ class KFileItem;
 class KFileItemList;
 class KJob;
 class KNewFileMenu;
+class CreateFoldersDialog;
 class KRecentFilesAction;
 class KToolBarPopupAction;
 class KUrlNavigator;
@@ -812,6 +813,7 @@ private:
     };
 
     KNewFileMenu *m_newFileMenu;
+    QPointer<CreateFoldersDialog> m_createFoldersDialog;
     DolphinTabWidget *m_tabWidget;
     ViewTabs *m_viewTabs = nullptr;
     DolphinViewContainer *m_activeViewContainer;
@@ -850,6 +852,7 @@ private:
 
     KRecentFilesAction *m_recentFiles = nullptr;
 
+    friend class DolphinContextMenu; // for createDirectory()
     friend class DolphinMainWindowTest;
     QSystemTrayIcon *m_trayIcon = nullptr;
     bool m_inTray = false;

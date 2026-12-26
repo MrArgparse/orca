@@ -132,6 +132,8 @@ bool ContextMenuSettingsPage::entryVisible(const QString &id)
         return ContextMenuSettings::showCopyToOtherSplitView();
     } else if (id == "move_to_inactive_split_view") {
         return ContextMenuSettings::showMoveToOtherSplitView();
+    } else if (id == "calculate_folder_sizes") {
+        return ContextMenuSettings::showCalculateFolderSizes();
     }
     return false;
 }
@@ -161,6 +163,8 @@ void ContextMenuSettingsPage::setEntryVisible(const QString &id, bool visible)
         ContextMenuSettings::setShowCopyToOtherSplitView(visible);
     } else if (id == "move_to_inactive_split_view") {
         ContextMenuSettings::setShowMoveToOtherSplitView(visible);
+    } else if (id == "calculate_folder_sizes") {
+        ContextMenuSettings::setShowCalculateFolderSizes(visible);
     }
 }
 

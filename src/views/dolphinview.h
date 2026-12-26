@@ -30,6 +30,7 @@
 using CommandType = KIO::FileUndoManager::CommandType;
 class QVBoxLayout;
 class DolphinItemListView;
+class FolderSizeCalculator;
 class KFileItemModel;
 class KItemListContainer;
 class KItemListController;
@@ -189,6 +190,13 @@ public:
      * by DolphinView::setUrl() or DolphinView::reload().
      */
     void markUrlsAsSelected(const QList<QUrl> &urls);
+
+    /** Selects items which were just made, those listed already and those still to come. */
+    void selectCreated(const QList<QUrl> &urls);
+
+    /** Adds up the sizes of the selected folders, or of all folders shown if none is selected,
+     * and shows them in the size column, which is turned on if it was off. */
+    void calculateFolderSizes();
 
     /**
      * Marks the item indicated by \p url to be scrolled to and as the
@@ -1171,6 +1179,7 @@ private:
     bool m_clearSelectionBeforeSelectingNewItems;
     bool m_markFirstNewlySelectedItemAsCurrent;
     /// Decides whether items created by jobs should automatically be selected.
+    FolderSizeCalculator *m_folderSizes = nullptr;
     bool m_selectJobCreatedItems;
 
     VersionControlObserver *m_versionControlObserver;

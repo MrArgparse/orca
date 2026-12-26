@@ -8,6 +8,8 @@
 
 #include "dolphinmainwindow.h"
 
+#include "createfolders/createfoldersdialog.h"
+
 #include "transfers/transfermanager.h"
 
 #include "admin/workerintegration.h"
@@ -1154,14 +1156,24 @@ void DolphinMainWindow::updateNewMenu()
 
 void DolphinMainWindow::createDirectory(const QUrl &parent)
 {
-    // When creating directory, namejob is being run. In network folders,
-    // this job can take long time, so instead of starting multiple namejobs,
-    // just check if we are already running one. This prevents opening multiple
-    // dialogs. BUG:481401
-    if (!m_newFileMenu->isCreateDirectoryRunning()) {
-        m_newFileMenu->setWorkingDirectory(parent);
-        m_newFileMenu->createDirectory();
+    if (m_createFoldersDialog && m_createFoldersDialog->isVisible()) {
+        m_createFoldersDialog->activateWindow();
+        return;
     }
+    if (!parent.isValid()) {
+        return;
+    }
+    auto dialog = new CreateFoldersDialog(parent, this);
+    m_createFoldersDialog = dialog;
+    const QPointer<DolphinViewContainer> container = activeViewContainer();
+    connect(dialog, &CreateFoldersDialog::errorMessage, this, &DolphinMainWindow::showErrorMessage);
+    connect(dialog, &CreateFoldersDialog::created, this, [container](const QList<QUrl> &urls) {
+        if (container) {
+            container->view()->expandToUrl(urls.first());
+            container->view()->selectCreated(urls);
+        }
+    });
+    dialog->open();
 }
 
 void DolphinMainWindow::createFile()
@@ -2220,6 +2232,7 @@ void DolphinMainWindow::setupActions()
     menu->setIcon(QIcon::fromTheme(QStringLiteral("list-add")));
     m_newFileMenu->setPopupMode(QToolButton::InstantPopup);
     connect(menu, &QMenu::aboutToShow, this, &DolphinMainWindow::updateNewMenu);
+    connect(static_cast<DolphinNewFileMenu *>(m_newFileMenu), &DolphinNewFileMenu::folderRequested, this, &DolphinMainWindow::createDirectory);
     connect(m_newFileMenu, &KNewFileMenu::directoryCreated, this, [this](const QUrl &createdDirectory) {
         activeViewContainer()->view()->expandToUrl(createdDirectory);
     });

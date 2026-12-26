@@ -64,7 +64,12 @@ QString KFileItemListWidgetInformant::roleText(const QByteArray &role, const Sma
     };
 
     if (role == "size") {
-        if (values.value("isDir").toBool()) {
+        if (values.value("isDir").toBool() && values.value("calculatedSize").isValid()) {
+            text = formatter.formatByteSize(values.value("calculatedSize").value<qulonglong>());
+            if (values.value("calculatedPartial").toBool()) {
+                text.prepend(QLatin1Char('~'));
+            }
+        } else if (values.value("isDir").toBool()) {
             if (!roleValue.isNull() && roleValue != -1) {
                 // The item represents a directory.
                 if (ContentDisplaySettings::directorySizeMode() == ContentDisplaySettings::EnumDirectorySizeMode::ContentCount

@@ -83,6 +83,13 @@ public:
     QUrl url(int index) const override;
     bool setData(int index, const SmallHash &values) override;
 
+    /** A folder size added up on request. It is shown instead of the folder's usual size until
+     * the folder shown changes or is reloaded. @p partial marks an unfinished or incomplete one. */
+    void setCalculatedSize(const QUrl &url, qulonglong bytes, bool partial);
+    void clearCalculatedSizes();
+    /** Sorts again, for sizes which changed while sorting by them. */
+    void sortCalculatedSizes();
+
     /**
      * Sets a separate sorting with directories first (true) or a mixed
      * sorting of files and directories (false).
@@ -583,6 +590,7 @@ private:
     RoleType m_sortRole;
     int m_sortingProgressPercent; // Value of directorySortingProgress() signal
     QSet<QByteArray> m_roles;
+    QHash<QUrl, std::pair<qulonglong, bool>> m_calculatedSizes; // size and whether partial
 
     QList<ItemData *> m_itemData;
 

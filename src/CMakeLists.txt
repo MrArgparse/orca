@@ -118,6 +118,7 @@ target_sources(dolphinprivate PRIVATE
     views/dolphinnewfilemenuobserver.cpp
     views/dolphinremoteencoding.cpp
     views/dolphinview.cpp
+    views/foldersizecalculator.cpp
     views/dolphinviewactionhandler.cpp
     views/draganddrophelper.cpp
     views/versioncontrol/updateitemstatesthread.cpp
@@ -324,6 +325,8 @@ target_sources(dolphinstatic PRIVATE
     panels/terminal/terminalpanel.cpp
     search/bar.cpp
     search/searchhistory.cpp
+    createfolders/createfoldersdialog.cpp
+    createfolders/multicursoredit.cpp
     search/instant/fileindex.cpp
     search/instant/indexservice.cpp
     search/instant/instantsearch.cpp
