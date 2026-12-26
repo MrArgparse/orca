@@ -114,7 +114,7 @@ To start with one, choose **A saved layout** under **Configure Orca → Interfac
 
 The **Operations** button, also in the menu as **File Operations…**, lists what Orca has done to files: copy, move, rename, trash, link, new files and folders, and permanent deletion. It keeps 50 entries unless you choose another number, up to 100.
 
-An entry can be undone while the files are still as that operation left them. If they have changed since, or the originals of a copy are gone, the button is replaced by **Changed since**. Permanent deletion can't be undone. A copy that replaced an existing file can be removed again, but the replaced file does not come back. Ctrl+Z works as before and is not marked in the list. The list is kept in `~/.local/share/orca-files/operations.json`.
+An entry can be undone while the files are still as that operation left them. If they have changed since, or the originals of a copy are gone, the button is replaced by **Changed since**. Permanent deletion can't be undone. A copy that replaced an existing file can be removed again, but the replaced file does not come back. Ctrl+Z and Ctrl+Shift+Z mark the matching entry **Undone** and back again. The list is kept in `~/.local/share/orca-files/operations.json`.
 
 ### Copying and moving
 

@@ -7,6 +7,7 @@
 
 #include <KConfigGroup>
 #include <KIO/CopyJob>
+#include <KIO/FileUndoManager>
 #include <KIO/RestoreJob>
 #include <KJobWidgets>
 #include <KLocalizedString>
@@ -24,6 +25,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QTimer>
 #include <QUuid>
 #include <QWidget>
 
@@ -214,6 +216,55 @@ bool Operation::undoable() const
         }
         return item.to.isLocalFile() && (type == CreateFolders || type == CreateFile || type == Link || item.from.isLocalFile());
     });
+}
+
+namespace
+{
+/**
+ * Whether the files are as they were before @p operation (@p back), or as it left them. An
+ * operation of which only a part is either counts as neither.
+ */
+bool standsAt(const Operation &operation, bool back)
+{
+    if (!operation.undoable()) {
+        return false;
+    }
+    const bool anyFile = std::any_of(operation.items.cbegin(), operation.items.cend(), [](const Operation::Item &item) {
+        return !item.folder;
+    });
+    return std::all_of(operation.items.cbegin(), operation.items.cend(), [&](const Operation::Item &item) {
+        // The folders of a merged tree say nothing, the files in them do
+        const bool telling = item.whole || !item.folder || !anyFile;
+        if (!telling) {
+            return true;
+        }
+        if (operation.type == Operation::Trash) {
+            return present(item.from.toLocalFile()) == back;
+        }
+        const bool there = present(item.to.toLocalFile());
+        if (operation.type == Operation::Move || operation.type == Operation::Rename) {
+            const bool home = present(item.from.toLocalFile());
+            // a change of only upper and lower case on a share is at both names
+            const bool both = there && home && QFileInfo(item.from.toLocalFile()).canonicalFilePath() == QFileInfo(item.to.toLocalFile()).canonicalFilePath();
+            return !both && home == back && there != back;
+        }
+        return there != back;
+    });
+}
+
+/** Size and time of what is at each target now, to tell later whether it has changed. */
+void stamp(Operation &operation)
+{
+    for (Operation::Item &item : operation.items) {
+        if (item.to.isLocalFile()) {
+            const QFileInfo info(item.to.toLocalFile());
+            if (info.exists()) {
+                item.size = info.size();
+                item.modified = info.lastModified().toMSecsSinceEpoch();
+            }
+        }
+    }
+}
 }
 
 OperationsLog &OperationsLog::instance()
@@ -515,6 +566,95 @@ void OperationsLog::undo(const Operation &operation, QWidget *window, const std:
                 } else {
                     finish(error);
                 }
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void OperationsLog::followKeyUndo(bool redo, const std::function<void()> &run)
+{
+    auto manager = KIO::FileUndoManager::self();
+    if (redo ? !manager->isRedoAvailable() : !manager->isUndoAvailable()) {
+        run();
+        return;
+    }
+
+    // First what an undo could take back, or a redo bring back
+    auto started = std::make_shared<bool>(false);
+    const auto start = [this, redo, run, manager, started](const QStringList &candidates) {
+        if (std::exchange(*started, true)) {
+            return;
+        }
+        if (!candidates.isEmpty()) {
+            connect(
+                manager,
+                &KIO::FileUndoManager::undoJobFinished,
+                this,
+                [this, redo, candidates] {
+                    noteKeyUndo(redo, candidates);
+                },
+                Qt::SingleShotConnection);
+        }
+        run();
+    };
+    auto lock = std::make_shared<QEventLoopLocker>();
+    QThreadPool::globalInstance()->start([this, redo, start, lock, operations = entries()] {
+        QStringList candidates;
+        for (const Operation &operation : operations) {
+            if (operation.undone == redo && !standsAt(operation, !redo)) {
+                candidates.append(operation.id);
+            }
+        }
+        QMetaObject::invokeMethod(
+            this,
+            [start, candidates, lock] {
+                start(candidates);
+            },
+            Qt::QueuedConnection);
+    });
+    // A share which does not answer must not hold Ctrl+Z back; the list is then left as it is
+    QTimer::singleShot(1000, this, [start] {
+        start({});
+    });
+}
+
+void OperationsLog::noteKeyUndo(bool redo, const QStringList &candidates)
+{
+    auto lock = std::make_shared<QEventLoopLocker>();
+    QThreadPool::globalInstance()->start([this, redo, candidates, lock, operations = entries()] {
+        QList<Operation> turned;
+        for (Operation operation : operations) {
+            // What was not there before, and is now
+            if (candidates.contains(operation.id) && standsAt(operation, !redo)) {
+                operation.undone = !redo;
+                turned.append(operation);
+            }
+        }
+        // One key press is one operation. Where a name was used twice, an older entry can look
+        // the same: undo goes from the newest, redo from the oldest.
+        if (turned.size() > 1) {
+            turned = {redo ? turned.last() : turned.first()};
+        }
+        if (redo && !turned.isEmpty()) {
+            stamp(turned.first());
+        }
+        QMetaObject::invokeMethod(
+            this,
+            [this, turned, lock] {
+                if (turned.isEmpty()) {
+                    return;
+                }
+                changeLog([&turned](QList<Operation> &operations) {
+                    for (Operation &operation : operations) {
+                        for (const Operation &other : turned) {
+                            if (other.id == operation.id) {
+                                operation.undone = other.undone;
+                                operation.items = other.items;
+                            }
+                        }
+                    }
+                });
+                Q_EMIT changed();
             },
             Qt::QueuedConnection);
     });

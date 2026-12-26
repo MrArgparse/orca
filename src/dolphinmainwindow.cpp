@@ -11,6 +11,7 @@
 #include "customactions/customactions.h"
 #include "layouts/layouts.h"
 #include "layouts/layoutsdialog.h"
+#include "operations/operationslog.h"
 #include "operations/operationswindow.h"
 
 #include "createfolders/createfoldersdialog.h"
@@ -1402,7 +1403,9 @@ void DolphinMainWindow::slotUndoTextChanged(const QString &text)
 void DolphinMainWindow::undo()
 {
     KIO::FileUndoManager::self()->uiInterface()->setParentWidget(this);
-    KIO::FileUndoManager::self()->undo();
+    OperationsLog::instance().followKeyUndo(false, [] {
+        KIO::FileUndoManager::self()->undo();
+    });
 }
 
 void DolphinMainWindow::slotRedoAvailable(bool available)
@@ -1424,7 +1427,9 @@ void DolphinMainWindow::slotRedoTextChanged(const QString &text)
 void DolphinMainWindow::redo()
 {
     KIO::FileUndoManager::self()->uiInterface()->setParentWidget(this);
-    KIO::FileUndoManager::self()->redo();
+    OperationsLog::instance().followKeyUndo(true, [] {
+        KIO::FileUndoManager::self()->redo();
+    });
 }
 
 void DolphinMainWindow::cut()

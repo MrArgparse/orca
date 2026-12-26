@@ -92,6 +92,13 @@ public:
     /** Takes @p operation back. @p done gets an empty text, or what went wrong. */
     void undo(const Operation &operation, QWidget *window, const std::function<void(const QString &)> &done);
 
+    /**
+     * For Ctrl+Z and Ctrl+Shift+Z. @p run starts KDE's own undo or redo, which does not say which
+     * operation it is about, so what it did is read off the files: an entry which was in place
+     * before and is taken back afterwards gets marked, and the other way round for a redo.
+     */
+    void followKeyUndo(bool redo, const std::function<void()> &run);
+
 Q_SIGNALS:
     void changed();
 
@@ -100,6 +107,7 @@ private:
     /** Notes size and time of what was made, on another thread, then writes it down. */
     void add(Operation operation);
     void write(const Operation &operation);
+    void noteKeyUndo(bool redo, const QStringList &candidates);
     void restore(const Operation &operation, QWidget *window, const std::function<void(const QString &)> &finish);
     void moveBack(const Operation &operation, QWidget *window, const QStringList &folders, const std::function<void(const QString &)> &finish);
 };
