@@ -174,6 +174,12 @@ public:
      * @see Search::Bar.
      * @see isSearchBarVisible().
      */
+    /** Adds the search whose results are shown to the history, as something is done with one. */
+    void rememberSearch();
+
+    /** Opens the search bar and searches for @p term from the history. */
+    void searchFor(const QString &term);
+
     void setSearchBarVisible(bool visible);
 
     /**

@@ -24,9 +24,19 @@
         </entry>
         <entry name="HistorySize" type="Int">
             <label>How many past searches are kept</label>
-            <default>50</default>
+            <default>500</default>
             <min>1</min>
-            <max>500</max>
+            <max>5000</max>
+        </entry>
+        <entry name="HistoryAlwaysSuggest" type="Bool">
+            <label>List past searches while typing, without being asked</label>
+            <default>false</default>
+        </entry>
+        <entry name="HistoryMaxDays" type="Int">
+            <label>Forget searches not used for this many days; 0 never</label>
+            <default>0</default>
+            <min>0</min>
+            <max>3650</max>
         </entry>
         <entry name="RememberTypeFilter" type="Int">
             <label>Remember the file type filter: 0 no, 1 one for all panes, 2 one per pane</label>

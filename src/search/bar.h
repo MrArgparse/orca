@@ -118,6 +118,9 @@ public:
     /** Adds the words searched for to the history, if it is switched on. */
     void rememberSearch();
 
+    /** Searches for @p term, chosen from the history, and remembers it. */
+    void searchFor(const QString &term);
+
 Q_SIGNALS:
     /**
      * This signals a request for the attached view container to switch to @p url.
@@ -192,8 +195,9 @@ private Q_SLOTS:
     /** Lists the past searches containing @p text. */
     void showHistory(const QString &text);
 
-    /** Searches for an entry chosen from the list of past searches. */
-    void searchFor(const QString &term);
+    /** As asked for with Ctrl+Space: fills in the only past search which matches, or lists those
+     * which do. */
+    void completeFromHistory();
 
     /** Adds the current search as a link/favorite to the Places panel. */
     void slotSaveSearch();
@@ -216,6 +220,8 @@ private:
 
     QLineEdit *m_searchTermEditor = nullptr;
     QAction *m_saveSearchAction = nullptr;
+    QAction *m_historyAction = nullptr;
+    bool m_clickedIntoBox = false; // the click which gave the box the keyboard
     QCompleter *m_history = nullptr;
     QStringListModel *m_historyModel = nullptr;
     /** Set while the file type comes from the memory: alone it does not start a search. */

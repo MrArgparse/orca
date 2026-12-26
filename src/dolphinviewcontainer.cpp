@@ -220,6 +220,16 @@ void DolphinViewContainer::connectViewSignals()
     connect(m_view, &DolphinView::itemActivated, this, &DolphinViewContainer::slotItemActivated);
     connect(m_view, &DolphinView::fileMiddleClickActivated, this, &DolphinViewContainer::slotfileMiddleClickActivated);
     connect(m_view, &DolphinView::itemsActivated, this, &DolphinViewContainer::slotItemsActivated);
+    connect(m_view, &DolphinView::itemsActivated, this, &DolphinViewContainer::rememberSearch);
+    connect(m_view, &DolphinView::fileMiddleClickActivated, this, &DolphinViewContainer::rememberSearch);
+    connect(m_view, &DolphinView::tabRequested, this, &DolphinViewContainer::rememberSearch);
+    connect(m_view, &DolphinView::activeTabRequested, this, &DolphinViewContainer::rememberSearch);
+    connect(m_view, &DolphinView::windowRequested, this, &DolphinViewContainer::rememberSearch);
+    connect(m_view, &DolphinView::requestContextMenu, this, [this](const QPoint &, const KFileItem &item) {
+        if (!item.isNull()) {
+            rememberSearch();
+        }
+    });
     connect(m_view, &DolphinView::redirection, this, &DolphinViewContainer::redirect);
     connect(m_view, &DolphinView::directoryLoadingStarted, this, &DolphinViewContainer::slotDirectoryLoadingStarted);
     connect(m_view, &DolphinView::directoryLoadingCompleted, this, &DolphinViewContainer::slotDirectoryLoadingCompleted);
@@ -1024,6 +1034,19 @@ void DolphinViewContainer::slotUrlIsFileError(const QUrl &url)
     showMessage(xi18nc("@info", "Trying to open a file as a folder: <filename>%1</filename>", item.url().toString()), KMessageWidget::Error, {m_openAsFile});
 }
 
+void DolphinViewContainer::rememberSearch()
+{
+    if (isSearchBarVisible() && isSearchUrl(m_view->url())) {
+        m_searchBar->rememberSearch();
+    }
+}
+
+void DolphinViewContainer::searchFor(const QString &term)
+{
+    setSearchBarVisible(true);
+    m_searchBar->searchFor(term);
+}
+
 void DolphinViewContainer::slotItemActivated(const KFileItem &item)
 {
     // It is possible to activate items on inactive views by
@@ -1031,9 +1054,7 @@ void DolphinViewContainer::slotItemActivated(const KFileItem &item)
     // results in an active view.
     m_view->setActive(true);
 
-    if (isSearchBarVisible() && isSearchUrl(m_view->url())) {
-        m_searchBar->rememberSearch(); // a result is being opened
-    }
+    rememberSearch(); // a result is being opened
 
     const QUrl &url = DolphinView::openItemAsFolderUrl(item, GeneralSettings::browseThroughArchives());
     if (!url.isEmpty()) {

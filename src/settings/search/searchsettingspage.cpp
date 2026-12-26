@@ -5,6 +5,7 @@
 #include "searchsettingspage.h"
 
 #include "dolphin_searchsettings.h"
+#include "search/historydialog.h"
 #include "search/instant/instantsearch.h"
 #include "search/searchhistory.h"
 
@@ -158,35 +159,72 @@ SearchSettingsPage::SearchSettingsPage(QWidget *parent)
     barLayout->addWidget(barNote);
     barLayout->addSpacing(fontMetrics().height());
 
-    m_history = new QCheckBox(i18nc("@option:check", "Remember past searches and suggest them while typing"));
+    m_history = new QCheckBox(i18nc("@option:check", "Enable search history"));
+    m_history->setToolTip(i18nc("@info:tooltip",
+                                "A search is kept when you press Enter or do something with a result. "
+                                "Ctrl+Space or the arrow in the search box lists past searches."));
     barLayout->addWidget(m_history);
+    auto historyOptions = new QWidget;
+    auto historyLayout = new QVBoxLayout(historyOptions);
+    historyLayout->setContentsMargins(fontMetrics().height() * 3 / 2, 0, 0, 0);
+    m_historyAlways = new QCheckBox(i18nc("@option:check", "Always show suggestions while typing"));
+    historyLayout->addWidget(m_historyAlways);
+
+    auto ageRow = new QHBoxLayout;
+    m_historyForget = new QCheckBox(i18nc("@option:check followed by a number of days", "Forget searches older than"));
+    m_historyDays = new QSpinBox;
+    m_historyDays->setRange(1, 3650);
+    m_historyDays->setSuffix(i18nc("@item:valuesuffix", " days"));
+    ageRow->addWidget(m_historyForget);
+    ageRow->addWidget(m_historyDays);
+    ageRow->addStretch();
+    historyLayout->addLayout(ageRow);
+
     auto sizeRow = new QHBoxLayout;
     auto sizeLabel = new QLabel(i18nc("@label:spinbox", "Searches to remember:"));
     m_historySize = new QSpinBox;
-    m_historySize->setRange(1, 500);
+    m_historySize->setRange(1, 5000);
     sizeLabel->setBuddy(m_historySize);
-    auto clearHistory = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-clear-history")), i18nc("@action:button", "Clear History"));
-    clearHistory->setToolTip(i18nc("@info:tooltip", "Forget all past searches now"));
-    sizeRow->addSpacing(fontMetrics().height() * 3 / 2);
     sizeRow->addWidget(sizeLabel);
     sizeRow->addWidget(m_historySize);
-    sizeRow->addWidget(clearHistory);
     sizeRow->addStretch();
-    barLayout->addLayout(sizeRow);
-    connect(m_history, &QCheckBox::toggled, this, [this](bool on) {
+    historyLayout->addLayout(sizeRow);
+
+    auto historyButtons = new QHBoxLayout;
+    auto showAll = new QPushButton(QIcon::fromTheme(QStringLiteral("view-history")), i18nc("@action:button", "Show All History…"));
+    auto clearHistory = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-clear-history")), i18nc("@action:button", "Clear Now"));
+    clearHistory->setToolTip(i18nc("@info:tooltip", "Forget all past searches now"));
+    historyButtons->addWidget(showAll);
+    historyButtons->addWidget(clearHistory);
+    historyButtons->addStretch();
+    historyLayout->addLayout(historyButtons);
+    barLayout->addWidget(historyOptions);
+
+    const auto updateHistoryOptions = [this] {
+        const bool on = m_history->isChecked();
+        m_historyAlways->setEnabled(on);
+        m_historyForget->setEnabled(on);
+        m_historyDays->setEnabled(on && m_historyForget->isChecked());
         m_historySize->setEnabled(on);
         if (!m_isLoading) {
             Q_EMIT changed();
         }
+    };
+    for (QCheckBox *box : {m_history, m_historyAlways, m_historyForget}) {
+        connect(box, &QCheckBox::toggled, this, updateHistoryOptions);
+    }
+    for (QSpinBox *box : {m_historyDays, m_historySize}) {
+        connect(box, &QSpinBox::valueChanged, this, [this] {
+            if (!m_isLoading) {
+                Q_EMIT changed();
+            }
+        });
+    }
+    connect(showAll, &QPushButton::clicked, this, [this] {
+        Search::HistoryDialog(this, false).exec();
     });
-    connect(m_historySize, &QSpinBox::valueChanged, this, [this] {
-        if (!m_isLoading) {
-            Q_EMIT changed();
-        }
-    });
-    connect(clearHistory, &QPushButton::clicked, this, [clearHistory] {
+    connect(clearHistory, &QPushButton::clicked, this, [] {
         Search::History::clear();
-        clearHistory->setEnabled(false);
     });
 
     barLayout->addSpacing(fontMetrics().height());
@@ -283,7 +321,13 @@ void SearchSettingsPage::load()
     m_excludes->addItems(Search::Instant::excludes());
     m_isLoading = true;
     m_history->setChecked(SearchSettings::historyEnabled());
+    m_historyAlways->setChecked(SearchSettings::historyAlwaysSuggest());
+    m_historyForget->setChecked(SearchSettings::historyMaxDays() > 0);
+    m_historyDays->setValue(SearchSettings::historyMaxDays() > 0 ? SearchSettings::historyMaxDays() : 90);
     m_historySize->setValue(SearchSettings::historySize());
+    m_historyAlways->setEnabled(SearchSettings::historyEnabled());
+    m_historyForget->setEnabled(SearchSettings::historyEnabled());
+    m_historyDays->setEnabled(SearchSettings::historyEnabled() && m_historyForget->isChecked());
     m_historySize->setEnabled(SearchSettings::historyEnabled());
     m_typeMemory[std::clamp(SearchSettings::rememberTypeFilter(), 0, 2)]->setChecked(true);
     m_isLoading = false;
@@ -375,6 +419,8 @@ void SearchSettingsPage::applySettings()
     }
     Search::Instant::save(m_folders, excludes);
     SearchSettings::setHistoryEnabled(m_history->isChecked());
+    SearchSettings::setHistoryAlwaysSuggest(m_historyAlways->isChecked());
+    SearchSettings::setHistoryMaxDays(m_historyForget->isChecked() ? m_historyDays->value() : 0);
     SearchSettings::setHistorySize(m_historySize->value());
     for (int i = 0; i < 3; ++i) {
         if (m_typeMemory[i]->isChecked()) {
@@ -391,7 +437,9 @@ void SearchSettingsPage::restoreDefaults()
     m_excludes->clear();
     showSelected();
     m_history->setChecked(false);
-    m_historySize->setValue(50);
+    m_historyAlways->setChecked(false);
+    m_historyForget->setChecked(false);
+    m_historySize->setValue(500);
     m_typeMemory[0]->setChecked(true);
     Q_EMIT changed();
 }

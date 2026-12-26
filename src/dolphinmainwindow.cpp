@@ -33,6 +33,7 @@
 #include "panels/places/placespanel.h"
 #include "panels/terminal/terminalpanel.h"
 #include "search/dolphinquery.h"
+#include "search/historydialog.h"
 #include "selectionmode/actiontexthelper.h"
 #include "viewtabs.h"
 #if KIO_VERSION >= QT_VERSION_CHECK(6, 24, 0)
@@ -2405,6 +2406,34 @@ void DolphinMainWindow::setupActions()
         } else {
             m_activeViewContainer->setSearchBarVisible(false);
         }
+    });
+
+    // Doing something with a search result keeps the search, like opening it does
+    connect(actionCollection(), &KActionCollection::actionTriggered, this, [this](QAction *action) {
+        static const QStringList onResults{QStringLiteral("edit_cut"),
+                                           QStringLiteral("edit_copy"),
+                                           QStringLiteral("copy_location"),
+                                           QStringLiteral("renamefile"),
+                                           QStringLiteral("movetotrash"),
+                                           QStringLiteral("deletefile"),
+                                           QStringLiteral("properties")};
+        if (m_activeViewContainer && onResults.contains(action->objectName()) && !m_activeViewContainer->view()->selectedItems().isEmpty()) {
+            m_activeViewContainer->rememberSearch();
+        }
+    });
+
+    QAction *historyAction = actionCollection()->addAction(QStringLiteral("search_history"));
+    historyAction->setText(i18nc("@action:inmenu", "Show Search History…"));
+    historyAction->setIcon(QIcon::fromTheme(QStringLiteral("view-history")));
+    actionCollection()->setDefaultShortcut(historyAction, Qt::CTRL | Qt::SHIFT | Qt::Key_H);
+    connect(historyAction, &QAction::triggered, this, [this] {
+        auto dialog = new Search::HistoryDialog(this, true);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->setWindowModality(Qt::WindowModal);
+        connect(dialog, &Search::HistoryDialog::searchRequested, this, [this](const QString &term) {
+            m_activeViewContainer->searchFor(term);
+        });
+        dialog->show();
     });
 
     QAction *toggleSelectionModeAction = actionCollection()->addAction(QStringLiteral("toggle_selection_mode"));

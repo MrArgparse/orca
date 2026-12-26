@@ -54,6 +54,9 @@ private:
     QLabel *m_lastScan;
     QListWidget *m_excludes;
     QCheckBox *m_history;
+    QCheckBox *m_historyAlways = nullptr;
+    QCheckBox *m_historyForget = nullptr;
+    QSpinBox *m_historyDays = nullptr;
     QSpinBox *m_historySize;
     QRadioButton *m_typeMemory[3];
     bool m_isLoading = false;

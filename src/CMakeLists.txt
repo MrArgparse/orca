@@ -325,6 +325,7 @@ target_sources(dolphinstatic PRIVATE
     panels/terminal/terminalpanel.cpp
     search/bar.cpp
     search/searchhistory.cpp
+    search/historydialog.cpp
     createfolders/createfoldersdialog.cpp
     createfolders/multicursoredit.cpp
     search/instant/fileindex.cpp

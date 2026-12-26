@@ -59,9 +59,11 @@ Orca keeps its own list of the file names in the added folders, so searching the
 - On network shares, changes made from other computers are only found by rescanning. An added share can be rescanned every so often.
 - Searching in file contents still reads the files, and starts when you press Enter. It is faster with `ripgrep`, and `ripgrep-all` adds PDFs, documents and subtitles. The file type and date filters work here too.
 
+A click into the search box selects everything in it, as in a web browser's address bar; click again to place the cursor.
+
 Two things are off until you turn them on, under **Configure Orca → Search**, Search Bar:
 
-- **Search history.** Past searches that contain what you are typing are listed under the box. Up and down choose one, Enter searches for it, Delete or the cross forgets it, and Esc closes the list. A search is kept when you press Enter, open a result or close the bar. Only the words are stored, in `~/.local/share/orca-files/search-history`. Clear History deletes them.
+- **Search history**, as in Everything. A search is kept when you press Enter or do something with a result: open, copy, cut, rename, delete, right-click or look at its properties. Ctrl+Space in the search box completes what you typed from past searches, or lists them if there is more than one; the arrow in the box lists them too. In the list Up and Down choose, Enter searches, Delete or the cross forgets, and Esc closes it. Tick **Always show suggestions while typing** to get the list without asking. **Show Search History** (Ctrl+Shift+H) lists everything with how often and when it was used, to search again, edit or remove. It keeps 500 searches unless you choose another number, and can forget those not used for a number of days. They are stored in `~/.local/share/orca-files/search-history.tsv`.
 - **Remembering the file type filter**, one choice for all panes or one for each. It is applied when you open the search bar, and nothing is searched until you type.
 
 ### New folders
@@ -92,6 +94,7 @@ Orca has a tray icon while it runs, and closing the last window leaves it there,
 - Cut files stopped looking cut if you started another move before the first one finished.
 - Locked panels keep their title.
 - Erasing the search box closed the search bar, so one Backspace too many went back a folder.
+- A search starting while you typed dropped the selection in the search box and what Ctrl+Z could undo.
 - **Rescan Now** scans the added search folders again. Add it to the main toolbar with **Configure Toolbars**.
 - "File Already Exists" opens on top of the transfer window and gets the keyboard.
 - Right-clicking empty space in search results no longer offers Empty Trash.
