@@ -38,6 +38,7 @@ class DolphinBookmarkHandler;
 class DolphinViewActionHandler;
 class DolphinSettingsDialog;
 class CustomActions;
+class OperationsWindow;
 struct Layout;
 class DolphinViewContainer;
 class ViewTabs;
@@ -630,6 +631,8 @@ private Q_SLOTS:
      */
     void updateHamburgerMenu();
 
+    void addOperationsLogToToolbar();
+
     /** Puts the saved layouts into @p menu, in place of those put there before. */
     void addLayoutEntries(QMenu *menu);
 
@@ -863,6 +866,7 @@ private:
     KConfigWatcher::Ptr m_serviceMenuConfigWatcher;
     KFileItemActions *m_fileItemActions = nullptr;
     CustomActions *m_customActions = nullptr;
+    QPointer<OperationsWindow> m_operationsWindow;
     bool m_contextMenuOpen = false;
     bool m_fileItemActionsSetupPending = false;
     ServiceMenuShortcutManager *m_serviceMenuShortcutManager = nullptr;

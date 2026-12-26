@@ -6,6 +6,8 @@
 
 #include "dolphinnewfilemenuobserver.h"
 
+#include "operations/operationslog.h"
+
 #include "dolphinnewfilemenu.h"
 
 class DolphinNewFileMenuObserverSingleton
@@ -37,6 +39,12 @@ void DolphinNewFileMenuObserver::detach(const DolphinNewFileMenu *menu)
 DolphinNewFileMenuObserver::DolphinNewFileMenuObserver()
     : QObject(nullptr)
 {
+    connect(this, &DolphinNewFileMenuObserver::itemCreated, this, [](const QUrl &url) {
+        OperationsLog::instance().addCreated(Operation::CreateFile, {url});
+    });
+    connect(this, &DolphinNewFileMenuObserver::directoryCreated, this, [](const QUrl &url) {
+        OperationsLog::instance().addCreated(Operation::CreateFolders, {url});
+    });
 }
 
 DolphinNewFileMenuObserver::~DolphinNewFileMenuObserver()

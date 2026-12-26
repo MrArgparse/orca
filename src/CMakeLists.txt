@@ -196,7 +196,7 @@ ecm_qt_declare_logging_category(dolphinprivate
     EXPORT DOLPHIN
 )
 
-target_sources(dolphinprivate PRIVATE views/tooltips/infotip.cpp kitemviews/private/folderpictures.cpp)
+target_sources(dolphinprivate PRIVATE views/tooltips/infotip.cpp kitemviews/private/folderpictures.cpp operations/operationslog.cpp)
 
 if(HAVE_BALOO)
     target_sources(dolphinprivate PRIVATE
@@ -315,6 +315,7 @@ target_sources(dolphinstatic PRIVATE
     customactions/customactionsdialog.cpp
     layouts/layouts.cpp
     layouts/layoutsdialog.cpp
+    operations/operationswindow.cpp
     dolphinpanebar.cpp
     dolphintabbar.cpp
     dolphinpackageinstaller.cpp

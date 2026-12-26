@@ -11,6 +11,7 @@
 #include "customactions/customactions.h"
 #include "layouts/layouts.h"
 #include "layouts/layoutsdialog.h"
+#include "operations/operationswindow.h"
 
 #include "createfolders/createfoldersdialog.h"
 
@@ -277,6 +278,7 @@ DolphinMainWindow::DolphinMainWindow()
     }
 
     moveFolderButtonsToPaneBar();
+    addOperationsLogToToolbar();
     connect(
         m_tabWidget,
         &DolphinTabWidget::panesChanged,
@@ -2202,6 +2204,8 @@ void DolphinMainWindow::updateHamburgerMenu()
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::Preferences)));
     hamburgerMenu->hideActionsOf(configureMenu);
 
+    menu->addAction(actionCollection()->action(QStringLiteral("operations_log")));
+
     // The same as under the Layout button, for a toolbar which has none
     auto savedLayouts = menu->addMenu(QIcon::fromTheme(QStringLiteral("window-new")), i18nc("@action:inmenu", "Saved Layouts"));
     connect(savedLayouts, &QMenu::aboutToShow, this, [this, savedLayouts] {
@@ -2680,6 +2684,20 @@ void DolphinMainWindow::setupActions()
     closePaneAction->setText(i18nc("@action", "Close Pane"));
     connect(closePaneAction, &QAction::triggered, this, [this] {
         closePane(m_activeViewContainer);
+    });
+
+    QAction *operationsLog = actionCollection()->addAction(QStringLiteral("operations_log"));
+    operationsLog->setIcon(QIcon::fromTheme(QStringLiteral("view-history")));
+    operationsLog->setText(i18nc("@action", "File Operations…"));
+    operationsLog->setIconText(i18nc("@action:intoolbar", "Operations"));
+    connect(operationsLog, &QAction::triggered, this, [this] {
+        if (!m_operationsWindow) {
+            m_operationsWindow = new OperationsWindow(this);
+            m_operationsWindow->setAttribute(Qt::WA_DeleteOnClose);
+        }
+        m_operationsWindow->show();
+        m_operationsWindow->raise();
+        m_operationsWindow->activateWindow();
     });
 
     QAction *configurePaneBar = actionCollection()->addAction(QStringLiteral("configure_pane_toolbar"));
@@ -3909,6 +3927,47 @@ void DolphinMainWindow::moveFolderButtonsToPaneBar()
     DolphinPaneBar::setItems(paneItems);
     // Kept for going back to a version with the folder buttons on the main toolbar
     QFile::copy(localXMLFile(), localXMLFile() + QLatin1String(".before-panes"));
+    KXMLGUIFactory::saveConfigFile(document, xmlFile());
+    reloadXML();
+    createGUI();
+}
+
+// The button for the list of file operations is put on the toolbar once; from then on it is
+// there to be moved or removed like any other.
+void DolphinMainWindow::addOperationsLogToToolbar()
+{
+    KConfigGroup state = KSharedConfig::openStateConfig()->group(QStringLiteral("Toolbar"));
+    if (state.readEntry("OperationsLogAdded", false)) {
+        return;
+    }
+    state.writeEntry("OperationsLogAdded", true);
+
+    QDomDocument document = KXMLGUIClient::domDocument();
+    QDomElement toolbar = document.documentElement().firstChildElement(QStringLiteral("ToolBar"));
+    while (!toolbar.isNull() && toolbar.attribute(QStringLiteral("name")) != QLatin1String("mainToolBar")) {
+        toolbar = toolbar.nextSiblingElement(QStringLiteral("ToolBar"));
+    }
+    if (toolbar.isNull()) {
+        return;
+    }
+    QDomElement hamburger;
+    for (QDomElement action = toolbar.firstChildElement(QStringLiteral("Action")); !action.isNull();
+         action = action.nextSiblingElement(QStringLiteral("Action"))) {
+        const QString name = action.attribute(QStringLiteral("name"));
+        if (name == QLatin1String("operations_log")) {
+            return;
+        }
+        if (name == QLatin1String("hamburger_menu")) {
+            hamburger = action;
+        }
+    }
+    QDomElement entry = document.createElement(QStringLiteral("Action"));
+    entry.setAttribute(QStringLiteral("name"), QStringLiteral("operations_log"));
+    if (hamburger.isNull()) {
+        toolbar.appendChild(entry);
+    } else {
+        toolbar.insertBefore(entry, hamburger);
+    }
     KXMLGUIFactory::saveConfigFile(document, xmlFile());
     reloadXML();
     createGUI();

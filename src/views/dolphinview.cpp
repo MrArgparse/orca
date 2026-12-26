@@ -6,6 +6,8 @@
  */
 
 #include "dolphinview.h"
+
+#include "operations/operationslog.h"
 #include "tooltips/infotip.h"
 
 #include "kitemviews/private/kfileitemclipboard.h"
@@ -980,6 +982,10 @@ void DolphinView::renameSelectedItems()
     } else {
         KIO::RenameFileDialog *dialog = new KIO::RenameFileDialog(items, this);
         connect(dialog, &KIO::RenameFileDialog::renamingFinished, this, [this, items](const QList<QUrl> &urls) {
+            // A single item is renamed by a job which the log has seen
+            if (items.count() > 1) {
+                OperationsLog::instance().addRenamed(items.urlList(), urls);
+            }
             // The model may have already been updated, so it's possible that we don't find the old items.
             KFileItemModel *model = activeModel();
             for (int i = 0; i < items.count(); ++i) {
@@ -1032,6 +1038,11 @@ void DolphinView::deleteSelectedItems()
     // Auto*Warning*Handling, errors are put in a KMessageWidget by us in slotDeleteFileFinished.
     trashJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoWarningHandlingEnabled, this));
     connect(trashJob, &KJob::result, this, &DolphinView::slotDeleteFileFinished);
+    connect(trashJob, &KJob::result, this, [list](KJob *job) {
+        if (!job->error()) {
+            OperationsLog::instance().addDeleted(list);
+        }
+    });
     m_selectNextItem = true;
     trashJob->start();
 }

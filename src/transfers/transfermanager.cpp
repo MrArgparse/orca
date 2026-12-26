@@ -4,6 +4,8 @@
 
 #include "transfermanager.h"
 
+#include "operations/operationslog.h"
+
 #include "dolphin_generalsettings.h"
 #include "transferwindow.h"
 
@@ -156,6 +158,8 @@ Transfer *TransferManager::transferFor(const KJob *job) const
 
 void TransferManager::registerJob(KJob *job)
 {
+    OperationsLog::instance().watch(job);
+
     auto copy = qobject_cast<KIO::CopyJob *>(job);
     if (!copy || copy->destUrl().scheme() == QLatin1String("trash")) {
         m_passedOn.insert(job);

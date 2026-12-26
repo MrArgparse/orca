@@ -56,4 +56,5 @@ private:
     QPushButton *m_ok;
     int m_pending = 0; // folders still being made
     QList<QUrl> m_made;
+    QList<QUrl> m_madeAll;
 };

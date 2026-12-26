@@ -4,6 +4,8 @@
  */
 #include "createfoldersdialog.h"
 
+#include "operations/operationslog.h"
+
 #include "multicursoredit.h"
 
 #include <KConfigGroup>
@@ -235,14 +237,18 @@ void CreateFoldersDialog::accept()
             KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Mkdir, {}, url, job);
         }
         ++m_pending;
-        connect(job, &KJob::result, this, [this, top](KJob *job) {
+        connect(job, &KJob::result, this, [this, top, url](KJob *job) {
             if (job->error()) {
                 Q_EMIT errorMessage(job->errorString());
-            } else if (!m_made.contains(top)) {
-                m_made << top;
+            } else {
+                m_madeAll << url;
+                if (!m_made.contains(top)) {
+                    m_made << top;
+                }
             }
             if (--m_pending == 0) {
                 if (!m_made.isEmpty()) {
+                    OperationsLog::instance().addCreated(Operation::CreateFolders, m_madeAll);
                     Q_EMIT created(m_made);
                 }
                 deleteLater();
