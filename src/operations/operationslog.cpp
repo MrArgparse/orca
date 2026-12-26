@@ -323,7 +323,7 @@ void OperationsLog::write(const Operation &operation)
     Q_EMIT changed();
 }
 
-void OperationsLog::add(Operation operation)
+void OperationsLog::add(Operation operation, const QList<QUrl> &now)
 {
     operation.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     operation.time = QDateTime::currentDateTime();
@@ -338,12 +338,24 @@ void OperationsLog::add(Operation operation)
     }
     // A quit in the middle of this must not lose the entry
     auto lock = std::make_shared<QEventLoopLocker>();
-    QThreadPool::globalInstance()->start([this, operation, lock]() mutable {
-        for (Operation::Item &item : operation.items) {
-            if (!item.to.isLocalFile()) {
+    QThreadPool *pool = QThreadPool::globalInstance();
+    if (!now.isEmpty()) {
+        // The entries of one batch of renames have to be written in the order they were added
+        static QThreadPool *inOrder = [this] {
+            auto one = new QThreadPool(this);
+            one->setMaxThreadCount(1);
+            return one;
+        }();
+        pool = inOrder;
+    }
+    pool->start([this, operation, now, lock]() mutable {
+        for (int i = 0; i < operation.items.size(); ++i) {
+            Operation::Item &item = operation.items[i];
+            const QUrl at = now.value(i, item.to);
+            if (!at.isLocalFile()) {
                 continue;
             }
-            const QFileInfo info(item.to.toLocalFile());
+            const QFileInfo info(at.toLocalFile());
             const bool wasFolder = item.folder;
             item.folder = info.isDir() && !info.isSymLink();
             if (item.folder && !wasFolder) {
@@ -431,18 +443,20 @@ void OperationsLog::addCreated(Operation::Type type, const QList<QUrl> &urls)
     }
 }
 
-void OperationsLog::addRenamed(const QList<QUrl> &from, const QList<QUrl> &to)
+void OperationsLog::addRenamed(const QList<QUrl> &from, const QList<QUrl> &to, const QList<QUrl> &now)
 {
     Operation operation;
     operation.type = Operation::Rename;
+    QList<QUrl> at;
     for (int i = 0; i < from.size() && i < to.size(); ++i) {
         if (from.at(i) != to.at(i)) {
             operation.sources.append(from.at(i));
             operation.items.append({from.at(i), to.at(i), false, true, -1, -1});
+            at.append(now.value(i, to.at(i)));
         }
     }
     if (!operation.items.isEmpty()) {
-        add(operation);
+        add(operation, at);
     }
 }
 

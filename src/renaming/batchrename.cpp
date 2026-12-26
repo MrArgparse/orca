@@ -85,6 +85,7 @@ static QString recased(Case letters, const QString &text)
         return text.toLower();
     case Case::Upper:
         return text.toUpper();
+    case Case::FirstLetter:
     case Case::Title:
         break;
     }
@@ -93,6 +94,9 @@ static QString recased(Case letters, const QString &text)
     for (QChar &c : result) {
         if (first && c.isLetter()) {
             c = c.toUpper();
+            if (letters == Case::FirstLetter) {
+                break;
+            }
         }
         first = !c.isLetterOrNumber() && c != QLatin1Char('\'');
     }

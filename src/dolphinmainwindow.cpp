@@ -13,6 +13,7 @@
 #include "layouts/layoutsdialog.h"
 #include "operations/operationslog.h"
 #include "operations/operationswindow.h"
+#include "renaming/batchrenamedialog.h"
 
 #include "createfolders/createfoldersdialog.h"
 
@@ -1403,6 +1404,7 @@ void DolphinMainWindow::slotUndoTextChanged(const QString &text)
 void DolphinMainWindow::undo()
 {
     KIO::FileUndoManager::self()->uiInterface()->setParentWidget(this);
+    BatchRenameUndo::undoing();
     OperationsLog::instance().followKeyUndo(false, [] {
         KIO::FileUndoManager::self()->undo();
     });
@@ -1427,6 +1429,12 @@ void DolphinMainWindow::slotRedoTextChanged(const QString &text)
 void DolphinMainWindow::redo()
 {
     KIO::FileUndoManager::self()->uiInterface()->setParentWidget(this);
+    if (BatchRenameUndo::refusesRedo()) {
+        activeViewContainer()->showMessage(i18nc("@info", "This rename can’t be redone, as one name depended on another. Use Rename again."),
+                                           KMessageWidget::Warning);
+        return;
+    }
+    BatchRenameUndo::redoing();
     OperationsLog::instance().followKeyUndo(true, [] {
         KIO::FileUndoManager::self()->redo();
     });

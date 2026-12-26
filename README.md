@@ -72,7 +72,7 @@ Two things are off until you turn them on, under **Configure Orca → Search**, 
 
 ### New folders
 
-**Rename** or F2 on several items opens a window with search and replace (regular expressions too), a new name, prefix, suffix, letter case and numbering. It shows every new name first, and will not let two items end up with one name. One Undo takes the whole batch back.
+**Rename** or F2 on several items opens a window with search and replace (regular expressions too), a new name, prefix, suffix, text formatting and numbering. It shows every new name first, and will not let two items end up with one name. Untick an item to leave it as it is, tick **Include what’s inside folders** to rename their contents too (hidden files only if the view shows them), and **Remember my entries** to start from them next time. One Undo (Ctrl+Z) takes the whole batch back. Where one name depended on another, as with folder contents or numbers moving along, it can’t be redone, and the Operations list undoes folder contents one level at a time, from the top.
 
 **Create New → Folder** and Ctrl+Shift+N open a box for the name. A `/` in a name makes folders inside folders. Tick **Create multiple folders** to type one name per line, and Ctrl+Enter creates them. In that list Ctrl+click adds another cursor, Ctrl+drag another selection, Ctrl+Shift+drag selects a column, and Esc goes back to one cursor. Names that are already there are left as they are. Each new folder is its own step for Undo.
 

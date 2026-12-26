@@ -1020,17 +1020,53 @@ void DolphinView::advancedRename()
         return activeModel()->index(a) < activeModel()->index(b);
     });
     hideToolTip();
-    auto dialog = new BatchRenameDialog(sorted, this);
+    auto dialog = new BatchRenameDialog(sorted, this, hiddenFilesShown());
     connect(dialog, &BatchRenameDialog::renamed, this, [this, sorted](const QList<QUrl> &from, const QList<QUrl> &to) {
-        OperationsLog::instance().addRenamed(from, to);
-        KFileItemList done;
-        for (const QUrl &url : from) {
-            const auto it = std::find_if(sorted.cbegin(), sorted.cend(), [&url](const KFileItem &item) {
-                return item.url() == url;
-            });
-            done.append(it == sorted.cend() ? KFileItem(url) : *it);
+        // One entry for what is equally deep in the renamed folders, the deepest first: the log
+        // can then be undone from the top, each entry finding its files where it left them
+        struct Level {
+            QList<QUrl> from, to, now;
+        };
+        QMap<int, Level> levels;
+        QHash<QUrl, QUrl> renamed;
+        for (int i = 0; i < from.size(); ++i) {
+            renamed.insert(from.at(i), to.at(i));
         }
-        followRenamed(done, to);
+        for (int i = 0; i < from.size(); ++i) {
+            int level = 0;
+            QString path = to.at(i).path(); // and where it is after the folders above it were renamed
+            for (QUrl up = KIO::upUrl(from.at(i)); up != KIO::upUrl(up); up = KIO::upUrl(up)) {
+                const QUrl above = up.adjusted(QUrl::StripTrailingSlash);
+                if (renamed.contains(above)) {
+                    ++level;
+                    path = renamed.value(above).path() + path.mid(above.path().size());
+                }
+            }
+            QUrl now = to.at(i);
+            now.setPath(path);
+            levels[level].from.append(from.at(i));
+            levels[level].to.append(to.at(i));
+            levels[level].now.append(now);
+        }
+        for (auto it = levels.constEnd(); it != levels.constBegin();) {
+            --it;
+            OperationsLog::instance().addRenamed(it->from, it->to, it->now);
+        }
+        // The view follows what it lists; what was only inside a folder is not selected
+        KFileItemList done;
+        QList<QUrl> now;
+        for (int i = 0; i < from.size(); ++i) {
+            const auto it = std::find_if(sorted.cbegin(), sorted.cend(), [&](const KFileItem &item) {
+                return item.url() == from.at(i);
+            });
+            if (it != sorted.cend()) {
+                done.append(*it);
+                now.append(to.at(i));
+            }
+        }
+        if (!done.isEmpty()) {
+            followRenamed(done, now);
+        }
     });
     dialog->open();
     m_assureVisibleCurrentIndex = true;

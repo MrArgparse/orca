@@ -74,7 +74,8 @@ public:
     /** Notes what @p job does, if it is a kind which goes into the log. */
     void watch(KJob *job);
     void addCreated(Operation::Type type, const QList<QUrl> &urls);
-    void addRenamed(const QList<QUrl> &from, const QList<QUrl> &to);
+    // @p now: where each is found, when a folder above it was renamed afterwards
+    void addRenamed(const QList<QUrl> &from, const QList<QUrl> &to, const QList<QUrl> &now = {});
     void addDeleted(const QList<QUrl> &urls);
 
     /** Newest first. */
@@ -105,7 +106,7 @@ Q_SIGNALS:
 private:
     OperationsLog();
     /** Notes size and time of what was made, on another thread, then writes it down. */
-    void add(Operation operation);
+    void add(Operation operation, const QList<QUrl> &now = {});
     void write(const Operation &operation);
     void noteKeyUndo(bool redo, const QStringList &candidates);
     void restore(const Operation &operation, QWidget *window, const std::function<void(const QString &)> &finish);
