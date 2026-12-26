@@ -73,6 +73,10 @@ public:
     void reopenClosedTab();
     bool hasClosedTab() const;
     void refresh();
+    /** The tabs of the panes which are there, for a saved layout. */
+    QByteArray layoutTabs() const;
+    /** Replaces the tabs with those of a layout; its panes have to be in place. */
+    void setLayoutTabs(const QByteArray &tabs);
     /** Moves the tabs of all panes to the one at @p side. The others are left without any,
      *  and are to be closed right away. */
     void gather(int side);

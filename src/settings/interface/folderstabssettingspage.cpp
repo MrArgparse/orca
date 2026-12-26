@@ -16,6 +16,7 @@
 #ifndef IS_KCM
 #include <QApplication>
 #endif
+#include "layouts/layouts.h"
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
@@ -96,6 +97,22 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     initialViewGroup->addButton(m_rememberOpenedTabsRadioButton);
     initialViewGroup->addButton(m_homeUrlRadioButton);
 
+    auto layoutRow = new QHBoxLayout;
+    m_layoutRadioButton = new QRadioButton(i18nc("@option:radio Show on startup", "A saved layout:"), this);
+    m_layout = new QComboBox(this);
+    layoutRow->addWidget(m_layoutRadioButton);
+    layoutRow->addWidget(m_layout, 1);
+    initialViewGroup->addButton(m_layoutRadioButton);
+    const QList<Layout> layouts = Layout::load();
+    for (const Layout &layout : layouts) {
+        m_layout->addItem(layout.name, layout.id);
+    }
+    if (layouts.isEmpty()) {
+        m_layout->addItem(i18nc("@item:inlistbox", "None saved yet"));
+        m_layoutRadioButton->setEnabled(false);
+        m_layout->setEnabled(false);
+    }
+
     topLayout->addRow(i18nc("@label:textbox", "Show on startup:"), m_rememberOpenedTabsRadioButton);
 
     QGridLayout *startInLocationLayout = new QGridLayout();
@@ -106,6 +123,7 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     startInLocationLayout->addWidget(m_buttonBoxLayoutContainer, 1, 1);
 
     topLayout->addRow(QString(), startInLocationLayout);
+    topLayout->addRow(QString(), layoutRow);
 
     topLayout->addItem(new QSpacerItem(0, Dolphin::VERTICAL_SPACER_HEIGHT, QSizePolicy::Fixed, QSizePolicy::Fixed));
     // Opening Folders
@@ -220,6 +238,8 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     connect(m_homeUrl, &QLineEdit::textChanged, this, &FoldersTabsSettingsPage::slotSettingsChanged);
     connect(m_rememberOpenedTabsRadioButton, &QRadioButton::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
     connect(m_homeUrlRadioButton, &QRadioButton::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
+    connect(m_layoutRadioButton, &QRadioButton::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
+    connect(m_layout, &QComboBox::currentIndexChanged, this, &FoldersTabsSettingsPage::changed);
 
     connect(m_splitView, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
     connect(m_filterBar, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::slotSettingsChanged);
@@ -280,6 +300,10 @@ void FoldersTabsSettingsPage::applySettings()
     }
 
     settings->setRememberOpenedTabs(m_rememberOpenedTabsRadioButton->isChecked());
+    Layout::setOpenAtStartup(m_layoutRadioButton->isChecked());
+    if (m_layoutRadioButton->isChecked()) {
+        Layout::setDefaultId(m_layout->currentData().toString());
+    }
     settings->setSplitView(m_splitView->isChecked());
     settings->setFilterBar(m_filterBar->isChecked());
     settings->setOpenExternallyCalledFolderInNewTab(m_openExternallyCalledFolderInNewTab->isChecked());
@@ -375,7 +399,10 @@ void FoldersTabsSettingsPage::loadSettings()
     const QUrl url(Dolphin::homeUrl());
     m_homeUrl->setText(url.toDisplayString(QUrl::PreferLocalFile));
     m_rememberOpenedTabsRadioButton->setChecked(GeneralSettings::rememberOpenedTabs());
-    m_homeUrlRadioButton->setChecked(!GeneralSettings::rememberOpenedTabs());
+    const bool layoutAtStartup = !GeneralSettings::rememberOpenedTabs() && Layout::openAtStartup() && m_layoutRadioButton->isEnabled();
+    m_homeUrlRadioButton->setChecked(!GeneralSettings::rememberOpenedTabs() && !layoutAtStartup);
+    m_layoutRadioButton->setChecked(layoutAtStartup);
+    m_layout->setCurrentIndex(qMax(0, m_layout->findData(Layout::defaultId())));
     m_splitView->setChecked(GeneralSettings::splitView());
     m_filterBar->setChecked(GeneralSettings::filterBar());
     m_showFullPathInTitlebar->setChecked(GeneralSettings::showFullPathInTitlebar());

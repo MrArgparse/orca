@@ -313,6 +313,8 @@ target_sources(dolphinstatic PRIVATE
     dolphincontextmenu.cpp
     customactions/customactions.cpp
     customactions/customactionsdialog.cpp
+    layouts/layouts.cpp
+    layouts/layoutsdialog.cpp
     dolphinpanebar.cpp
     dolphintabbar.cpp
     dolphinpackageinstaller.cpp
@@ -601,6 +603,7 @@ if(NOT WIN32)
     target_sources(kcm_dolphingeneral PRIVATE
         settings/kcm/kcmdolphingeneral.cpp
         settings/interface/folderstabssettingspage.cpp
+        layouts/layouts.cpp
         settings/interface/statusandlocationbarssettingspage.cpp
         settings/interface/previewssettingspage.cpp
         settings/interface/confirmationssettingspage.cpp

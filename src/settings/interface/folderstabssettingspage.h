@@ -55,6 +55,8 @@ private:
     QUrl m_url;
     QLineEdit *m_homeUrl;
     QRadioButton *m_rememberOpenedTabsRadioButton;
+    QRadioButton *m_layoutRadioButton = nullptr;
+    QComboBox *m_layout = nullptr;
 
     QCheckBox *m_alwaysShowTabBar;
     QCheckBox *m_showCloseButtonOnTabs;

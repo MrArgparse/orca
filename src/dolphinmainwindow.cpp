@@ -9,6 +9,8 @@
 #include "dolphinmainwindow.h"
 
 #include "customactions/customactions.h"
+#include "layouts/layouts.h"
+#include "layouts/layoutsdialog.h"
 
 #include "createfolders/createfoldersdialog.h"
 
@@ -99,8 +101,10 @@
 #include <QDialog>
 #include <QDomDocument>
 #include <QFileInfo>
+#include <QInputDialog>
 #include <QLineEdit>
 #include <QMenuBar>
+#include <QProcess>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSharedPointer>
@@ -110,6 +114,7 @@
 #include <QTabBar>
 #include <QTimer>
 #include <QToolButton>
+#include <QUuid>
 #include <QtConcurrentRun>
 #include <dolphindebug.h>
 
@@ -318,6 +323,109 @@ DolphinMainWindow::~DolphinMainWindow()
                &DolphinDockWidget::visibilityChanged,
                this,
                &DolphinMainWindow::slotPlacesPanelVisibilityChanged);
+}
+
+Layout DolphinMainWindow::currentLayout() const
+{
+    Layout layout;
+    DolphinTabPage *page = m_tabWidget->currentTabPage();
+    layout.panes = page->saveState();
+    layout.tabs = m_viewTabs->layoutTabs();
+    const QList<QList<int>> sizes = page->paneSizes();
+    layout.columns = sizes.at(0);
+    layout.leftRows = sizes.at(1);
+    layout.rightRows = sizes.at(2);
+    return layout;
+}
+
+void DolphinMainWindow::applyLayout(const Layout &layout)
+{
+    DolphinTabPage *page = m_tabWidget->currentTabPage();
+    page->restoreState(layout.panes);
+    m_viewTabs->setLayoutTabs(layout.tabs);
+    // Once the panes have been laid out
+    QTimer::singleShot(100, page, [page, layout] {
+        page->setPaneSizes({layout.columns, layout.leftRows, layout.rightRows});
+    });
+}
+
+void DolphinMainWindow::saveLayout()
+{
+    bool ok = false;
+    const QString name =
+        QInputDialog::getText(this, i18nc("@title:window", "Save Layout"), i18nc("@label", "Name:"), QLineEdit::Normal, QString(), &ok).trimmed();
+    if (!ok || name.isEmpty()) {
+        return;
+    }
+    Layout layout = currentLayout();
+    layout.name = name;
+    QList<Layout> layouts = Layout::load();
+    // The same name again means: replace that one
+    auto there = std::find_if(layouts.begin(), layouts.end(), [&name](const Layout &other) {
+        return other.name == name;
+    });
+    if (there != layouts.end()) {
+        if (KMessageBox::questionTwoActions(this,
+                                            i18nc("@info", "Replace the layout “%1”?", name),
+                                            i18nc("@title:window", "Save Layout"),
+                                            KGuiItem(i18nc("@action:button", "Replace")),
+                                            KStandardGuiItem::cancel())
+            != KMessageBox::PrimaryAction) {
+            return;
+        }
+        layout.id = there->id;
+        *there = layout;
+    } else {
+        layout.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        layouts.append(layout);
+    }
+    Layout::store(layouts);
+    if (Layout::defaultId().isEmpty()) {
+        Layout::setDefaultId(layout.id);
+    }
+}
+
+void DolphinMainWindow::manageLayouts()
+{
+    LayoutsDialog dialog(
+        [this] {
+            return currentLayout();
+        },
+        this);
+    dialog.exec();
+}
+
+void DolphinMainWindow::addLayoutEntries(QMenu *menu)
+{
+    const QList<QAction *> old = menu->actions();
+    for (QAction *action : old) {
+        if (action->property("orcaLayout").toBool()) {
+            menu->removeAction(action);
+            delete action;
+        }
+    }
+    const auto mark = [](QAction *action) {
+        action->setProperty("orcaLayout", true);
+        return action;
+    };
+    mark(menu->addSeparator());
+    const QString standard = Layout::defaultId();
+    const QList<Layout> layouts = Layout::load();
+    for (const Layout &layout : layouts) {
+        const QString label = QString(layout.name).replace(QLatin1Char('&'), QLatin1String("&&"));
+        QAction *action = mark(
+            menu->addAction(QIcon::fromTheme(QStringLiteral("window-new")), layout.id == standard ? i18nc("@action:inmenu", "%1  (default)", label) : label));
+        connect(action, &QAction::triggered, this, [id = layout.id] {
+            QProcess::startDetached(QCoreApplication::applicationFilePath(), {QStringLiteral("--new-window"), QStringLiteral("--layout"), id});
+        });
+    }
+    if (!layouts.isEmpty()) {
+        mark(menu->addSeparator());
+    }
+    QAction *save = mark(menu->addAction(QIcon::fromTheme(QStringLiteral("document-save")), i18nc("@action:inmenu", "Save Current Window as Layout…")));
+    connect(save, &QAction::triggered, this, &DolphinMainWindow::saveLayout);
+    QAction *manage = mark(menu->addAction(QIcon::fromTheme(QStringLiteral("configure")), i18nc("@action:inmenu", "Manage Layouts…")));
+    connect(manage, &QAction::triggered, this, &DolphinMainWindow::manageLayouts);
 }
 
 DolphinTabPage *DolphinMainWindow::currentTabPage() const
@@ -2093,6 +2201,12 @@ void DolphinMainWindow::updateHamburgerMenu()
     configureMenu->addAction(ac->action(QStringLiteral("configure_custom_actions")));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::Preferences)));
     hamburgerMenu->hideActionsOf(configureMenu);
+
+    // The same as under the Layout button, for a toolbar which has none
+    auto savedLayouts = menu->addMenu(QIcon::fromTheme(QStringLiteral("window-new")), i18nc("@action:inmenu", "Saved Layouts"));
+    connect(savedLayouts, &QMenu::aboutToShow, this, [this, savedLayouts] {
+        addLayoutEntries(savedLayouts);
+    });
 }
 
 void DolphinMainWindow::slotPlaceActivated(const QUrl &url)
@@ -2598,6 +2712,9 @@ void DolphinMainWindow::setupActions()
     connect(popoutSplit, &QAction::triggered, this, &DolphinMainWindow::popoutSplitView);
     m_splitViewAction->addAction(moveToNewTabsSplit);
     m_splitViewAction->addAction(popoutSplit);
+    connect(m_splitViewAction->menu(), &QMenu::aboutToShow, this, [this] {
+        addLayoutEntries(m_splitViewAction->menu());
+    });
 
     QAction *stashSplit = actionCollection()->addAction(QStringLiteral("split_stash"));
     actionCollection()->setDefaultShortcut(stashSplit, Qt::CTRL | Qt::Key_S);

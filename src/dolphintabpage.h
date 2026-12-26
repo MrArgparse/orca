@@ -129,6 +129,10 @@ public:
      */
     void restoreState(const QByteArray &state);
 
+    /** The sizes of the two columns, and of the panes in the left and the right one. */
+    QList<QList<int>> paneSizes() const;
+    void setPaneSizes(const QList<QList<int>> &sizes);
+
     /**
      * Set whether the tab page is active
      *

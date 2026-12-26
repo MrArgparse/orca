@@ -425,6 +425,24 @@ void DolphinTabPage::refreshViews()
     }
 }
 
+QList<QList<int>> DolphinTabPage::paneSizes() const
+{
+    return {m_splitter->sizes(), m_columns[0]->sizes(), m_columns[1]->sizes()};
+}
+
+void DolphinTabPage::setPaneSizes(const QList<QList<int>> &sizes)
+{
+    if (sizes.size() != 3) {
+        return;
+    }
+    DolphinTabPageSplitter *splitters[] = {m_splitter, m_columns[0], m_columns[1]};
+    for (int i = 0; i < 3; ++i) {
+        if (sizes.at(i).size() == splitters[i]->count()) {
+            splitters[i]->setSizes(sizes.at(i));
+        }
+    }
+}
+
 QByteArray DolphinTabPage::saveState() const
 {
     QByteArray state;

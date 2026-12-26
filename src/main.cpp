@@ -15,6 +15,7 @@
 #include "dolphinmainwindow.h"
 #include "dolphinmainwindowinterface.h"
 #include "global.h"
+#include "layouts/layouts.h"
 #include "search/instant/instantsearch.h"
 #include "transfers/transfermanager.h"
 #include <KAboutData>
@@ -250,6 +251,7 @@ int main(int argc, char **argv)
         parser.addOption(selfTestOption);
     }
 #endif
+    parser.addOption(QCommandLineOption(QStringLiteral("layout"), i18nc("@info:shell", "Open a window with a saved layout."), QStringLiteral("id")));
     parser.addPositionalArgument(QStringLiteral("+[Url]"), i18nc("@info:shell", "Document to open"));
 
     parser.process(app);
@@ -402,6 +404,20 @@ int main(int argc, char **argv)
     }
 
     mainWindow->setSessionAutoSaveEnabled(GeneralSettings::rememberOpenedTabs());
+
+    if (parser.isSet(QStringLiteral("layout"))) {
+        const Layout layout = Layout::find(parser.value(QStringLiteral("layout")));
+        if (!layout.id.isEmpty()) {
+            mainWindow->applyLayout(layout);
+        }
+    } else if (!app.isSessionRestored() && !startedWithURLs && !parser.isSet(QStringLiteral("new-window")) && !GeneralSettings::rememberOpenedTabs()
+               && Layout::openAtStartup()) {
+        const QString serviceName = QStringLiteral("io.github.mrargparse.orca-files-%1").arg(QCoreApplication::applicationPid());
+        const Layout layout = Layout::find(Layout::defaultId());
+        if (!layout.id.isEmpty() && Dolphin::dolphinGuiInstances(serviceName).size() <= 1) {
+            mainWindow->applyLayout(layout);
+        }
+    }
 
 #ifdef Q_OS_MACOS
     app.installEventFilter(new FileOpenEventFilter(mainWindow));

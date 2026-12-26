@@ -511,6 +511,46 @@ ViewTabs::Tab ViewTabs::fromJson(const QJsonObject &object)
     return tab;
 }
 
+QByteArray ViewTabs::layoutTabs() const
+{
+    QJsonArray sides;
+    for (int side = 0; side < SideCount; ++side) {
+        const Side &s = m_side[side];
+        QJsonArray tabs;
+        for (const Tab &tab : s.tabs) {
+            tabs << toJson(tab);
+        }
+        sides << QJsonObject{{QStringLiteral("tabs"), m_host.view(side) ? tabs : QJsonArray()},
+                             {QStringLiteral("current"), s.current},
+                             {QStringLiteral("width"), s.width}};
+    }
+    return QJsonDocument(sides).toJson(QJsonDocument::Compact);
+}
+
+void ViewTabs::setLayoutTabs(const QByteArray &tabs)
+{
+    const QJsonArray sides = QJsonDocument::fromJson(tabs).array();
+    for (int side = 0; side < SideCount && side < sides.size(); ++side) {
+        Side &s = m_side[side];
+        const QJsonObject object = sides.at(side).toObject();
+        delete s.panel.data();
+        s.tabs.clear();
+        s.closed.clear();
+        s.selected.clear();
+        s.anchor = 0;
+        s.host = nullptr;
+        const QJsonArray array = object.value(QLatin1String("tabs")).toArray();
+        for (const QJsonValue &value : array) {
+            s.tabs << fromJson(value.toObject());
+        }
+        s.current = qBound(0, object.value(QLatin1String("current")).toInt(), qMax(0, int(s.tabs.size()) - 1));
+        s.width = object.value(QLatin1String("width")).toInt(200);
+    }
+    m_started = false; // the panes get these tabs as they are, as at the start
+    refresh();
+    save();
+}
+
 void ViewTabs::save()
 {
     discardClosed();

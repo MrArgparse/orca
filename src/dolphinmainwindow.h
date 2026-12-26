@@ -38,6 +38,7 @@ class DolphinBookmarkHandler;
 class DolphinViewActionHandler;
 class DolphinSettingsDialog;
 class CustomActions;
+struct Layout;
 class DolphinViewContainer;
 class ViewTabs;
 class DolphinRemoteEncoding;
@@ -102,6 +103,13 @@ public:
     }
 
     DolphinTabPage *currentTabPage() const;
+
+    /** What the window looks like now; the id and name are left empty. */
+    Layout currentLayout() const;
+    void applyLayout(const Layout &layout);
+    /** Asks for a name and saves the window under it. */
+    void saveLayout();
+    void manageLayouts();
 
     /** Types @p command into the terminal panel. Returns why not, if it could not. */
     QString runInTerminalPanel(const QString &command);
@@ -621,6 +629,9 @@ private Q_SLOTS:
      * discovered through a sub-menu (@see KConfigWidgets::KHamburgerMenu::setMenuBarAdvertised()).
      */
     void updateHamburgerMenu();
+
+    /** Puts the saved layouts into @p menu, in place of those put there before. */
+    void addLayoutEntries(QMenu *menu);
 
     /**
      * Is called if the user clicked an item in the Places Panel.
