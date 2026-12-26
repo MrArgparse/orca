@@ -1,6 +1,10 @@
-<img src="src/icons/io.github.mrargparse.orca.svg" width="96" alt="">
+<p align="center"><img src="src/icons/io.github.mrargparse.orca.svg" width="220" alt=""></p>
 
-# Orca
+<h1 align="center">Orca</h1>
+
+<p align="center"><img src="screenshots/beta.svg" alt="Beta"></p>
+
+<p align="center">Orca is still in beta. Expect rough edges, and keep backups.</p>
 
 My fork of [Dolphin](https://apps.kde.org/dolphin/), KDE's file manager, based on version 26.12.0. It has the things I kept missing: up to four panes with their own tabs, and a way to color and mark folders.
 

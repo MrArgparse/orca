@@ -19,6 +19,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -29,6 +30,9 @@
 #include <QStandardPaths>
 #include <QThread>
 #include <QVBoxLayout>
+
+#include <fcntl.h>
+#include <sys/stat.h>
 
 namespace
 {
@@ -198,8 +202,29 @@ void DolphinFileMetaDataWidget::gatherInBackground()
     const int generation = m_generation;
     ++m_pending;
     QPointer<DolphinFileMetaDataWidget> self(this);
-    QThread *thread = QThread::create([self, path, folder, generation] {
+    // Some listings, search results among them, come without these two dates
+    const bool needAccessed = m_values.value(QStringLiteral("accessed")).isEmpty() && m_template.contains(QLatin1String("{accessed}"));
+    const bool needCreated = m_values.value(QStringLiteral("created")).isEmpty() && m_template.contains(QLatin1String("{created}"));
+    QThread *thread = QThread::create([self, path, folder, needAccessed, needCreated, generation] {
         QHash<QString, QString> found;
+        if (needAccessed || needCreated) {
+            // Asked of the system directly: not every build of Qt knows the time of creation
+            struct statx info {
+            };
+            if (statx(AT_FDCWD, QFile::encodeName(path).constData(), 0, STATX_ATIME | STATX_BTIME, &info) == 0) {
+                auto addDate = [&found, &info](const QString &key, unsigned int bit, const statx_timestamp &stamp) {
+                    if (info.stx_mask & bit) {
+                        found.insert(key, KFormat().formatRelativeDateTime(QDateTime::fromSecsSinceEpoch(stamp.tv_sec), QLocale::LongFormat));
+                    }
+                };
+                if (needAccessed) {
+                    addDate(QStringLiteral("accessed"), STATX_ATIME, info.stx_atime);
+                }
+                if (needCreated) {
+                    addDate(QStringLiteral("created"), STATX_BTIME, info.stx_btime);
+                }
+            }
+        }
         const KFileMetaData::UserMetaData data(path);
         found.insert(QStringLiteral("tags"), data.tags().join(QLatin1String(", ")));
         if (const int rating = data.rating(); rating > 0) {
@@ -310,6 +335,14 @@ void DolphinFileMetaDataWidget::addMedia(const KFileMetaData::PropertyMultiMap &
     camera(KFileMetaData::Property::PhotoExposureTime, QStringLiteral("exposure"), QStringLiteral("%1 s"));
     camera(KFileMetaData::Property::PhotoISOSpeedRatings, QStringLiteral("iso"), QString());
     camera(KFileMetaData::Property::PhotoFocalLength, QStringLiteral("focallength"), QStringLiteral("%1 mm"));
+
+    // Videos and documents carry the date they were made under another name than photos do
+    const QVariant made = properties.value(KFileMetaData::Property::CreationDate);
+    const QDateTime madeAt = made.toDateTime();
+    if (const QString text = madeAt.isValid() ? KFormat().formatRelativeDateTime(madeAt.toLocalTime(), QLocale::LongFormat) : made.toString();
+        !text.isEmpty()) {
+        m_values.insert(QStringLiteral("datetaken"), text);
+    }
 
     QSet<QByteArray> roles(keys.keyBegin(), keys.keyEnd());
     roles << "width" << "height";
