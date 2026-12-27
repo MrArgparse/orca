@@ -30,6 +30,7 @@ DolphinDockWidget::DolphinDockWidget(const QString &title, QWidget *parent, Qt::
     , m_locked(false)
 {
     setFeatures(DefaultDockWidgetFeatures);
+    updateDragging();
 }
 
 DolphinDockWidget::~DolphinDockWidget() = default;
@@ -69,8 +70,8 @@ void DolphinDockWidget::setHeaderVisible(bool visible)
 
 void DolphinDockWidget::updateDragging()
 {
-    // The terminal has no empty space: a drag there selects text
-    const bool wanted = titleBarWidget() && !m_locked && objectName() != QLatin1String("terminalDock");
+    // Without a header the terminal has no empty space: a drag there selects text
+    const bool wanted = !m_locked && (!titleBarWidget() || objectName() != QLatin1String("terminalDock"));
     if (wanted && !m_drag) {
         m_drag = new PanelDrag(this);
     } else if (!wanted) {

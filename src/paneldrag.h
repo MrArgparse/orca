@@ -18,8 +18,9 @@ class QRubberBand;
 class QWidget;
 
 /**
- * Moves a panel which has no header, by dragging its empty space. Qt can only start such a
- * drag from a title bar. Exists while the panel can be moved this way.
+ * Moves a panel by dragging its header or, without one, its empty space. This takes the place
+ * of Qt's own dragging of dock widgets, which has been seen to crash on Wayland. Exists while
+ * the panel can be moved.
  */
 class PanelDrag : public QObject
 {
@@ -35,6 +36,7 @@ public:
         Qt::DockWidgetArea area = Qt::NoDockWidgetArea; // an edge of the window, or
         QDockWidget *beside = nullptr; // above or below another panel
         bool before = false;
+        bool tab = false; // together with that panel, as tabs
     };
     Target targetAt(const QPoint &point) const;
 
@@ -44,8 +46,11 @@ protected:
 private:
     /** Nothing there which a drag would mean something else to */
     static bool isEmptySpace(QWidget *widget, const QPoint &position);
+    /** With a header only the header moves the panel, without one any empty space does */
+    bool startsDrag(QWidget *widget, const QPoint &position) const;
     QMainWindow *window() const;
     void move(const Target &target);
+    void moveBesideTabs(const Target &target);
     void end();
 
     QDockWidget *m_dock;

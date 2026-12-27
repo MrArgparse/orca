@@ -21,6 +21,7 @@
 #include <QMainWindow>
 #include <QMouseEvent>
 #include <QRubberBand>
+#include <QSet>
 
 PanelDrag::PanelDrag(QDockWidget *dock)
     : QObject(dock)
@@ -64,6 +65,15 @@ bool PanelDrag::isEmptySpace(QWidget *widget, const QPoint &position)
     return true;
 }
 
+bool PanelDrag::startsDrag(QWidget *widget, const QPoint &position) const
+{
+    if (m_dock->titleBarWidget()) {
+        return isEmptySpace(widget, position);
+    }
+    // The title is drawn by the dock widget itself; its buttons are widgets of their own
+    return widget == m_dock && m_dock->widget() && position.y() < m_dock->widget()->y();
+}
+
 PanelDrag::Target PanelDrag::targetAt(const QPoint &point) const
 {
     Target target;
@@ -72,20 +82,29 @@ PanelDrag::Target PanelDrag::targetAt(const QPoint &point) const
         return target;
     }
 
-    // Over another panel: above or below it
+    // Over another panel: above or below it, or in its middle to share its place
     const auto docks = main->findChildren<QDockWidget *>(Qt::FindDirectChildrenOnly);
     for (QDockWidget *other : docks) {
         if (!other->isVisible() || other->isFloating() || !other->geometry().contains(point)) {
             continue;
         }
-        const Qt::DockWidgetArea area = main->dockWidgetArea(other);
-        if (other == m_dock || !(m_dock->allowedAreas() & area)) {
-            break; // over itself: the edges below still count
+        const int third = other->height() / 3;
+        const bool middle = point.y() >= other->geometry().top() + third && point.y() <= other->geometry().bottom() - third;
+        const auto mates = main->tabifiedDockWidgets(m_dock);
+        if (other == m_dock && (middle || mates.isEmpty())) {
+            return target; // let go over itself: stays
         }
-        target.beside = other;
+        if (!(m_dock->allowedAreas() & main->dockWidgetArea(other))) {
+            break; // the edges below still count
+        }
+        // Over its own tabs: out of them, above or below the rest
+        target.beside = other == m_dock ? mates.first() : other;
         target.before = point.y() < other->geometry().center().y();
         target.shown = other->geometry();
-        if (target.before) {
+        // Tabs only with a header, as Qt's dragging had them
+        if (!m_dock->titleBarWidget() && middle) {
+            target.tab = true;
+        } else if (target.before) {
             target.shown.setBottom(other->geometry().center().y());
         } else {
             target.shown.setTop(other->geometry().center().y());
@@ -130,9 +149,15 @@ void PanelDrag::move(const Target &target)
     if (!main || target.shown.isEmpty()) {
         return;
     }
+    if (target.beside && !target.tab && !main->tabifiedDockWidgets(target.beside).isEmpty()) {
+        moveBesideTabs(target);
+        return;
+    }
     // Taken out first: a split does not reorder panels which already share a column
     main->removeDockWidget(m_dock);
-    if (target.beside) {
+    if (target.tab) {
+        main->tabifyDockWidget(target.beside, m_dock);
+    } else if (target.beside) {
         main->splitDockWidget(target.beside, m_dock, Qt::Vertical);
         if (target.before) {
             main->removeDockWidget(target.beside);
@@ -143,6 +168,68 @@ void PanelDrag::move(const Target &target)
         main->addDockWidget(target.area, m_dock);
     }
     m_dock->show();
+    m_dock->raise();
+}
+
+void PanelDrag::moveBesideTabs(const Target &target)
+{
+    // Qt cannot split a panel off next to tabs, so the whole column is put together again
+    QMainWindow *main = window();
+    const Qt::DockWidgetArea area = main->dockWidgetArea(target.beside);
+
+    struct Group {
+        QList<QDockWidget *> docks;
+        QDockWidget *current = nullptr; // the others are kept out of sight
+    };
+    QList<Group> column;
+    QSet<QDockWidget *> seen{m_dock};
+    const auto docks = main->findChildren<QDockWidget *>(Qt::FindDirectChildrenOnly);
+    for (QDockWidget *dock : docks) {
+        if (seen.contains(dock) || !dock->isVisible() || dock->isFloating() || main->dockWidgetArea(dock) != area) {
+            continue;
+        }
+        Group group;
+        QList<QDockWidget *> members = main->tabifiedDockWidgets(dock);
+        members.prepend(dock);
+        for (QDockWidget *member : std::as_const(members)) {
+            if (seen.contains(member)) {
+                continue;
+            }
+            seen.insert(member);
+            group.docks.append(member);
+            if (member->x() >= 0 && member->y() >= 0) {
+                group.current = member;
+            }
+        }
+        // m_dock was the one in sight
+        if (!group.current) {
+            group.current = group.docks.first();
+        }
+        column.append(group);
+    }
+    std::sort(column.begin(), column.end(), [](const Group &a, const Group &b) {
+        return a.current->y() < b.current->y();
+    });
+    const auto beside = std::find_if(column.begin(), column.end(), [&target](const Group &group) {
+        return group.docks.contains(target.beside);
+    });
+    column.insert(target.before ? beside : beside + 1, Group{{m_dock}, m_dock});
+
+    for (const Group &group : std::as_const(column)) {
+        for (QDockWidget *dock : group.docks) {
+            main->removeDockWidget(dock);
+        }
+    }
+    for (const Group &group : std::as_const(column)) {
+        QDockWidget *first = group.docks.first();
+        main->addDockWidget(area, first);
+        first->show();
+        for (QDockWidget *dock : group.docks.mid(1)) {
+            main->tabifyDockWidget(first, dock);
+            dock->show();
+        }
+        group.current->raise();
+    }
 }
 
 void PanelDrag::end()
@@ -165,9 +252,17 @@ bool PanelDrag::eventFilter(QObject *watched, QEvent *event)
             break;
         }
         const auto mouse = static_cast<QMouseEvent *>(event);
-        if (mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier && isEmptySpace(widget, mouse->position().toPoint())) {
+        if (mouse->button() == Qt::LeftButton && startsDrag(widget, mouse->position().toPoint())) {
+            // Without modifiers over the contents, where they select
+            if (m_dock->titleBarWidget() && mouse->modifiers() != Qt::NoModifier) {
+                break;
+            }
             m_pressed = true;
             m_start = mouse->globalPosition().toPoint();
+            // Qt must not see a press on the header, or it starts a drag of its own
+            if (!m_dock->titleBarWidget()) {
+                return true;
+            }
         }
         break;
     }

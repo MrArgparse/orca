@@ -41,7 +41,7 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    /** Without a header, an unlocked panel is moved by dragging its empty space. */
+    /** An unlocked panel is moved by dragging its header or, without one, its empty space. */
     void updateDragging();
 
     bool m_locked;

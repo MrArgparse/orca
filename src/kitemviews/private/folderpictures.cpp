@@ -147,9 +147,10 @@ QImage FolderPictures::onFolder(const QImage &picture, const QIcon &folderIcon)
 
     // The front of the folder: below the tab, inside the edges
     const QRect front(PictureSize * 11 / 100, PictureSize * 30 / 100, PictureSize * 78 / 100, PictureSize * 56 / 100);
-    QRect source(QPoint(0, 0), front.size().scaled(picture.size(), Qt::KeepAspectRatio));
-    source.moveCenter(picture.rect().center());
-    painter.drawImage(front, picture, source);
+    // The whole of it, so that nothing of a cover or a poster is cut off
+    QRect shown(QPoint(0, 0), picture.size().scaled(front.size(), Qt::KeepAspectRatio));
+    shown.moveCenter(front.center());
+    painter.drawImage(shown, picture);
     return result;
 }
 
