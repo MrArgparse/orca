@@ -167,7 +167,7 @@ QStringList DolphinPaneBar::availableItems()
     // The custom actions ticked for a toolbar
     const QList<CustomAction> custom = CustomAction::load();
     for (const CustomAction &action : custom) {
-        if (action.toolbar) {
+        if (action.toolbarListed) {
             available.insert(available.size() - 1, action.actionName());
         }
     }
@@ -589,6 +589,9 @@ void DolphinPaneBar::configure(QWidget *parent)
             chosen.append(selector->selectedListWidget()->item(i)->data(Qt::UserRole).toString());
         }
         setItems(chosen);
+        if (mainWindow->customActions()) {
+            mainWindow->customActions()->followToolbars();
+        }
     }
 }
 

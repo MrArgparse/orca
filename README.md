@@ -102,7 +102,7 @@ The Information panel (F11) doesn't use these layouts. It is still KDE's, with t
 
 ### Custom actions
 
-**Configure Custom Actions…** (in the menu, under Configure) adds commands of your own to the right-click menu, the toolbar or a keyboard shortcut. Each one is a bash script. The selected files are passed as `"$@"`, and `$ORCA_FOLDER`, `$ORCA_OTHER_FOLDER` (the other pane) and `$ORCA_EDITOR` are set. One ticked **Toolbar** is an action like any other in the toolbar settings, for the main toolbar and the pane toolbar. One ticked **Context menu** is listed under **Configure Orca → Context Menu**, where it can be switched off.
+**Configure Custom Actions…** (in the menu, under Configure) adds commands of your own to the right-click menu, the toolbar or a keyboard shortcut. Each one is a bash script. The selected files are passed as `"$@"`, and `$ORCA_FOLDER`, `$ORCA_OTHER_FOLDER` (the other pane) and `$ORCA_EDITOR` are set. One ticked **Toolbar** is an action like any other in the toolbar settings, for the main toolbar and the pane toolbar. One ticked **Context menu** is listed under **Configure Orca → Context Menu**. The boxes follow those settings: taking an action off the toolbars, or unticking it there, unticks it here too.
 
 You choose when an action is offered (files, folders, videos, images, chosen extensions and so on) and whether it runs in the background, in the terminal panel or in a new terminal window. Three examples are there to start with: a video contact sheet, a SHA-256 checksum and Open with Editor. Toolbar buttons made this way sit before the menu button and can't be moved in Configure Toolbars.
 

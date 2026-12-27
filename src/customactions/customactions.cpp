@@ -7,6 +7,7 @@
 
 #include "customactionsdialog.h"
 #include "dolphinmainwindow.h"
+#include "dolphinpanebar.h"
 #include "dolphintabpage.h"
 #include "dolphintabwidget.h"
 #include "dolphinviewcontainer.h"
@@ -21,6 +22,7 @@
 #include <KSharedConfig>
 #include <KShell>
 #include <KTerminalLauncherJob>
+#include <KToolBar>
 #include <KXMLGUIFactory>
 
 #include <QAction>
@@ -138,6 +140,8 @@ QList<CustomAction> CustomAction::load()
         action.script = group.readEntry("Script", QString());
         action.menu = group.readEntry("Menu", true);
         action.toolbar = group.readEntry("Toolbar", false);
+        action.menuListed = action.menu || group.readEntry("MenuListed", false);
+        action.toolbarListed = action.toolbar || group.readEntry("ToolbarListed", false);
         action.appears = Appears(qBound(0, group.readEntry("Appears", 0), AppearsCount - 1));
         action.extensions = group.readEntry("Extensions", QString());
         action.run = Run(qBound(0, group.readEntry("Run", 0), RunCount - 1));
@@ -151,24 +155,12 @@ void CustomAction::store(const QList<CustomAction> &actions)
 {
     KConfigGroup config = settingsGroup();
     const auto flags = KConfig::Persistent | KConfig::Notify;
-    QStringList before; // those which were in the context menu
-    for (const CustomAction &action : load()) {
-        if (action.menu) {
-            before.append(action.actionName());
-        }
-    }
     const QStringList old = config.groupList();
     for (const QString &id : old) {
         config.group(id).deleteGroup(flags);
     }
     QStringList order;
-    KConfig menuConfig(QStringLiteral("kservicemenurc"), KConfig::NoGlobals);
-    KConfigGroup shown = menuConfig.group(QStringLiteral("Show"));
     for (const CustomAction &action : actions) {
-        // Ticking "Context menu" again shows it, also when the menu's settings had hidden it
-        if (action.menu && !before.contains(action.actionName())) {
-            shown.deleteEntry(action.actionName());
-        }
         order.append(action.id);
         KConfigGroup group = config.group(action.id);
         group.writeEntry("Name", action.name, flags);
@@ -176,6 +168,8 @@ void CustomAction::store(const QList<CustomAction> &actions)
         group.writeEntry("Script", action.script, flags);
         group.writeEntry("Menu", action.menu, flags);
         group.writeEntry("Toolbar", action.toolbar, flags);
+        group.writeEntry("MenuListed", action.menu || action.menuListed, flags);
+        group.writeEntry("ToolbarListed", action.toolbar || action.toolbarListed, flags);
         group.writeEntry("Appears", int(action.appears), flags);
         group.writeEntry("Extensions", action.extensions, flags);
         group.writeEntry("Run", int(action.run), flags);
@@ -183,7 +177,6 @@ void CustomAction::store(const QList<CustomAction> &actions)
     }
     config.writeEntry("Order", order, flags);
     config.sync();
-    menuConfig.sync();
 }
 
 CustomActions::CustomActions(DolphinMainWindow *window)
@@ -199,8 +192,10 @@ CustomActions::CustomActions(DolphinMainWindow *window)
     m_watcher = KConfigWatcher::create(KSharedConfig::openConfig());
     connect(m_watcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
         if (group.name() == QLatin1String("CustomActions") || group.parent().name() == QLatin1String("CustomActions")) {
-            reload();
-            placeOnToolbar();
+            if (CustomAction::load() != m_actions) {
+                reload();
+                placeOnToolbar();
+            }
         }
     });
 }
@@ -223,7 +218,7 @@ void CustomActions::reload()
                 run(action, items);
             }
         });
-        if (action.toolbar) {
+        if (action.toolbarListed) {
             // Known by name, so that the toolbar settings can list and place it
             m_window->actionCollection()->addAction(action.actionName(), windowAction);
             KActionCollection::setShortcutsConfigurable(windowAction, false); // the custom actions window has it
@@ -271,6 +266,39 @@ void CustomActions::placeOnToolbar()
     plug();
 }
 
+void CustomActions::followToolbars()
+{
+    QStringList there = DolphinPaneBar::items();
+    const QList<QAction *> mainActions = m_window->toolBar()->actions();
+    for (const QAction *action : mainActions) {
+        there.append(action->objectName());
+    }
+    QList<CustomAction> actions = CustomAction::load();
+    QStringList ticked;
+    bool changed = false;
+    for (CustomAction &action : actions) {
+        if (action.toolbarListed) {
+            const bool on = there.contains(action.actionName());
+            changed = changed || action.toolbar != on;
+            action.toolbar = on;
+        }
+        if (action.toolbar) {
+            ticked.append(action.actionName());
+        }
+    }
+    if (!changed) {
+        return;
+    }
+    // What is there now is as it should be: nothing left to add or take away, and nothing to
+    // build anew while the toolbar settings may still be open
+    KConfigGroup state = KSharedConfig::openStateConfig()->group(QStringLiteral("Toolbar"));
+    state.writeEntry("CustomPlaced", ticked);
+    state.sync();
+    m_actions = actions;
+    m_onToolbar = ticked;
+    CustomAction::store(actions);
+}
+
 void CustomActions::plug()
 {
     // In the Settings menu of the menu bar, where the other "Configure" entries are
@@ -297,12 +325,17 @@ void CustomActions::updateState()
 
 void CustomActions::addToMenu(QMenu *menu, const KFileItemList &items)
 {
-    const KConfig menuConfig(QStringLiteral("kservicemenurc"), KConfig::NoGlobals);
-    const KConfigGroup shown = menuConfig.group(QStringLiteral("Show"));
+    // Asked anew: the context menu settings may have unticked one since the last reload
+    QStringList ticked;
+    for (const CustomAction &action : CustomAction::load()) {
+        if (action.menu) {
+            ticked.append(action.id);
+        }
+    }
     for (int i = 0; i < m_actions.size(); ++i) {
         const CustomAction action = m_actions.at(i);
         // On empty space only the ones made for that
-        if (!action.menu || !shown.readEntry(action.actionName(), true) || !action.appliesTo(items)) {
+        if (!ticked.contains(action.id) || !action.appliesTo(items)) {
             continue;
         }
         QAction *entry = menu->addAction(m_windowActions.at(i)->icon(), action.name);
@@ -318,7 +351,24 @@ void CustomActions::showDialog()
 {
     auto dialog = new CustomActionsDialog(m_window);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    connect(dialog, &QDialog::accepted, this, [this] {
+    QStringList before; // ticked for a toolbar
+    for (const CustomAction &action : CustomAction::load()) {
+        if (action.toolbar) {
+            before.append(action.id);
+        }
+    }
+    connect(dialog, &QDialog::accepted, this, [this, before] {
+        // Unticked here: off the pane toolbar too (the main one is seen to below)
+        QStringList panes = DolphinPaneBar::items();
+        bool removed = false;
+        for (const CustomAction &action : CustomAction::load()) {
+            if (!action.toolbar && before.contains(action.id)) {
+                removed = panes.removeAll(action.actionName()) > 0 || removed;
+            }
+        }
+        if (removed) {
+            DolphinPaneBar::setItems(panes);
+        }
         reload();
         placeOnToolbar();
     });

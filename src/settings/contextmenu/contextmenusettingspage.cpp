@@ -180,13 +180,22 @@ void ContextMenuSettingsPage::applySettings()
     KConfigGroup showGroup = config.group(QStringLiteral("Show"));
 
     QStringList enabledPlugins;
+    QList<CustomAction> custom = CustomAction::load();
+    bool customChanged = false;
 
     for (int i = 0; i < m_serviceModel->rowCount(); ++i) {
         const QModelIndex index = m_serviceModel->index(i, 0);
         const QString service = m_serviceModel->data(index, ServiceModel::DesktopEntryNameRole).toString();
         const bool checked = m_serviceModel->data(index, Qt::CheckStateRole).value<Qt::CheckState>() == Qt::Checked;
 
-        if (service.startsWith(VersionControlServicePrefix)) {
+        const auto own = std::find_if(custom.begin(), custom.end(), [&service](const CustomAction &action) {
+            return action.actionName() == service;
+        });
+        if (own != custom.end()) {
+            // The same tick as "Context menu" in the custom actions window
+            customChanged = customChanged || own->menu != checked;
+            own->menu = checked;
+        } else if (service.startsWith(VersionControlServicePrefix)) {
             if (checked) {
                 enabledPlugins.append(m_serviceModel->data(index, Qt::DisplayRole).toString());
             }
@@ -207,6 +216,9 @@ void ContextMenuSettingsPage::applySettings()
     }
 
     showGroup.sync();
+    if (customChanged) {
+        CustomAction::store(custom);
+    }
 
     if (m_enabledVcsPlugins != enabledPlugins) {
         VersionControlSettings::setEnabledPlugins(enabledPlugins);
@@ -314,11 +326,11 @@ void ContextMenuSettingsPage::loadServices()
     // The custom actions ticked for the context menu
     const QList<CustomAction> custom = CustomAction::load();
     for (const CustomAction &action : custom) {
-        if (action.menu) {
+        if (action.menuListed) {
             addRow(action.icon.isEmpty() ? QStringLiteral("system-run") : action.icon,
                    action.name,
                    action.actionName(),
-                   showGroup.readEntry(action.actionName(), true),
+                   action.menu,
                    i18nc("@item:tooltip", "Custom action"));
         }
     }

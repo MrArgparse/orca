@@ -46,6 +46,9 @@ struct CustomAction {
     QString script;
     bool menu = true;
     bool toolbar = false;
+    // Once ticked, the toolbar and context menu settings go on listing it, so that it can be put back there
+    bool menuListed = false;
+    bool toolbarListed = false;
     Appears appears = Selection;
     QString extensions;
     Run run = Background;
@@ -56,6 +59,8 @@ struct CustomAction {
     {
         return QStringLiteral("custom_") + id;
     }
+
+    bool operator==(const CustomAction &) const = default;
 
     /** True if the action is offered when these items are selected. */
     bool appliesTo(const KFileItemList &items) const;
@@ -86,6 +91,8 @@ public:
      * or whether they are on it at all, is what Configure Toolbars says.
      */
     void placeOnToolbar();
+    /** Ticks or unticks "Toolbar" by whether the action is on one, after the toolbar settings. */
+    void followToolbars();
     /** Greys out the toolbar buttons and shortcuts which don't fit the selection. */
     void updateState();
     /** Adds the entries for @p items to a context menu. */

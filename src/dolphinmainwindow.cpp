@@ -4055,6 +4055,7 @@ void DolphinMainWindow::saveNewToolbarConfig()
                                            // based on the new config.
     (static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu))))->hideActionsOf(toolBar());
     m_customActions->plug(); // the toolbar was built anew
+    m_customActions->followToolbars();
 }
 
 void DolphinMainWindow::toggleTerminalPanelFocus()
