@@ -76,6 +76,7 @@ private:
     void slotMediaReady(const QString &path);
     void addMedia(const KFileMetaData::PropertyMultiMap &properties);
     void render();
+    void showPreview();
     void partFinished();
 
     QLabel *m_above;
@@ -85,6 +86,8 @@ private:
     QBoxLayout *m_body; // the preview and the text which goes with it
     QString m_name;
     KFileItemList m_items;
+    QPixmap m_picture; // the preview as it came, before being made to fit
+    int m_pictureEdge = 256; // the longest side the template gives it
     QString m_template;
     QHash<QString, QString> m_values;
     QString m_awaitedMedia;

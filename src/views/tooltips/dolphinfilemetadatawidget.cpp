@@ -59,6 +59,35 @@ QString wrapped(const QString &text)
     }
     return out + text.mid(start);
 }
+
+/** The same, but only where a line is wider than @p width. */
+QString wrappedToWidth(const QString &text, const QFontMetrics &metrics, int width)
+{
+    QString out;
+    qsizetype start = 0;
+    while (start < text.size() && metrics.horizontalAdvance(text.mid(start)) > width) {
+        // The most characters which fit, and at least one
+        qsizetype fits = 1;
+        qsizetype tooMany = text.size() - start;
+        while (tooMany - fits > 1) {
+            const qsizetype middle = (fits + tooMany) / 2;
+            (metrics.horizontalAdvance(text.mid(start, middle)) > width ? tooMany : fits) = middle;
+        }
+        qsizetype end = start + fits;
+        for (qsizetype i = end; i > start + fits / 2; --i) {
+            if (QStringLiteral(" ._-/,").contains(text.at(i - 1))) {
+                end = i;
+                break;
+            }
+        }
+        if (end < text.size() && text.at(end).isLowSurrogate()) {
+            end += end - 1 > start ? -1 : 1; // not through the middle of a character
+        }
+        out += text.mid(start, end - start) + QLatin1Char('\n');
+        start = end;
+    }
+    return out + text.mid(start);
+}
 }
 
 /** A date as the date style in the settings has it. */
@@ -80,7 +109,7 @@ DolphinFileMetaDataWidget::DolphinFileMetaDataWidget(QWidget *parent)
     layout->addWidget(m_rule);
     layout->addLayout(m_body);
     m_body->addWidget(m_preview, 0, Qt::AlignTop);
-    m_body->addWidget(m_below, 0, Qt::AlignTop);
+    m_body->addWidget(m_below, 1, Qt::AlignTop); // any width to spare is the text's, not a gap beside the preview
     m_rule->setFrameShape(QFrame::HLine);
     m_rule->setForegroundRole(QPalette::Mid);
     m_rule->hide();
@@ -110,8 +139,15 @@ DolphinFileMetaDataWidget::~DolphinFileMetaDataWidget()
 void DolphinFileMetaDataWidget::setPreview(const QPixmap &pixmap)
 {
     // Kept even where the template shows none: the tooltip manager waits for it
-    QPixmap shown = pixmap;
-    const int edge = 256 * shown.devicePixelRatio();
+    m_picture = pixmap;
+    // The preview's width says how wide the heading may be
+    render();
+}
+
+void DolphinFileMetaDataWidget::showPreview()
+{
+    QPixmap shown = m_picture;
+    const int edge = qRound(m_pictureEdge * shown.devicePixelRatio());
     if (shown.width() > edge || shown.height() > edge) {
         shown = shown.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }
@@ -471,25 +507,50 @@ void DolphinFileMetaDataWidget::drop(QProcess *process)
 
 void DolphinFileMetaDataWidget::render()
 {
-    QHash<QString, QString> values = m_values;
-    for (const char *key : {"name", "path", "folder", "tags", "comment"}) {
-        const auto it = values.find(QLatin1String(key));
-        if (it != values.end()) {
-            *it = wrapped(*it);
-        }
-    }
-    static const QRegularExpression token(QStringLiteral("\\{thumbnail(?::(left|right))?\\}"));
+    static const QRegularExpression token(QStringLiteral("\\{thumbnail(?::(left|right))?(?::([0-9]{1,4}))?\\}"));
     const QRegularExpressionMatch place = token.match(m_template);
     const bool shown = place.hasMatch();
     const QString side = place.captured(1);
-    QString above = InfoTip::render(shown ? m_template.left(place.capturedStart()) : m_template, values);
-    const QString below = shown ? InfoTip::render(m_template.mid(place.capturedEnd()), values) : QString();
+    m_pictureEdge = place.captured(2).isEmpty() ? 256 : qBound(32, place.captured(2).toInt(), 512);
+    showPreview();
+
+    auto withValues = [this](const QString &text, const auto &wrap) {
+        QHash<QString, QString> values = m_values;
+        for (const char *key : {"name", "path", "folder", "tags", "comment"}) {
+            const auto it = values.find(QLatin1String(key));
+            if (it != values.end()) {
+                *it = wrap(*it);
+            }
+        }
+        return InfoTip::render(text, values);
+    };
+    const QString below = shown ? withValues(m_template.mid(place.capturedEnd()), wrapped) : QString();
 
     const bool beside = !side.isEmpty();
     m_body->setDirection(side == QLatin1String("left")        ? QBoxLayout::LeftToRight
                              : side == QLatin1String("right") ? QBoxLayout::RightToLeft
                                                               : QBoxLayout::TopToBottom);
     m_body->setSpacing(beside ? 16 : -1);
+    m_below->setText(below);
+    m_below->setVisible(!below.isEmpty());
+    m_preview->setVisible(shown);
+
+    // What comes before the preview is as wide as the tooltip turns out to be, so its long names
+    // break only where they are wider than that, or than a fair width for a narrow tooltip
+    int across = 0;
+    if (shown) {
+        const int picture = m_preview->sizeHint().width();
+        const int text = below.isEmpty() ? 0 : m_below->sizeHint().width();
+        across = beside ? picture + text + (text ? 16 : 0) : std::max(picture, text);
+    }
+    const int room = std::max(across, 600) - 8;
+    QFont bold = m_above->font();
+    bold.setBold(true);
+    const QFontMetrics metrics(bold);
+    QString above = withValues(shown ? m_template.left(place.capturedStart()) : m_template, [&metrics, room](const QString &text) {
+        return wrappedToWidth(text, metrics, room);
+    });
+
     // With the preview beside the text, what comes before it is a heading over the two
     m_above->setAlignment((beside ? Qt::AlignHCenter : Qt::AlignLeft) | Qt::AlignVCenter);
     if (beside) {
@@ -499,9 +560,6 @@ void DolphinFileMetaDataWidget::render()
     m_above->setText(above);
     m_above->setVisible(!above.isEmpty());
     m_rule->setVisible(beside && !above.isEmpty());
-    m_preview->setVisible(shown);
-    m_below->setText(below);
-    m_below->setVisible(!below.isEmpty());
 }
 
 void DolphinFileMetaDataWidget::partFinished()
