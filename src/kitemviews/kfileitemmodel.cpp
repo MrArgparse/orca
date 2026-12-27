@@ -624,9 +624,9 @@ void KFileItemModel::scheduleResortAllItems()
 {
     // Putting a large folder in order takes a while by itself. While changes keep coming,
     // that is not to be done ten times a second.
-    m_resortAllItemsTimer->setInterval(qBound(100, count() / 40, 3000));
     if (!m_resortAllItemsTimer->isActive()) {
-        m_resortAllItemsTimer->start();
+        // Only here: changing the interval of a running timer starts its wait over
+        m_resortAllItemsTimer->start(qBound(100, count() / 40, 3000));
     }
 }
 
