@@ -92,6 +92,8 @@ Tick **Configure Orca → View → General → Show item information on hover**,
 
 **Customize Info Tips…** on the same page sets what the tooltip says. There is a layout for all files, and one each for folders, videos, music, images, documents, archives and programs. **New** and **Duplicate** make a type of your own for the extensions you give it (say `cr2 nef`), which wins over the built-in group. A type can also have no tooltip at all.
 
+The thumbnail stands to the left of the details, under the file name. In a layout, `{thumbnail:right}` puts it on the other side, and `{thumbnail}` puts it between the lines before and after it.
+
 A layout is plain text. **Insert Field** adds things like `{size}`, `{duration}` or `{dimensions}`, plus checksums, folder size and command output. Two or more spaces start a new column. A line whose fields are all empty is left out. Select some text and use **Bold**, **Italic**, **Underline**, **Bigger**, **Smaller** or **Color…** to style it. **Reset** brings back one built-in layout, **Restore Defaults** all of them; your own types stay.
 
 `{command:...}` puts the output of a bash command in the tooltip, with the file as `"$1"`. It runs again on every hover, for every file of that type, is stopped after 30 seconds, and only its first 10 lines are shown. Checksums and folder size work this way too, so on big files or slow shares they take a while.

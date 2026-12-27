@@ -22,6 +22,8 @@
 #include <QTimer>
 #include <QWidget>
 
+class QBoxLayout;
+class QFrame;
 class QLabel;
 class QProcess;
 
@@ -79,6 +81,8 @@ private:
     QLabel *m_above;
     QLabel *m_preview;
     QLabel *m_below;
+    QFrame *m_rule; // under the name, where the preview stands beside the text
+    QBoxLayout *m_body; // the preview and the text which goes with it
     QString m_name;
     KFileItemList m_items;
     QString m_template;

@@ -140,7 +140,9 @@ QList<Field> fields()
         {QStringLiteral("focallength"), i18nc("@label", "Focal Length"), camera},
         // These stand by themselves at the end of the menu
         {QStringLiteral("foldercontents"), i18nc("@label", "Folder Contents"), QString()},
-        {QStringLiteral("thumbnail"), i18nc("@label", "Thumbnail"), QString()},
+        {QStringLiteral("thumbnail:left"), i18nc("@label", "Thumbnail on the Left"), QString()},
+        {QStringLiteral("thumbnail:right"), i18nc("@label", "Thumbnail on the Right"), QString()},
+        {QStringLiteral("thumbnail"), i18nc("@label", "Thumbnail Between Lines"), QString()},
         {QStringLiteral("standard"), i18nc("@label", "Standard Details"), QString()},
     };
 }
@@ -235,7 +237,7 @@ QString defaultTemplate(Kind kind)
         }
         return text + QLatin1Char('\n');
     };
-    QString text = QStringLiteral("<b>{name}</b>\n{thumbnail}\n");
+    QString text = QStringLiteral("<b>{name}</b>\n{thumbnail:left}\n");
     for (const char *key : {"size", "type", "modified", "accessed", "created", "tags", "rating", "comment"}) {
         text += line(QLatin1String(key));
     }
@@ -342,7 +344,7 @@ QString expandStandard(const QString &text, Kind kind)
     }
     // The built-in rows of this kind, without the name and the thumbnail above them
     QString rows = defaultTemplate(kind);
-    rows.remove(QStringLiteral("<b>{name}</b>\n{thumbnail}\n"));
+    rows.remove(QStringLiteral("<b>{name}</b>\n{thumbnail:left}\n"));
     QString expanded = text;
     return expanded.replace(QStringLiteral("{standard}"), rows.trimmed());
 }

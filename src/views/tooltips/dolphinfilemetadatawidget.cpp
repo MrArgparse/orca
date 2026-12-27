@@ -19,19 +19,21 @@
 #include <KFormat>
 #include <KLocalizedString>
 
+#include <QBoxLayout>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFrame>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
 #include <QPointer>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QThread>
-#include <QVBoxLayout>
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -70,11 +72,20 @@ DolphinFileMetaDataWidget::DolphinFileMetaDataWidget(QWidget *parent)
     , m_above(new QLabel(this))
     , m_preview(new QLabel(this))
     , m_below(new QLabel(this))
+    , m_rule(new QFrame(this))
+    , m_body(new QBoxLayout(QBoxLayout::TopToBottom))
 {
     auto layout = new QVBoxLayout(this);
+    layout->addWidget(m_above);
+    layout->addWidget(m_rule);
+    layout->addLayout(m_body);
+    m_body->addWidget(m_preview, 0, Qt::AlignTop);
+    m_body->addWidget(m_below, 0, Qt::AlignTop);
+    m_rule->setFrameShape(QFrame::HLine);
+    m_rule->setForegroundRole(QPalette::Mid);
+    m_rule->hide();
     for (QLabel *label : {m_above, m_preview, m_below}) {
         label->setForegroundRole(QPalette::ToolTipText);
-        layout->addWidget(label);
     }
     for (QLabel *label : {m_above, m_below}) {
         label->setTextFormat(Qt::RichText);
@@ -221,7 +232,9 @@ void DolphinFileMetaDataWidget::gatherInBackground()
             };
             if (statx(AT_FDCWD, QFile::encodeName(path).constData(), 0, STATX_ATIME | STATX_BTIME, &info) == 0) {
                 auto addDate = [&found, &info](const QString &key, unsigned int bit, const statx_timestamp &stamp) {
-                    if (info.stx_mask & bit) {
+                    // A share's mount says that it keeps no access times of its own, and the system
+                    // then does not vouch for one. It still hands over the server's, as stat() does.
+                    if ((info.stx_mask & bit) || (bit == STATX_ATIME && stamp.tv_sec > 0)) {
                         found.insert(key, dateText(QDateTime::fromSecsSinceEpoch(stamp.tv_sec)));
                     }
                 };
@@ -465,12 +478,28 @@ void DolphinFileMetaDataWidget::render()
             *it = wrapped(*it);
         }
     }
-    const qsizetype at = m_template.indexOf(QLatin1String("{thumbnail}"));
-    const QString above = InfoTip::render(at < 0 ? m_template : m_template.left(at), values);
-    const QString below = at < 0 ? QString() : InfoTip::render(m_template.mid(at + 11), values);
+    static const QRegularExpression token(QStringLiteral("\\{thumbnail(?::(left|right))?\\}"));
+    const QRegularExpressionMatch place = token.match(m_template);
+    const bool shown = place.hasMatch();
+    const QString side = place.captured(1);
+    QString above = InfoTip::render(shown ? m_template.left(place.capturedStart()) : m_template, values);
+    const QString below = shown ? InfoTip::render(m_template.mid(place.capturedEnd()), values) : QString();
+
+    const bool beside = !side.isEmpty();
+    m_body->setDirection(side == QLatin1String("left")        ? QBoxLayout::LeftToRight
+                             : side == QLatin1String("right") ? QBoxLayout::RightToLeft
+                                                              : QBoxLayout::TopToBottom);
+    m_body->setSpacing(beside ? 16 : -1);
+    // With the preview beside the text, what comes before it is a heading over the two
+    m_above->setAlignment((beside ? Qt::AlignHCenter : Qt::AlignLeft) | Qt::AlignVCenter);
+    if (beside) {
+        // The rows are a table, which the label's alignment does not move
+        above.replace(QLatin1String("<table "), QLatin1String("<table align=\"center\" "));
+    }
     m_above->setText(above);
     m_above->setVisible(!above.isEmpty());
-    m_preview->setVisible(at >= 0);
+    m_rule->setVisible(beside && !above.isEmpty());
+    m_preview->setVisible(shown);
     m_below->setText(below);
     m_below->setVisible(!below.isEmpty());
 }
