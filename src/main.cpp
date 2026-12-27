@@ -204,7 +204,7 @@ int main(int argc, char **argv)
     KAboutData aboutData(QStringLiteral("orca-files"),
                          QStringLiteral("Orca"),
                          QStringLiteral(DOLPHIN_VERSION_STRING),
-                         i18nc("@title", "File Manager"),
+                         i18nc("@info", "A Dolphin fork, re-imagined with an extended set of features and higher levels of customization"),
                          KAboutLicense::GPL,
                          i18nc("@info:credit", "© 2006–%1 The Dolphin Developers", QStringLiteral("2026")), // years term not localized, pass as string, not int
                          QStringLiteral("Orca is a fork of Dolphin, KDE's file manager. It is not affiliated with KDE."));
@@ -213,6 +213,7 @@ int main(int argc, char **argv)
                                                                    // tracker
     aboutData.setOrganizationDomain("mrargparse.github.io");
     aboutData.setDesktopFileName(QStringLiteral("io.github.mrargparse.orca"));
+    aboutData.addAuthor(QStringLiteral("Mr. Argparse"), i18nc("@info:credit", "Developer of Orca"));
     aboutData.addAuthor(i18nc("@info:credit", "Felix Ernst"), i18nc("@info:credit", "Maintainer (since 2021) and developer"));
     aboutData.addAuthor(i18nc("@info:credit", "Méven Car"), i18nc("@info:credit", "Maintainer (since 2021) and developer (since 2019)"));
     aboutData.addAuthor(i18nc("@info:credit", "Elvis Angelaccio"), i18nc("@info:credit", "Maintainer (2018–2021) and developer"));

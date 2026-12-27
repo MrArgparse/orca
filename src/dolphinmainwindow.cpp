@@ -1661,6 +1661,14 @@ void DolphinMainWindow::closePane(DolphinViewContainer *container)
     m_tabWidget->currentTabPage()->closePane(container);
 }
 
+void DolphinMainWindow::popoutPane(DolphinViewContainer *pane)
+{
+    if (m_tabWidget->currentTabPage()->splitViewEnabled()) {
+        openNewWindow(pane->url());
+        closePane(pane);
+    }
+}
+
 void DolphinMainWindow::popoutSplitView()
 {
     DolphinTabPage *tabPage = m_tabWidget->currentTabPage();
@@ -3922,7 +3930,8 @@ void DolphinMainWindow::moveFolderButtonsToPaneBar()
         toolbar = toolbar.nextSiblingElement(QStringLiteral("ToolBar"));
     }
 
-    const QStringList available = DolphinPaneBar::availableItems();
+    // Not all the pane toolbar offers: the others are as much at home on the main toolbar
+    const QStringList available = DolphinPaneBar::folderButtons();
     QStringList paneItems = DolphinPaneBar::items();
     bool moved = false;
     QDomElement action = toolbar.firstChildElement(QStringLiteral("Action"));

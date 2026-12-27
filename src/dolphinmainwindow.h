@@ -165,6 +165,12 @@ public:
     bool isInformationPanelEnabled() const;
     bool isSplitViewEnabledInCurrentTab() const;
 
+    /** Moves @p pane to a new window. */
+    void popoutPane(DolphinViewContainer *pane);
+    ViewTabs *viewTabs() const
+    {
+        return m_viewTabs;
+    }
     /** Closes a pane of the current tab. The last one stays. */
     void closePane(DolphinViewContainer *container);
 

@@ -446,6 +446,14 @@ void DolphinViewActionHandler::createActions(SelectionMode::ActionTextHelper *ac
     viewSettings->addAction(adjustViewProps);
     viewSettings->setPopupMode(QToolButton::ToolButtonPopupMode::MenuButtonPopup);
     connect(viewSettings, &KActionMenu::triggered, viewModeActions, &KSelectAction::triggered);
+    // Breeze leaves a long submenu name no room beside its arrow
+    for (KActionMenu *list : {sortByActionMenu, groupByActionMenu, visibleRolesMenu}) {
+        QMenu *menu = list->menu();
+        connect(menu, &QMenu::aboutToShow, menu, [menu] {
+            menu->setMinimumWidth(0);
+            menu->setMinimumWidth(menu->sizeHint().width() + menu->fontMetrics().height());
+        });
+    }
     // HACK KActionMenu doesn't set a parent for its menu() causing accessibility traversal issues
     viewSettings->menu()->setParent(QApplication::activeWindow());
 }

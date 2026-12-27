@@ -72,6 +72,10 @@ public:
     bool closeActiveTab(); // false if the active view has only one tab left
     void reopenClosedTab();
     bool hasClosedTab() const;
+    /** The names of the tabs closed in the pane showing @p view, the latest first. */
+    QStringList closedTabs(const QWidget *view) const;
+    /** Opens one of them again, by its place in closedTabs(). */
+    void reopenClosedTab(const QWidget *view, int index);
     void refresh();
     /** The tabs of the panes which are there, for a saved layout. */
     QByteArray layoutTabs() const;

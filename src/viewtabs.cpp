@@ -1328,6 +1328,31 @@ bool ViewTabs::hasClosedTab() const
     });
 }
 
+QStringList ViewTabs::closedTabs(const QWidget *view) const
+{
+    QStringList names;
+    for (const Side &s : m_side) {
+        if (s.host == view) {
+            for (const Tab &tab : s.closed) {
+                const QString folder = tab.url.adjusted(QUrl::StripTrailingSlash).fileName();
+                names.prepend(!tab.name.isEmpty() ? tab.name : !folder.isEmpty() ? folder : tab.url.toDisplayString(QUrl::PreferLocalFile));
+            }
+        }
+    }
+    return names;
+}
+
+void ViewTabs::reopenClosedTab(const QWidget *view, int index)
+{
+    for (int side = 0; side < SideCount; ++side) {
+        Side &s = m_side[side];
+        if (s.host == view && index >= 0 && index < s.closed.size()) {
+            insert(side, s.tabs.size(), s.closed.takeAt(s.closed.size() - 1 - index), true);
+            return;
+        }
+    }
+}
+
 void ViewTabs::reopenClosedTab()
 {
     int side = m_host.activeSide();

@@ -11,6 +11,9 @@
 #include "dolphinurlnavigator.h"
 #include "dolphinviewcontainer.h"
 #include "trash/dolphintrash.h"
+#include "views/dolphinview.h"
+#include "views/zoomlevelinfo.h"
+#include "viewtabs.h"
 
 #include <KActionCollection>
 #include <KActionSelector>
@@ -42,6 +45,112 @@ namespace
 const QString Location = QStringLiteral("url");
 const QString Separator = QStringLiteral("|");
 constexpr int MinimumLocationWidth = 160;
+const QString ClosedTabs = QStringLiteral("closed_tabs");
+const QString SortBy = QStringLiteral("sort_by_");
+const QString GroupBy = QStringLiteral("group_");
+const QString Show = QStringLiteral("show_");
+
+// The fields which can have buttons of their own, by the names their actions use
+const QStringList &fields()
+{
+    static const QStringList names{QStringLiteral("text"),
+                                   QStringLiteral("size"),
+                                   QStringLiteral("modificationtime"),
+                                   QStringLiteral("creationtime"),
+                                   QStringLiteral("accesstime"),
+                                   QStringLiteral("type"),
+                                   QStringLiteral("folderColor"),
+                                   QStringLiteral("folderStatus"),
+                                   QStringLiteral("rating"),
+                                   QStringLiteral("tags"),
+                                   QStringLiteral("comment")};
+    return names;
+}
+
+/** The field of a button named @p prefix and a field, or nothing. */
+QByteArray fieldOf(const QString &name, const QString &prefix)
+{
+    const QString field = name.mid(prefix.size());
+    return name.startsWith(prefix) && fields().contains(field) ? field.toLatin1() : QByteArray();
+}
+
+bool isFieldButton(const QString &name)
+{
+    return !fieldOf(name, SortBy).isEmpty() || !fieldOf(name, GroupBy).isEmpty() || !fieldOf(name, Show).isEmpty();
+}
+
+/** Buttons which open a list */
+bool isDropDown(const QString &name)
+{
+    return name == QLatin1String("view_settings") || name == QLatin1String("sort") || name == QLatin1String("group_by")
+        || name == QLatin1String("additional_info") || name == QLatin1String("new_menu") || name == QLatin1String("bookmarks") || name == ClosedTabs;
+}
+
+bool needsSplit(const QString &name)
+{
+    return name == QLatin1String("copy_to_inactive_split_view") || name == QLatin1String("move_to_inactive_split_view")
+        || name == QLatin1String("popout_split_view");
+}
+
+QString buttonLabel(const QString &name, const QAction *action)
+{
+    QString text = action ? action->text().remove(QLatin1Char('&')) : name;
+    if (!fieldOf(name, SortBy).isEmpty()) {
+        return i18nc("@action", "Sort by %1", text);
+    }
+    if (!fieldOf(name, GroupBy).isEmpty()) {
+        return i18nc("@action", "Group by %1", text);
+    }
+    if (!fieldOf(name, Show).isEmpty()) {
+        return i18nc("@action", "Show %1 column", text);
+    }
+    // These two are reworded after what the active pane is sorted by
+    if (name == QLatin1String("ascending")) {
+        return i18nc("@action", "Sort Ascending");
+    }
+    if (name == QLatin1String("descending")) {
+        return i18nc("@action", "Sort Descending");
+    }
+    if (name == ClosedTabs) {
+        return i18nc("@action", "Recently Closed Tabs");
+    }
+    return text;
+}
+
+QIcon buttonIcon(const QString &name, const QAction *action)
+{
+    // Chosen for these: they have none, or one which says something else
+    static const QHash<QString, QString> own{{QStringLiteral("ascending"), QStringLiteral("view-sort-ascending")},
+                                             {QStringLiteral("descending"), QStringLiteral("view-sort-descending")},
+                                             {QStringLiteral("folders_first"), QStringLiteral("folder")},
+                                             {QStringLiteral("hidden_last"), QStringLiteral("view-hidden")},
+                                             {QStringLiteral("group_by"), QStringLiteral("view-group")},
+                                             {QStringLiteral("sort"), QStringLiteral("view-sort")},
+                                             {QStringLiteral("closed_tabs"), QStringLiteral("document-open-recent")},
+                                             {QStringLiteral("view_zoom_reset"), QStringLiteral("zoom-original")},
+                                             {QStringLiteral("create_subdir"), QStringLiteral("folder-new")},
+                                             {QStringLiteral("create_file"), QStringLiteral("document-new")},
+                                             {QStringLiteral("compare_files"), QStringLiteral("kompare")},
+                                             {QStringLiteral("invert_selection"), QStringLiteral("edit-select-invert")},
+                                             {QStringLiteral("copy_to_inactive_split_view"), QStringLiteral("go-next-view")},
+                                             {QStringLiteral("move_to_inactive_split_view"), QStringLiteral("go-jump")},
+                                             {QStringLiteral("replace_location"), QStringLiteral("edit-find-replace")},
+                                             {QStringLiteral("editable_location"), QStringLiteral("document-edit")},
+                                             {QStringLiteral("bookmarks"), QStringLiteral("bookmarks")}};
+    if (!fieldOf(name, SortBy).isEmpty()) {
+        return QIcon::fromTheme(QStringLiteral("view-sort"));
+    }
+    if (!fieldOf(name, GroupBy).isEmpty()) {
+        return QIcon::fromTheme(QStringLiteral("view-group"));
+    }
+    if (!fieldOf(name, Show).isEmpty()) {
+        return QIcon::fromTheme(QStringLiteral("view-file-columns"));
+    }
+    if (own.contains(name)) {
+        return QIcon::fromTheme(own.value(name));
+    }
+    return action ? action->icon() : QIcon();
+}
 
 KConfigGroup configGroup()
 {
@@ -138,32 +247,82 @@ QIcon DolphinPaneBar::icon(Symbol symbol)
     return QIcon(new SymbolEngine(symbol));
 }
 
+QStringList DolphinPaneBar::folderButtons()
+{
+    return {QStringLiteral("icons"),
+            QStringLiteral("compact"),
+            QStringLiteral("details"),
+            QStringLiteral("go_back"),
+            QStringLiteral("go_forward"),
+            QStringLiteral("go_up"),
+            QStringLiteral("go_home"),
+            QStringLiteral("view_redisplay"),
+            QStringLiteral("swap_panes_horizontally"),
+            QStringLiteral("swap_panes_vertically"),
+            Location,
+            QStringLiteral("toggle_search"),
+            QStringLiteral("show_filter_bar"),
+            QStringLiteral("show_hidden_files"),
+            QStringLiteral("show_preview"),
+            QStringLiteral("view_settings"),
+            QStringLiteral("create_dir"),
+            QStringLiteral("calculate_folder_sizes"),
+            KStandardAction::name(KStandardAction::RenameFile),
+            QStringLiteral("edit_cut"),
+            QStringLiteral("edit_copy"),
+            QStringLiteral("edit_paste"),
+            QStringLiteral("close_pane"),
+            Separator};
+}
+
 QStringList DolphinPaneBar::availableItems()
 {
-    QStringList available{QStringLiteral("icons"),
-                          QStringLiteral("compact"),
-                          QStringLiteral("details"),
-                          QStringLiteral("go_back"),
-                          QStringLiteral("go_forward"),
-                          QStringLiteral("go_up"),
-                          QStringLiteral("go_home"),
-                          QStringLiteral("view_redisplay"),
-                          QStringLiteral("swap_panes_horizontally"),
-                          QStringLiteral("swap_panes_vertically"),
-                          Location,
-                          QStringLiteral("toggle_search"),
-                          QStringLiteral("show_filter_bar"),
-                          QStringLiteral("show_hidden_files"),
-                          QStringLiteral("show_preview"),
-                          QStringLiteral("view_settings"),
-                          QStringLiteral("create_dir"),
-                          QStringLiteral("calculate_folder_sizes"),
-                          KStandardAction::name(KStandardAction::RenameFile),
-                          QStringLiteral("edit_cut"),
-                          QStringLiteral("edit_copy"),
-                          QStringLiteral("edit_paste"),
-                          QStringLiteral("close_pane"),
-                          Separator};
+    QStringList available = folderButtons();
+    const QStringList more{QStringLiteral("columns"),
+                           QStringLiteral("sort"),
+                           QStringLiteral("group_by"),
+                           QStringLiteral("additional_info"),
+                           QStringLiteral("ascending"),
+                           QStringLiteral("descending"),
+                           QStringLiteral("folders_first"),
+                           QStringLiteral("hidden_last"),
+                           QStringLiteral("view_zoom_in"),
+                           QStringLiteral("view_zoom_out"),
+                           QStringLiteral("view_zoom_reset"),
+                           QStringLiteral("view_properties"),
+                           QStringLiteral("restore_view_settings_default"),
+                           QStringLiteral("new_menu"),
+                           QStringLiteral("create_file"),
+                           QStringLiteral("create_subdir"),
+                           QStringLiteral("duplicate"),
+                           KStandardAction::name(KStandardAction::MoveToTrash),
+                           KStandardAction::name(KStandardAction::DeleteFile),
+                           QStringLiteral("properties"),
+                           QStringLiteral("copy_location"),
+                           QStringLiteral("add_to_places"),
+                           QStringLiteral("compare_files"),
+                           QStringLiteral("toggle_selection_mode"),
+                           KStandardAction::name(KStandardAction::SelectAll),
+                           QStringLiteral("invert_selection"),
+                           QStringLiteral("copy_to_inactive_split_view"),
+                           QStringLiteral("move_to_inactive_split_view"),
+                           QStringLiteral("popout_split_view"),
+                           ClosedTabs,
+                           QStringLiteral("editable_location"),
+                           QStringLiteral("replace_location"),
+                           QStringLiteral("stop"),
+                           QStringLiteral("bookmarks")};
+    // Before the separator, which stays last
+    for (const QString &name : more) {
+        available.insert(available.size() - 1, name);
+    }
+    for (const QString &prefix : {SortBy, GroupBy, Show}) {
+        for (const QString &field : fields()) {
+            if (prefix != Show || field != QLatin1String("text")) { // names are always shown
+                available.insert(available.size() - 1, prefix + field);
+            }
+        }
+    }
     // The custom actions ticked for a toolbar
     const QList<CustomAction> custom = CustomAction::load();
     for (const CustomAction &action : custom) {
@@ -234,10 +393,20 @@ DolphinPaneBar::DolphinPaneBar(DolphinViewContainer *container)
     connect(m_overflow->menu(), &QMenu::aboutToShow, this, [this] {
         QMenu *menu = m_overflow->menu();
         menu->clear();
+        m_container->setActive(true); // the lists below describe the active pane
         for (const Item &item : std::as_const(m_items)) {
             QAction *action = windowAction(item.name);
-            if (action && item.wanted && item.widget->isHidden()) {
-                auto entry = menu->addAction(action->icon(), action->text().remove(QLatin1Char('&')));
+            auto button = qobject_cast<QToolButton *>(item.widget);
+            if (!action || !button || !item.wanted || !button->isHidden()) {
+                continue;
+            }
+            auto entry = menu->addAction(buttonIcon(item.name, action), buttonLabel(item.name, action));
+            entry->setEnabled(button->isEnabled());
+            entry->setCheckable(button->isChecked());
+            entry->setChecked(button->isChecked());
+            if (isDropDown(item.name)) {
+                entry->setMenu(item.name == ClosedTabs ? closedTabsMenu(menu) : action->menu());
+            } else {
                 connect(entry, &QAction::triggered, this, [this, name = item.name] {
                     trigger(name);
                 });
@@ -332,6 +501,10 @@ void DolphinPaneBar::build()
             connect(button, &QToolButton::clicked, this, [this, name] {
                 trigger(name);
             });
+            if (isFieldButton(name)) {
+                // The icon alone does not say which field
+                button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            }
             m_layout->addWidget(button);
             m_items.append({name, button});
         }
@@ -366,14 +539,87 @@ void DolphinPaneBar::trigger(const QString &name)
         history->goBack();
     } else if (name == QLatin1String("go_forward")) {
         history->goForward();
+    } else if (name == QLatin1String("popout_split_view")) {
+        mainWindow->popoutPane(m_container); // this one, whichever the window would pick
+        return;
     } else if (QAction *action = windowAction(name)) {
-        if (action->menu() && name == QLatin1String("view_settings")) {
-            action->menu()->popup(QCursor::pos());
+        if (isDropDown(name)) {
+            QWidget *under = m_overflow;
+            for (const Item &item : std::as_const(m_items)) {
+                if (item.name == name && item.widget->isVisible()) {
+                    under = item.widget;
+                }
+            }
+            QMenu *menu = name == ClosedTabs ? closedTabsMenu(this) : action->menu();
+            if (menu) {
+                menu->popup(under->mapToGlobal(QPoint(0, under->height())));
+            }
         } else {
             action->trigger();
         }
     }
     refresh();
+}
+
+QMenu *DolphinPaneBar::closedTabsMenu(QWidget *parent)
+{
+    auto mainWindow = qobject_cast<DolphinMainWindow *>(window());
+    if (!mainWindow || !mainWindow->viewTabs()) {
+        return nullptr;
+    }
+    auto menu = new QMenu(parent);
+    if (parent == this) {
+        connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+    }
+    const QStringList tabs = mainWindow->viewTabs()->closedTabs(m_container);
+    for (int i = 0; i < tabs.size(); ++i) {
+        menu->addAction(QIcon::fromTheme(QStringLiteral("folder")), QString(tabs.at(i)).replace(QLatin1Char('&'), QLatin1String("&&")), this, [this, i] {
+            if (auto window = qobject_cast<DolphinMainWindow *>(this->window())) {
+                m_container->setActive(true);
+                window->viewTabs()->reopenClosedTab(m_container, i);
+            }
+        });
+    }
+    return menu;
+}
+
+bool DolphinPaneBar::isOn(const QString &name) const
+{
+    const DolphinView *view = m_container->view();
+    if (name == QLatin1String("icons")) {
+        return view->viewMode() == DolphinView::IconsView;
+    } else if (name == QLatin1String("compact")) {
+        return view->viewMode() == DolphinView::CompactView;
+    } else if (name == QLatin1String("details")) {
+        return view->viewMode() == DolphinView::DetailsView;
+    } else if (name == QLatin1String("columns")) {
+        return view->viewMode() == DolphinView::ColumnsView;
+    } else if (name == QLatin1String("toggle_search")) {
+        return m_container->isSearchBarVisible();
+    } else if (name == QLatin1String("show_hidden_files")) {
+        return view->hiddenFilesShown();
+    } else if (name == QLatin1String("show_preview")) {
+        return view->previewsShown();
+    } else if (name == QLatin1String("ascending")) {
+        return view->sortOrder() == Qt::AscendingOrder;
+    } else if (name == QLatin1String("descending")) {
+        return view->sortOrder() == Qt::DescendingOrder;
+    } else if (name == QLatin1String("folders_first")) {
+        return view->sortFoldersFirst();
+    } else if (name == QLatin1String("hidden_last")) {
+        return view->sortHiddenLast();
+    } else if (name == QLatin1String("toggle_selection_mode")) {
+        return view->selectionMode();
+    } else if (name == QLatin1String("editable_location")) {
+        return m_navigator->isUrlEditable();
+    } else if (const QByteArray field = fieldOf(name, SortBy); !field.isEmpty()) {
+        return view->sortRole() == field;
+    } else if (const QByteArray field = fieldOf(name, GroupBy); !field.isEmpty()) {
+        return view->groupedSorting() && view->groupRole() == field;
+    } else if (const QByteArray field = fieldOf(name, Show); !field.isEmpty()) {
+        return view->visibleRoles().contains(field);
+    }
+    return false;
 }
 
 void DolphinPaneBar::refresh()
@@ -398,40 +644,47 @@ void DolphinPaneBar::refresh()
         if (!action) {
             continue;
         }
-        if (button->icon().cacheKey() != action->icon().cacheKey()) {
-            button->setIcon(action->icon());
-            button->setToolTip(action->text().remove(QLatin1Char('&')));
+        const QIcon icon = buttonIcon(item.name, action);
+        if (button->toolTip().isEmpty() || button->icon().cacheKey() != icon.cacheKey()) {
+            button->setIcon(icon);
+            button->setToolTip(buttonLabel(item.name, action));
+            button->setText(isFieldButton(item.name) ? action->text().remove(QLatin1Char('&')) : buttonLabel(item.name, action));
+            changed = changed || isFieldButton(item.name);
         }
 
         bool wanted = true;
         bool enabled = true;
-        bool checked = false;
+        const bool checked = isOn(item.name);
+        const int zoom = view->zoomLevel();
         if (item.name == QLatin1String("go_back")) {
             enabled = history->historyIndex() + 1 < history->historySize();
         } else if (item.name == QLatin1String("go_forward")) {
             enabled = history->historyIndex() > 0;
         } else if (item.name == QLatin1String("go_up")) {
             enabled = m_container->url().adjusted(QUrl::StripTrailingSlash).path().size() > 1;
-        } else if (item.name == QLatin1String("icons")) {
-            checked = view->viewMode() == DolphinView::IconsView;
-        } else if (item.name == QLatin1String("compact")) {
-            checked = view->viewMode() == DolphinView::CompactView;
-        } else if (item.name == QLatin1String("details")) {
-            checked = view->viewMode() == DolphinView::DetailsView;
-        } else if (item.name == QLatin1String("toggle_search")) {
-            checked = m_container->isSearchBarVisible();
-        } else if (item.name == QLatin1String("show_hidden_files")) {
-            checked = view->hiddenFilesShown();
+        } else if (item.name == QLatin1String("view_zoom_in")) {
+            enabled = zoom < ZoomLevelInfo::maximumLevel();
+        } else if (item.name == QLatin1String("view_zoom_out")) {
+            enabled = zoom > ZoomLevelInfo::minimumLevel();
+        } else if (item.name == ClosedTabs) {
+            auto mainWindow = qobject_cast<DolphinMainWindow *>(window());
+            enabled = mainWindow->viewTabs() && !mainWindow->viewTabs()->closedTabs(m_container).isEmpty();
         } else if (item.name == QLatin1String("swap_panes_horizontally")) {
             wanted = page && page->canSwap(Qt::Horizontal, m_container);
         } else if (item.name == QLatin1String("swap_panes_vertically")) {
             wanted = page && page->canSwap(Qt::Vertical, m_container);
         } else if (item.name == QLatin1String("close_pane")) {
             wanted = page && page->splitViewEnabled();
+        } else if (needsSplit(item.name)) {
+            wanted = page && page->splitViewEnabled();
+            if (item.name != QLatin1String("popout_split_view")) {
+                enabled = view->selectedItemsCount() > 0;
+            }
+        } else if (item.name == QLatin1String("duplicate")) {
+            enabled = view->selectedItemsCount() > 0;
         } else if (m_container->isActive()) {
             // The window's actions describe the active pane
             enabled = action->isEnabled();
-            checked = action->isChecked();
         }
         button->setEnabled(enabled);
         button->setCheckable(checked);

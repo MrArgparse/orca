@@ -18,7 +18,7 @@ This is a personal project, not affiliated with or supported by KDE. Please repo
 
 A window can be split side by side, stacked, or into four. Pick the layout with the first button on the main toolbar; F3 still splits and closes.
 
-- Each pane has its own toolbar with the view modes, Back, Forward, Up, the location bar, search and a close button. Right-click it and choose **Configure Pane Toolbar** to add or remove buttons. Cut, copy, paste and New Folder are among the ones you can add.
+- Each pane has its own toolbar with the view modes, Back, Forward, Up, the location bar, search and a close button. Right-click it and choose **Configure Pane Toolbar** to add or remove buttons. Cut, copy, paste and New Folder are among the ones you can add. So are the drop-downs (Sort By, Group By, Show Additional Information, New, Bookmarks, Recently Closed Tabs of that pane), the sort order switches, zoom, and common file and selection commands. A single field can have its own button too, such as Sort by Size, Group by Type or the Modified column, for Name through Comment. Each button acts on its own pane. Copy and move to the other pane, and Pop out Pane, only show while the view is split.
 - The ⇆ and ⇅ buttons swap a pane with the one beside it, or above or below it. A pane takes its tabs, history and selection with it. With three panes, ⇆ on the tall one moves it to the other side.
 - A pane you close and open again comes back with its tabs as you left them.
 - **Split View To Tabs** (Ctrl+Shift+F3) puts the tabs of all panes into the one you are in and closes the others.

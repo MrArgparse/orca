@@ -13,6 +13,7 @@ class DolphinUrlNavigator;
 class DolphinViewContainer;
 class QAction;
 class QHBoxLayout;
+class QMenu;
 class QPushButton;
 class QToolButton;
 
@@ -48,6 +49,8 @@ public:
 
     /** The names a pane bar can hold, in the order they are offered for configuring. */
     static QStringList availableItems();
+    /** Those which were on the main toolbar before panes had one of their own. */
+    static QStringList folderButtons();
     static QStringList defaultItems();
     static QStringList items();
     static void setItems(const QStringList &items);
@@ -71,6 +74,10 @@ private:
     void updateOverflow();
     void trigger(const QString &name);
     QAction *windowAction(const QString &name) const;
+    /** Whether the button @p name is lit, going by this pane. */
+    bool isOn(const QString &name) const;
+    /** The tabs closed in this pane, to open one again. */
+    QMenu *closedTabsMenu(QWidget *parent);
 
     DolphinViewContainer *m_container;
     DolphinUrlNavigator *m_navigator;
