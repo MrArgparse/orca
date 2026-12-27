@@ -62,6 +62,8 @@ namespace
 // Maximum time in ms that the KFileItemModelRolesUpdater
 // may perform a blocking operation
 const int MaxBlockTimeout = 200;
+// How long sort roles are determined for before the window gets a turn
+const int SortRoleSlice = 30;
 
 // If the number of items is smaller than ResolveAllItemsLimit,
 // the roles of all items will be resolved.
@@ -796,8 +798,12 @@ void KFileItemModelRolesUpdater::resolveNextSortRole()
         return;
     }
 
+    // As many as fit in a moment: one for each turn of the event loop takes minutes for a
+    // large folder, most of it spent going around
+    QElapsedTimer timer;
+    timer.start();
     QSet<KFileItem>::iterator it = m_pendingSortRoleItems.begin();
-    while (it != m_pendingSortRoleItems.end()) {
+    while (it != m_pendingSortRoleItems.end() && timer.elapsed() < SortRoleSlice) {
         const KFileItem item = *it;
         const int index = m_model->index(item);
 
@@ -809,8 +815,7 @@ void KFileItemModelRolesUpdater::resolveNextSortRole()
         }
 
         applySortRole(index);
-        m_pendingSortRoleItems.erase(it);
-        break;
+        it = m_pendingSortRoleItems.erase(it);
     }
 
     if (!m_pendingSortRoleItems.isEmpty()) {
@@ -1437,6 +1442,11 @@ void KFileItemModelRolesUpdater::applySortRole(int index)
 {
     SmallHash data;
     const KFileItem item = m_model->fileItem(index);
+
+    if (m_model->sortRole() == "size" && !item.isDir()) {
+        // The listing gave the size of a file already. Nothing has to be read to sort by it.
+        return;
+    }
 
     if (m_model->sortRole() == "type") {
         if (!item.isMimeTypeKnown()) {

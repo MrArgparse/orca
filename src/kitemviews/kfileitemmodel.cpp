@@ -622,6 +622,9 @@ void KFileItemModel::setShowTrashMime(bool showTrashMime)
 
 void KFileItemModel::scheduleResortAllItems()
 {
+    // Putting a large folder in order takes a while by itself. While changes keep coming,
+    // that is not to be done ten times a second.
+    m_resortAllItemsTimer->setInterval(qBound(100, count() / 40, 3000));
     if (!m_resortAllItemsTimer->isActive()) {
         m_resortAllItemsTimer->start();
     }
@@ -948,6 +951,7 @@ void KFileItemModel::setRoles(const QSet<QByteArray> &roles)
     }
 
     const QSet<QByteArray> changedRoles = (roles - m_roles) + (m_roles - roles);
+    const bool rolesAdded = !m_roles.contains(roles);
     m_roles = roles;
 
     if (count() > 0) {
@@ -970,8 +974,9 @@ void KFileItemModel::setRoles(const QSet<QByteArray> &roles)
     }
 
     if (count() > 0) {
-        // Update m_data with the changed requested roles
-        const int maxIndex = count() - 1;
+        // Update m_data with the changed requested roles. Those no longer asked for may as well
+        // stay, so there is nothing to do unless some were added.
+        const int maxIndex = rolesAdded ? count() - 1 : -1;
         for (int i = 0; i <= maxIndex; ++i) {
             m_itemData[i]->values = retrieveData(m_itemData.at(i)->item, m_itemData.at(i)->parent);
         }

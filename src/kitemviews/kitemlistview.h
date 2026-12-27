@@ -793,6 +793,7 @@ private:
     bool m_supportsGroupCollapsing;
     bool m_editingRole;
     int m_activeTransactions; // Counter for beginTransaction()/endTransaction()
+    bool m_columnWidthsOutdated = false; // they are measured when the transaction ends
     LayoutAnimationHint m_endTransactionAnimationHint;
 
     /** What a resize keeps in view. Reset when the items or the scroll orientation change. */

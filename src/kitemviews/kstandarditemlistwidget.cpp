@@ -153,6 +153,34 @@ void KStandardItemListWidgetInformant::calculateIconsLayoutItemSizeHints(QVector
     QTextOption textOption(Qt::AlignHCenter);
     textOption.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
 
+    const QFontMetricsF normalMetrics(normalFont);
+    const QFontMetricsF linkMetrics(linkFont);
+    qreal oneLineHeight[2] = {0, 0}; // normal and link font, once a name has been laid out
+    // Measuring each name as a whole is nearly as slow as laying it out, so the widths of the
+    // characters are added up, with some room to spare
+    qreal charWidth[2][0x80];
+    for (int c = 0x20; c < 0x7f; ++c) {
+        charWidth[0][c] = normalMetrics.horizontalAdvance(QChar(c));
+        charWidth[1][c] = linkMetrics.horizontalAdvance(QChar(c));
+    }
+    auto surelyFits = [&](const QString &text, bool link) {
+        qreal width = 0;
+        for (QChar c : text) {
+            if (c.unicode() >= 0x20 && c.unicode() < 0x7f) {
+                width += charWidth[link][c.unicode()];
+            } else if (c != QChar(0x200B)) {
+                return false;
+            }
+        }
+        return width < maxWidth * 0.95;
+    };
+    // Other scripts and symbols may come from a fallback font with taller lines
+    auto isPlain = [](const QString &text) {
+        return std::all_of(text.cbegin(), text.cend(), [](QChar c) {
+            return (c.unicode() >= 0x20 && c.unicode() < 0x7f) || c == QChar(0x200B); // the wrap hints
+        });
+    };
+
     for (int index = 0; index < logicalHeightHints.count(); ++index) {
         if (logicalHeightHints.at(index).first > 0.0) {
             continue;
@@ -162,6 +190,15 @@ void KStandardItemListWidgetInformant::calculateIconsLayoutItemSizeHints(QVector
         const QFont &font = itemIsLink(index, view) ? linkFont : normalFont;
 
         const QString &text = KStringHandler::preProcessWrap(itemText(index, view));
+
+        // Most names fit on one line, and laying out text is what takes the time when there
+        // are very many of them. One plain name says how high such a line is.
+        const bool link = &font == &linkFont;
+        if (oneLineHeight[link] > 0 && surelyFits(text, link)) {
+            logicalHeightHints[index].first = oneLineHeight[link] + additionalRolesSpacing + spacingAndIconHeight;
+            logicalHeightHints[index].second = false;
+            continue;
+        }
 
         // Calculate the number of lines required for wrapping the name
         qreal textHeight = 0;
@@ -185,6 +222,10 @@ void KStandardItemListWidgetInformant::calculateIconsLayoutItemSizeHints(QVector
             }
         }
         layout.endLayout();
+
+        if (lineCount == 1 && isPlain(text)) {
+            oneLineHeight[&font == &linkFont] = textHeight;
+        }
 
         // Add one line for each additional information
         textHeight += additionalRolesSpacing;

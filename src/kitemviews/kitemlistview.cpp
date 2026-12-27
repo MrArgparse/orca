@@ -878,6 +878,20 @@ void KItemListView::endTransaction()
 
     if (m_activeTransactions == 0) {
         onTransactionEnd();
+        if (m_columnWidthsOutdated) {
+            m_columnWidthsOutdated = false;
+            if (m_itemSize.isEmpty()) {
+                updatePreferredColumnWidths();
+                if (!m_headerWidget->automaticColumnResizing()) {
+                    for (const QByteArray &role : std::as_const(m_visibleRoles)) {
+                        if (m_headerWidget->columnWidth(role) == 0) {
+                            m_headerWidget->setColumnWidth(role, m_headerWidget->preferredColumnWidth(role));
+                        }
+                    }
+                    applyColumnWidthsFromHeader();
+                }
+            }
+        }
         doLayout(m_endTransactionAnimationHint);
         m_endTransactionAnimationHint = Animation;
     }
@@ -2793,6 +2807,12 @@ void KItemListView::updatePreferredColumnWidths(const KItemRangeList &itemRanges
 
 void KItemListView::updatePreferredColumnWidths()
 {
+    if (m_activeTransactions > 0) {
+        // Once, when all has been changed: it measures every item, and a change of the
+        // view mode may well leave no columns at all
+        m_columnWidthsOutdated = true;
+        return;
+    }
     if (m_model) {
         updatePreferredColumnWidths(KItemRangeList() << KItemRange(0, m_model->count()));
     }
