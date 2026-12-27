@@ -239,6 +239,10 @@ DolphinMainWindow::DolphinMainWindow()
 #endif
     setupFileItemActions();
 
+    // Before the toolbar is built: it may hold some of them
+    m_customActions = new CustomActions(this);
+    m_customActions->reload();
+
     const bool usePhoneUi{KRuntimePlatform::runtimePlatform().contains(QLatin1String("phone"))};
     setupGUI(Save | Create | ToolBar, usePhoneUi ? QStringLiteral("dolphinuiforphones.rc") : QString() /* load the default dolphinui.rc file */);
     stateChanged(QStringLiteral("new_file"));
@@ -312,8 +316,7 @@ DolphinMainWindow::DolphinMainWindow()
     connect(GeneralSettings::self(), &GeneralSettings::splitViewChanged, this, &DolphinMainWindow::slotSplitViewChanged);
     connect(GeneralSettings::self(), &GeneralSettings::tabBarChanged, this, &DolphinMainWindow::slotTabBarChanged);
 
-    m_customActions = new CustomActions(this);
-    m_customActions->reload();
+    m_customActions->placeOnToolbar();
 }
 
 DolphinMainWindow::~DolphinMainWindow()
@@ -3926,7 +3929,9 @@ void DolphinMainWindow::moveFolderButtonsToPaneBar()
     while (!action.isNull()) {
         const QDomElement next = action.nextSiblingElement(QStringLiteral("Action"));
         const QString name = action.attribute(QStringLiteral("name"));
-        const bool forPanes = name == QLatin1String("url_navigators") || (available.contains(name) && name != QLatin1String("|"));
+        // Rename and the custom actions may be on either toolbar, and stay where they were put
+        const bool either = name.startsWith(QLatin1String("custom_")) || name == KStandardAction::name(KStandardAction::RenameFile);
+        const bool forPanes = name == QLatin1String("url_navigators") || (!either && available.contains(name) && name != QLatin1String("|"));
         if (forPanes) {
             toolbar.removeChild(action);
             moved = true;
@@ -3988,6 +3993,53 @@ void DolphinMainWindow::addOperationsLogToToolbar()
     KXMLGUIFactory::saveConfigFile(document, xmlFile());
     reloadXML();
     createGUI();
+}
+
+void DolphinMainWindow::updateToolbarActions(const QStringList &add, const QStringList &remove)
+{
+    // What is in the file counts: another window or Configure Toolbars may have written it
+    reloadXML();
+    QDomDocument document = KXMLGUIClient::domDocument();
+    QDomElement toolbar = document.documentElement().firstChildElement(QStringLiteral("ToolBar"));
+    while (!toolbar.isNull() && toolbar.attribute(QStringLiteral("name")) != QLatin1String("mainToolBar")) {
+        toolbar = toolbar.nextSiblingElement(QStringLiteral("ToolBar"));
+    }
+    if (toolbar.isNull()) {
+        return;
+    }
+    QHash<QString, QDomElement> entries;
+    for (QDomElement action = toolbar.firstChildElement(QStringLiteral("Action")); !action.isNull();
+         action = action.nextSiblingElement(QStringLiteral("Action"))) {
+        entries.insert(action.attribute(QStringLiteral("name")), action);
+    }
+    bool changed = false;
+    for (const QString &name : remove) {
+        if (entries.contains(name)) {
+            toolbar.removeChild(entries.take(name));
+            changed = true;
+        }
+    }
+    for (const QString &name : add) {
+        if (entries.contains(name)) {
+            continue;
+        }
+        QDomElement entry = document.createElement(QStringLiteral("Action"));
+        entry.setAttribute(QStringLiteral("name"), name);
+        const QDomElement hamburger = entries.value(QStringLiteral("hamburger_menu"));
+        if (hamburger.isNull()) {
+            toolbar.appendChild(entry);
+        } else {
+            toolbar.insertBefore(entry, hamburger);
+        }
+        changed = true;
+    }
+    if (changed) {
+        KXMLGUIFactory::saveConfigFile(document, xmlFile());
+        reloadXML();
+    }
+    createGUI();
+    auto hamburgerMenu = static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu)));
+    hamburgerMenu->hideActionsOf(toolBar());
 }
 
 // Set a sane initial window size

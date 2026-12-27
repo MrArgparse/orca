@@ -51,6 +51,12 @@ struct CustomAction {
     Run run = Background;
     QKeySequence shortcut;
 
+    /** Its name among the window's actions, and in the lists of the toolbar and context menu settings */
+    QString actionName() const
+    {
+        return QStringLiteral("custom_") + id;
+    }
+
     /** True if the action is offered when these items are selected. */
     bool appliesTo(const KFileItemList &items) const;
 
@@ -71,10 +77,15 @@ class CustomActions : public QObject
 public:
     explicit CustomActions(DolphinMainWindow *window);
 
-    /** Reads the actions again and puts them where they belong. */
+    /** Reads the actions again. Those for the toolbar are among the window's actions afterwards. */
     void reload();
-    /** To be called after the toolbar was built anew. */
+    /** To be called after the window's menus were built anew. */
     void plug();
+    /**
+     * Puts newly ticked actions on the toolbar and takes unticked ones off. Where the others are,
+     * or whether they are on it at all, is what Configure Toolbars says.
+     */
+    void placeOnToolbar();
     /** Greys out the toolbar buttons and shortcuts which don't fit the selection. */
     void updateState();
     /** Adds the entries for @p items to a context menu. */
@@ -92,7 +103,7 @@ private:
     /** One for each of m_actions, for the toolbar and the shortcut */
     QList<QAction *> m_windowActions;
     QAction *m_configure;
-    QAction *m_toolbarSeparator = nullptr;
+    QStringList m_onToolbar; // as placeOnToolbar() last saw it
     KConfigWatcher::Ptr m_watcher;
 };
 

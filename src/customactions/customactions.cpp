@@ -21,7 +21,6 @@
 #include <KSharedConfig>
 #include <KShell>
 #include <KTerminalLauncherJob>
-#include <KToolBar>
 #include <KXMLGUIFactory>
 
 #include <QAction>
@@ -152,12 +151,24 @@ void CustomAction::store(const QList<CustomAction> &actions)
 {
     KConfigGroup config = settingsGroup();
     const auto flags = KConfig::Persistent | KConfig::Notify;
+    QStringList before; // those which were in the context menu
+    for (const CustomAction &action : load()) {
+        if (action.menu) {
+            before.append(action.actionName());
+        }
+    }
     const QStringList old = config.groupList();
     for (const QString &id : old) {
         config.group(id).deleteGroup(flags);
     }
     QStringList order;
+    KConfig menuConfig(QStringLiteral("kservicemenurc"), KConfig::NoGlobals);
+    KConfigGroup shown = menuConfig.group(QStringLiteral("Show"));
     for (const CustomAction &action : actions) {
+        // Ticking "Context menu" again shows it, also when the menu's settings had hidden it
+        if (action.menu && !before.contains(action.actionName())) {
+            shown.deleteEntry(action.actionName());
+        }
         order.append(action.id);
         KConfigGroup group = config.group(action.id);
         group.writeEntry("Name", action.name, flags);
@@ -172,6 +183,7 @@ void CustomAction::store(const QList<CustomAction> &actions)
     }
     config.writeEntry("Order", order, flags);
     config.sync();
+    menuConfig.sync();
 }
 
 CustomActions::CustomActions(DolphinMainWindow *window)
@@ -188,49 +200,79 @@ CustomActions::CustomActions(DolphinMainWindow *window)
     connect(m_watcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
         if (group.name() == QLatin1String("CustomActions") || group.parent().name() == QLatin1String("CustomActions")) {
             reload();
+            placeOnToolbar();
         }
     });
 }
 
 void CustomActions::reload()
 {
-    qDeleteAll(m_windowActions);
+    for (QAction *action : std::as_const(m_windowActions)) {
+        if (!action->objectName().isEmpty()) {
+            m_window->actionCollection()->takeAction(action);
+        }
+        delete action;
+    }
     m_windowActions.clear();
     m_actions = CustomAction::load();
     for (const CustomAction &action : std::as_const(m_actions)) {
         auto windowAction = new QAction(QIcon::fromTheme(action.icon, QIcon::fromTheme(QStringLiteral("system-run"))), action.name, this);
-        windowAction->setShortcut(action.shortcut);
         connect(windowAction, &QAction::triggered, this, [this, action] {
             const KFileItemList items = selection();
             if (action.appliesTo(items)) {
                 run(action, items);
             }
         });
+        if (action.toolbar) {
+            // Known by name, so that the toolbar settings can list and place it
+            m_window->actionCollection()->addAction(action.actionName(), windowAction);
+            KActionCollection::setShortcutsConfigurable(windowAction, false); // the custom actions window has it
+        }
+        windowAction->setShortcut(action.shortcut);
         m_window->addAction(windowAction);
         m_windowActions.append(windowAction);
     }
+    updateState();
+}
+
+void CustomActions::placeOnToolbar()
+{
+    QStringList wanted;
+    for (const CustomAction &action : std::as_const(m_actions)) {
+        if (action.toolbar) {
+            wanted.append(action.actionName());
+        }
+    }
+    KSharedConfig::openStateConfig()->reparseConfiguration(); // another window may have placed them
+    KConfigGroup state = KSharedConfig::openStateConfig()->group(QStringLiteral("Toolbar"));
+    const QStringList placed = state.readEntry("CustomPlaced", QStringList());
+    QStringList add;
+    QStringList remove;
+    for (const QString &name : std::as_const(wanted)) {
+        if (!placed.contains(name)) {
+            add.append(name);
+        }
+    }
+    for (const QString &name : placed) {
+        if (!wanted.contains(name)) {
+            remove.append(name);
+        }
+    }
+    const bool changed = !add.isEmpty() || !remove.isEmpty();
+    if (changed) {
+        state.writeEntry("CustomPlaced", wanted);
+        state.sync();
+    }
+    // The toolbar is built again also when only the actions themselves were replaced
+    if (changed || !wanted.isEmpty() || !m_onToolbar.isEmpty()) {
+        m_window->updateToolbarActions(add, remove);
+    }
+    m_onToolbar = wanted;
     plug();
 }
 
 void CustomActions::plug()
 {
-    KToolBar *toolBar = m_window->toolBar();
-    delete m_toolbarSeparator;
-    m_toolbarSeparator = nullptr;
-    const QList<QAction *> there = toolBar->actions();
-    QAction *hamburger = m_window->actionCollection()->action(QStringLiteral("hamburger_menu"));
-    QAction *before = there.contains(hamburger) ? hamburger : nullptr;
-    for (int i = 0; i < m_actions.size(); ++i) {
-        toolBar->removeAction(m_windowActions.at(i));
-        if (!m_actions.at(i).toolbar) {
-            continue;
-        }
-        if (!m_toolbarSeparator) {
-            m_toolbarSeparator = toolBar->insertSeparator(before);
-        }
-        toolBar->insertAction(before, m_windowActions.at(i));
-    }
-
     // In the Settings menu of the menu bar, where the other "Configure" entries are
     if (m_window->factory()) {
         if (auto settings = qobject_cast<QMenu *>(m_window->factory()->container(QStringLiteral("settings"), m_window))) {
@@ -255,16 +297,13 @@ void CustomActions::updateState()
 
 void CustomActions::addToMenu(QMenu *menu, const KFileItemList &items)
 {
-    bool separated = false;
+    const KConfig menuConfig(QStringLiteral("kservicemenurc"), KConfig::NoGlobals);
+    const KConfigGroup shown = menuConfig.group(QStringLiteral("Show"));
     for (int i = 0; i < m_actions.size(); ++i) {
         const CustomAction action = m_actions.at(i);
         // On empty space only the ones made for that
-        if (!action.menu || !action.appliesTo(items)) {
+        if (!action.menu || !shown.readEntry(action.actionName(), true) || !action.appliesTo(items)) {
             continue;
-        }
-        if (!separated) {
-            menu->addSeparator();
-            separated = true;
         }
         QAction *entry = menu->addAction(m_windowActions.at(i)->icon(), action.name);
         entry->setShortcut(action.shortcut);
@@ -279,7 +318,10 @@ void CustomActions::showDialog()
 {
     auto dialog = new CustomActionsDialog(m_window);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    connect(dialog, &QDialog::accepted, this, &CustomActions::reload);
+    connect(dialog, &QDialog::accepted, this, [this] {
+        reload();
+        placeOnToolbar();
+    });
     dialog->show();
 }
 

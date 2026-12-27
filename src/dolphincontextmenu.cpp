@@ -366,10 +366,6 @@ void DolphinContextMenu::addItemContextMenu()
         }
     }
 
-    if (m_mainWindow->customActions()) {
-        m_mainWindow->customActions()->addToMenu(this, m_selectedItems);
-    }
-
     // Removing has a place of its own, away from what is clicked often
     addSeparator();
     insertRemoveActions(selectedItemsProps);
@@ -422,10 +418,6 @@ void DolphinContextMenu::addViewportContextMenu()
     }
 
     addAdditionalActions(baseUrlProperties);
-
-    if (m_mainWindow->customActions()) {
-        m_mainWindow->customActions()->addToMenu(this, KFileItemList());
-    }
 
     addSeparator();
 
@@ -836,6 +828,11 @@ void DolphinContextMenu::addAdditionalActions(const KFileItemListProperties &pro
           insertAction(separator, action);
         }
       }
+    }
+
+    // Among the other actions of its kind
+    if (m_mainWindow->customActions()) {
+        m_mainWindow->customActions()->addToMenu(this, m_fileInfo.isNull() ? KFileItemList() : m_selectedItems);
     }
 
     const DolphinView *view = m_mainWindow->activeViewContainer()->view();

@@ -4,6 +4,8 @@
  */
 #include "dolphinpanebar.h"
 
+#include "customactions/customactions.h"
+
 #include "dolphinmainwindow.h"
 #include "dolphintabpage.h"
 #include "dolphinurlnavigator.h"
@@ -138,30 +140,38 @@ QIcon DolphinPaneBar::icon(Symbol symbol)
 
 QStringList DolphinPaneBar::availableItems()
 {
-    return {QStringLiteral("icons"),
-            QStringLiteral("compact"),
-            QStringLiteral("details"),
-            QStringLiteral("go_back"),
-            QStringLiteral("go_forward"),
-            QStringLiteral("go_up"),
-            QStringLiteral("go_home"),
-            QStringLiteral("view_redisplay"),
-            QStringLiteral("swap_panes_horizontally"),
-            QStringLiteral("swap_panes_vertically"),
-            Location,
-            QStringLiteral("toggle_search"),
-            QStringLiteral("show_filter_bar"),
-            QStringLiteral("show_hidden_files"),
-            QStringLiteral("show_preview"),
-            QStringLiteral("view_settings"),
-            QStringLiteral("create_dir"),
-            QStringLiteral("calculate_folder_sizes"),
-            KStandardAction::name(KStandardAction::RenameFile),
-            QStringLiteral("edit_cut"),
-            QStringLiteral("edit_copy"),
-            QStringLiteral("edit_paste"),
-            QStringLiteral("close_pane"),
-            Separator};
+    QStringList available{QStringLiteral("icons"),
+                          QStringLiteral("compact"),
+                          QStringLiteral("details"),
+                          QStringLiteral("go_back"),
+                          QStringLiteral("go_forward"),
+                          QStringLiteral("go_up"),
+                          QStringLiteral("go_home"),
+                          QStringLiteral("view_redisplay"),
+                          QStringLiteral("swap_panes_horizontally"),
+                          QStringLiteral("swap_panes_vertically"),
+                          Location,
+                          QStringLiteral("toggle_search"),
+                          QStringLiteral("show_filter_bar"),
+                          QStringLiteral("show_hidden_files"),
+                          QStringLiteral("show_preview"),
+                          QStringLiteral("view_settings"),
+                          QStringLiteral("create_dir"),
+                          QStringLiteral("calculate_folder_sizes"),
+                          KStandardAction::name(KStandardAction::RenameFile),
+                          QStringLiteral("edit_cut"),
+                          QStringLiteral("edit_copy"),
+                          QStringLiteral("edit_paste"),
+                          QStringLiteral("close_pane"),
+                          Separator};
+    // The custom actions ticked for a toolbar
+    const QList<CustomAction> custom = CustomAction::load();
+    for (const CustomAction &action : custom) {
+        if (action.toolbar) {
+            available.insert(available.size() - 1, action.actionName());
+        }
+    }
+    return available;
 }
 
 QStringList DolphinPaneBar::defaultItems()
@@ -188,6 +198,11 @@ QStringList DolphinPaneBar::items()
     if (!items.contains(Location)) {
         items.append(Location); // a pane can not do without
     }
+    // A custom action which was deleted or unticked since
+    const QStringList available = availableItems();
+    items.removeIf([&available](const QString &name) {
+        return name.startsWith(QLatin1String("custom_")) && !available.contains(name);
+    });
     return items;
 }
 

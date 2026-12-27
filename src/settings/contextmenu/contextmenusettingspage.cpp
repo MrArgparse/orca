@@ -6,6 +6,8 @@
 
 #include "contextmenusettingspage.h"
 
+#include "customactions/customactions.h"
+
 #include "dolphin_contextmenusettings.h"
 #include "dolphin_versioncontrolsettings.h"
 #include "global.h"
@@ -306,6 +308,18 @@ void ContextMenuSettingsPage::loadServices()
                 checked = false;
             }
             addRow(jsonMetadata.iconName(), jsonMetadata.name(), desktopEntryName, checked, jsonMetadata.fileName());
+        }
+    }
+
+    // The custom actions ticked for the context menu
+    const QList<CustomAction> custom = CustomAction::load();
+    for (const CustomAction &action : custom) {
+        if (action.menu) {
+            addRow(action.icon.isEmpty() ? QStringLiteral("system-run") : action.icon,
+                   action.name,
+                   action.actionName(),
+                   showGroup.readEntry(action.actionName(), true),
+                   i18nc("@item:tooltip", "Custom action"));
         }
     }
 
