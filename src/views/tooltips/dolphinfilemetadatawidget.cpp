@@ -88,6 +88,38 @@ QString wrappedToWidth(const QString &text, const QFontMetrics &metrics, int wid
     }
     return out + text.mid(start);
 }
+
+/**
+ * Fills lines of at most @p width with the pieces @p separator divides the text into, so that
+ * a line ends between two tags or two words. Only a piece too wide by itself is broken.
+ */
+QString filledToWidth(const QString &text, const QString &separator, const QFontMetrics &metrics, int width)
+{
+    QStringList lines;
+    const QStringList paragraphs = text.split(QLatin1Char('\n'));
+    for (const QString &paragraph : paragraphs) {
+        const QStringList pieces = paragraph.split(separator);
+        QString line;
+        for (qsizetype i = 0; i < pieces.size(); ++i) {
+            // A comma stays with its tag at the end of a line
+            const QString piece = i + 1 < pieces.size() ? pieces.at(i) + separator.trimmed() : pieces.at(i);
+            const QString longer = i == 0 ? piece : line + QLatin1Char(' ') + piece;
+            if (i > 0 && metrics.horizontalAdvance(longer) > width) {
+                lines << line;
+                line = piece;
+            } else {
+                line = longer;
+            }
+            if (metrics.horizontalAdvance(line) > width) {
+                QStringList broken = wrappedToWidth(line, metrics, width).split(QLatin1Char('\n'));
+                line = broken.takeLast();
+                lines << broken;
+            }
+        }
+        lines << line;
+    }
+    return lines.join(QLatin1Char('\n'));
+}
 }
 
 /** A date as the date style in the settings has it. */
@@ -514,11 +546,31 @@ void DolphinFileMetaDataWidget::render()
     m_pictureEdge = place.captured(2).isEmpty() ? 256 : qBound(32, place.captured(2).toInt(), 512);
     showPreview();
 
-    auto withValues = [this](const QString &text, const auto &wrap) {
+    // Tags and comments take the width the other rows give the tooltip, or a fair one if those
+    // are narrow. Measured without them first.
+    const QFontMetrics plain(m_below->font());
+    QFont bold = m_above->font();
+    bold.setBold(true);
+    const QFontMetrics metrics(bold);
+    QHash<QString, QString> others = m_values;
+    others.remove(QStringLiteral("tags"));
+    others.remove(QStringLiteral("comment"));
+    m_below->setText(InfoTip::render(shown ? m_template.mid(place.capturedEnd()) : m_template, others));
+    const int beyondLabel = m_below->sizeHint().width() - metrics.horizontalAdvance(QStringLiteral("Audio Channels:  "));
+    const int valueRoom = std::max(beyondLabel, 360);
+
+    auto withValues = [this, &plain, valueRoom](const QString &text, const auto &wrap) {
         QHash<QString, QString> values = m_values;
         for (const char *key : {"name", "path", "folder", "tags", "comment"}) {
             const auto it = values.find(QLatin1String(key));
-            if (it != values.end()) {
+            if (it == values.end()) {
+                continue;
+            }
+            if (*key == 't') {
+                *it = filledToWidth(*it, QStringLiteral(", "), plain, valueRoom);
+            } else if (*key == 'c') {
+                *it = filledToWidth(*it, QStringLiteral(" "), plain, valueRoom);
+            } else {
                 *it = wrap(*it);
             }
         }
@@ -544,9 +596,6 @@ void DolphinFileMetaDataWidget::render()
         across = beside ? picture + text + (text ? 16 : 0) : std::max(picture, text);
     }
     const int room = std::max(across, 600) - 8;
-    QFont bold = m_above->font();
-    bold.setBold(true);
-    const QFontMetrics metrics(bold);
     QString above = withValues(shown ? m_template.left(place.capturedStart()) : m_template, [&metrics, room](const QString &text) {
         return wrappedToWidth(text, metrics, room);
     });
