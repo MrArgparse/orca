@@ -307,6 +307,7 @@ target_sources(dolphinstatic PRIVATE
     disabledactionnotifier.cpp
     dolphinbookmarkhandler.cpp
     dolphindockwidget.cpp
+    paneldrag.cpp
     viewtabs.cpp
     transfers/transfermanager.cpp
     transfers/transferwindow.cpp

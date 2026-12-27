@@ -9,6 +9,8 @@
 
 #include <QDockWidget>
 
+class PanelDrag;
+
 /**
  * @brief Extends QDockWidget to be able to get locked.
  */
@@ -39,7 +41,11 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
+    /** Without a header, an unlocked panel is moved by dragging its empty space. */
+    void updateDragging();
+
     bool m_locked;
+    PanelDrag *m_drag = nullptr;
 };
 
 #endif

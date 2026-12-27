@@ -5,6 +5,7 @@
  */
 
 #include "dolphindockwidget.h"
+#include "paneldrag.h"
 #include "panelheader.h"
 
 #include <QAbstractButton>
@@ -47,6 +48,7 @@ void DolphinDockWidget::setLocked(bool lock)
         }
         updateGeometry();
         update();
+        updateDragging();
     }
 }
 
@@ -61,6 +63,19 @@ void DolphinDockWidget::setHeaderVisible(bool visible)
         delete none;
     } else {
         setTitleBarWidget(new QWidget(this)); // takes no room
+    }
+    updateDragging();
+}
+
+void DolphinDockWidget::updateDragging()
+{
+    // The terminal has no empty space: a drag there selects text
+    const bool wanted = titleBarWidget() && !m_locked && objectName() != QLatin1String("terminalDock");
+    if (wanted && !m_drag) {
+        m_drag = new PanelDrag(this);
+    } else if (!wanted) {
+        delete m_drag;
+        m_drag = nullptr;
     }
 }
 
