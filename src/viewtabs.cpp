@@ -95,18 +95,71 @@ protected:
     }
 };
 
-// The header of the tabs, tinted like those of the other panels
+// The header of the tabs, tinted like those of the other panels. It has the
+// menu of the panel, and a padlock while the panel is locked.
 class TabsHeader : public QLabel
 {
 public:
     using QLabel::QLabel;
+
+    std::function<void()> unlockRequested;
+    std::function<void(const QPoint &)> menuRequested;
+
+    void setLocked(bool locked) {
+      if (locked == m_locked) {
+        return;
+      }
+      m_locked = locked;
+      // Grey, as the titles of the other locked panels are
+      QPalette colors;
+      if (locked) {
+        const QColor text = palette().color(QPalette::WindowText);
+        const QColor base = palette().color(QPalette::Window);
+        colors.setColor(QPalette::WindowText,
+                        QColor((text.red() * 60 + base.red() * 40) / 100,
+                               (text.green() * 60 + base.green() * 40) / 100,
+                               (text.blue() * 60 + base.blue() * 40) / 100));
+      }
+      setPalette(colors);
+      update();
+    }
+
+    QRect padlockRect() const {
+      const int size = qMin(14, height() - 4);
+      return QRect(width() - size - 8, (height() - size) / 2, size, size);
+    }
 
 protected:
     void paintEvent(QPaintEvent *event) override
     {
         QPainter(this).fillRect(rect(), panelHeaderTint(palette()));
         QLabel::paintEvent(event);
+        if (m_locked) {
+          QPainter painter(this);
+          painter.setOpacity(0.45);
+          QIcon::fromTheme(QStringLiteral("object-locked"))
+              .paint(&painter, padlockRect());
+        }
     }
+
+    void mousePressEvent(QMouseEvent *event) override {
+      if (m_locked && event->button() == Qt::LeftButton &&
+          padlockRect()
+              .adjusted(-4, -4, 4, 4)
+              .contains(event->position().toPoint())) {
+        unlockRequested();
+        return;
+      }
+      QLabel::mousePressEvent(event);
+    }
+
+    void contextMenuEvent(QContextMenuEvent *event) override {
+      menuRequested(event->globalPos());
+      event->accept();
+    }
+
+  private:
+    bool m_locked = false;
 };
 
 // The sidebar, with a line between it and the view.
@@ -875,6 +928,13 @@ void ViewTabs::build(int side)
           auto header = new TabsHeader(
               i18nc("@title of the list of tabs", "Tabs"), panel);
           header->setContentsMargins(6, 0, 0, 0);
+          header->unlockRequested = [this, side] { m_host.unlockColumn(side); };
+          header->menuRequested = [this, side](const QPoint &at) {
+            QMenu menu(m_side[side].host ? m_side[side].host->window()
+                                         : nullptr);
+            menu.addActions(m_host.columnActions(side));
+            menu.exec(at);
+          };
           s.header = header;
         }
 
@@ -1027,13 +1087,15 @@ void ViewTabs::place(int side)
             // Level with the header of the Places panel beside it
             const int header = m_host.headerHeight();
             s.header->setFixedHeight(header > 0 ? header : panel->fontMetrics().height() + 8);
+            static_cast<TabsHeader *>(s.header.data())
+                ->setLocked(m_host.columnLocked(side));
         }
         // As tall as a tab
         s.plus->setFixedHeight(s.list && s.list->count() ? s.list->sizeHintForRow(0) : 32);
         static_cast<TabPanel *>(panel)->setLine(m_onRight, m_host.frameContrast ? m_host.frameContrast() : 0.2);
         s.handle->setGeometry(m_onRight ? 0 : width - 4, 0, 4, view->height() - top);
         s.handle->raise();
-        s.handle->setVisible(!m_host.panelsLocked());
+        s.handle->setVisible(!m_host.columnLocked(side));
     } else {
         const int height = qMax(s.bar->sizeHint().height(), s.plus->sizeHint().height());
         margins = QMargins(0, height, 0, 0);
@@ -1841,9 +1903,15 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
                                  i18nc("@action:inmenu", "Close Tabs")),
                            canClose(side) && unpinned > 0);
 
+    // The column is a panel too, also when its header is not shown
+    if (s.vertical) {
+      menu.addSeparator();
+      menu.addActions(m_host.columnActions(side));
+    }
+
     QAction *chosen = menu.exec(globalPos);
-    if (!chosen || !s.host) {
-        return;
+    if (!chosen || !s.host || m_host.columnActions(side).contains(chosen)) {
+      return;
     }
     // Things may have changed while the menu was open: work with ids from here on.
     if (chosen == newTab) {

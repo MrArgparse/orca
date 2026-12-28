@@ -53,7 +53,11 @@ public:
         std::function<int()> headerHeight;
         std::function<bool()> searchBox; // above the vertical tabs
         std::function<bool()> panelHeaders; // as on the other side panels
-        std::function<bool()> panelsLocked; // the width cannot be dragged then
+        std::function<bool(int side)>
+            columnLocked; // the width cannot be dragged then
+        std::function<void(int side)> unlockColumn;
+        std::function<QList<QAction *>(int side)>
+            columnActions; // lock and reset, for its menus
         std::function<QUrl(QWidget *view)> newTabUrl; // for the + button
         std::function<bool()> duplicateOnDoubleClick;
         std::function<qreal()> frameContrast; // how strong the theme draws its lines

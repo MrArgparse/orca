@@ -1831,19 +1831,73 @@ void DolphinMainWindow::togglePanelLockState()
 }
 
 void DolphinMainWindow::setPanelLocked(DolphinDockWidget *dock, bool lock) {
+  lockPanelNamed(dock->objectName(), lock);
+}
+
+// How the tab column of a side is known in the list of locked panels
+static QString tabColumnName(int side) {
+  return QStringLiteral("tabs%1").arg(side);
+}
+
+bool DolphinMainWindow::isTabColumnLocked(int side) const {
+  return GeneralSettings::lockPanels() ||
+         GeneralSettings::lockedPanels().contains(tabColumnName(side));
+}
+
+void DolphinMainWindow::lockPanelNamed(const QString &name, bool lock) {
   const auto docks =
       findChildren<DolphinDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
+  QStringList names;
+  for (const DolphinDockWidget *dock : docks) {
+    names.append(dock->objectName());
+  }
+  for (int side = 0; side < ViewTabs::SideCount; ++side) {
+    names.append(tabColumnName(side));
+  }
+  const bool everything = GeneralSettings::lockPanels();
+  const QStringList before = GeneralSettings::lockedPanels();
   QStringList locked;
-  for (const DolphinDockWidget *other : docks) {
-    if (other == dock ? lock : other->isLocked()) {
-      locked.append(other->objectName());
+  for (const QString &other : std::as_const(names)) {
+    if (other == name ? lock : everything || before.contains(other)) {
+      locked.append(other);
     }
   }
-  // All of them one by one is the same as "Lock Panels"
-  const bool all = locked.size() == docks.size();
+  // All of those there are, one by one, is the same as "Lock Panels"
+  bool all = true;
+  for (const DolphinDockWidget *dock : docks) {
+    all = all && locked.contains(dock->objectName());
+  }
+  if (m_viewTabs) {
+    const auto columns = m_viewTabs->columns();
+    for (const auto &column : columns) {
+      all = all && locked.contains(tabColumnName(column.first));
+    }
+  }
   GeneralSettings::setLockPanels(all);
   GeneralSettings::setLockedPanels(all ? QStringList() : locked);
   applyPanelLocks();
+}
+
+QList<QAction *> DolphinMainWindow::tabColumnActions(int side) {
+  QList<QAction *> &actions = m_tabColumnActions[side];
+  if (actions.isEmpty()) {
+    auto lockThis =
+        new QAction(QIcon::fromTheme(QStringLiteral("object-locked")),
+                    i18nc("@action:inmenu Panels", "Lock This Panel"), this);
+    lockThis->setCheckable(true);
+    connect(lockThis, &QAction::triggered, this, [this, side](bool checked) {
+      lockPanelNamed(tabColumnName(side), checked);
+    });
+    auto resetSize =
+        new QAction(i18nc("@action:inmenu Panels", "Reset Size"), this);
+    connect(resetSize, &QAction::triggered, this, [this, side] {
+      m_viewTabs->setColumnWidth(side, m_panelSizing->savedSizes().tabs);
+    });
+    actions = {lockThis, resetSize,
+               actionCollection()->action(QStringLiteral("lock_panels"))};
+  }
+  actions.first()->setChecked(isTabColumnLocked(side));
+  return actions;
 }
 
 void DolphinMainWindow::applyPanelLocks() {
@@ -1862,8 +1916,7 @@ void DolphinMainWindow::applyPanelLocks() {
       actionCollection()->action(QStringLiteral("lock_panels")))
       ->setActive(all);
   if (m_viewTabs) {
-    m_viewTabs->refresh(); // the width of the tab sidebar is locked with all
-                           // the panels
+    m_viewTabs->refresh(); // the tab columns are locked like panels
   }
 }
 
@@ -3464,9 +3517,11 @@ void DolphinMainWindow::setupDockWidgets()
     host.searchBox = [] {
         return GeneralSettings::tabSearch();
     };
-    host.panelsLocked = [] {
-        return GeneralSettings::lockPanels();
+    host.columnLocked = [this](int side) { return isTabColumnLocked(side); };
+    host.unlockColumn = [this](int side) {
+      lockPanelNamed(tabColumnName(side), false);
     };
+    host.columnActions = [this](int side) { return tabColumnActions(side); };
     host.panelHeaders = [] {
         return GeneralSettings::showPanelHeaders();
     };

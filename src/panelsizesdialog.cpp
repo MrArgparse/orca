@@ -51,9 +51,16 @@ PanelSizesDialog::PanelSizesDialog(PanelSizing *sizing, QWidget *parent)
   note->setWordWrap(true);
   note->setEnabled(false);
   form->addRow(note);
-  if (KPluginMetaData(QStringLiteral("kf6/parts/konsolepart")).isValid()) {
-    heading(i18nc("@title:group", "Bottom panel (height)"));
-    m_terminal = box(i18nc("@label:spinbox", "Terminal:"), 0, 2000, pixels);
+  heading(i18nc("@title:group", "Bottom panel (height)"));
+  m_terminal = box(i18nc("@label:spinbox", "Terminal:"), 0, 2000, pixels);
+  if (!KPluginMetaData(QStringLiteral("kf6/parts/konsolepart")).isValid()) {
+    // What the terminal panel says too
+    auto missing = new QLabel(
+        i18n("Terminal cannot be shown because Konsole is not installed. "
+             "Please install it and then reopen the panel."),
+        this);
+    missing->setWordWrap(true);
+    form->addRow(missing);
   }
   heading(i18nc("@title:group", "Tab columns (width)"));
   m_tabs = box(i18nc("@label:spinbox", "All tab columns:"), 100, 1000, pixels);
@@ -103,9 +110,7 @@ PanelSizing::Sizes PanelSizesDialog::values() const {
   sizes.places = m_places->value();
   sizes.folders = m_folders->value();
   sizes.information = m_information->value();
-  if (m_terminal) {
-    sizes.terminal = m_terminal->value();
-  }
+  sizes.terminal = m_terminal->value();
   sizes.tabs = m_tabs->value();
   sizes.leftShare = m_leftShare->value();
   sizes.topShare = m_topShare->value();
@@ -116,9 +121,7 @@ void PanelSizesDialog::show(const PanelSizing::Sizes &sizes) {
   m_places->setValue(sizes.places);
   m_folders->setValue(sizes.folders);
   m_information->setValue(sizes.information);
-  if (m_terminal) {
-    m_terminal->setValue(sizes.terminal);
-  }
+  m_terminal->setValue(sizes.terminal);
   m_tabs->setValue(sizes.tabs);
   m_leftShare->setValue(sizes.leftShare);
   m_topShare->setValue(sizes.topShare);

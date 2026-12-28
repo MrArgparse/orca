@@ -29,7 +29,7 @@ private:
   QSpinBox *m_places;
   QSpinBox *m_folders;
   QSpinBox *m_information;
-  QSpinBox *m_terminal = nullptr; // only with Konsole, which the terminal needs
+  QSpinBox *m_terminal;
   QSpinBox *m_tabs;
   QSpinBox *m_leftShare;
   QSpinBox *m_topShare;

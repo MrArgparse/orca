@@ -770,6 +770,11 @@ private:
     void setupDockWidgets();
     /** Locks or unlocks everything as the settings say. */
     void applyPanelLocks();
+    void lockPanelNamed(const QString &name,
+                        bool lock); // a panel or a tab column
+    bool isTabColumnLocked(int side) const;
+    QList<QAction *> tabColumnActions(int side);
+    QList<QAction *> m_tabColumnActions[4];
 
     /**
      * Initializes or re-initializes the KFileItemActions instance. Deferred while a
