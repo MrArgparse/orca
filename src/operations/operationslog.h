@@ -11,6 +11,7 @@
 #include <QDateTime>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QUrl>
 
 #include <functional>
@@ -74,6 +75,12 @@ public:
     /** Notes what @p job does, if it is a kind which goes into the log. */
     void watch(KJob *job);
     void addCreated(Operation::Type type, const QList<QUrl> &urls);
+    /**
+     * Removes the file holding an icon or color from @p folder, if that is all
+     * the folder holds, not counting the folders in @p emptied.
+     */
+    static bool removeLookFile(const QString &folder,
+                               const QSet<QString> &emptied = {});
     // @p now: where each is found, when a folder above it was renamed afterwards
     void addRenamed(const QList<QUrl> &from, const QList<QUrl> &to, const QList<QUrl> &now = {});
     void addDeleted(const QList<QUrl> &urls);

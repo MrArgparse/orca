@@ -201,13 +201,17 @@ int main(int argc, char **argv)
     // Orca's own copy of the translations sits next to it, not among the system's.
     KLocalizedString::addDomainLocaleDir(dolphinTranslationDomain, QCoreApplication::applicationDirPath() + QStringLiteral("/../share/locale"));
 
-    KAboutData aboutData(QStringLiteral("orca-files"),
-                         QStringLiteral("Orca"),
-                         QStringLiteral(DOLPHIN_VERSION_STRING),
-                         i18nc("@info", "A Dolphin fork, re-imagined with an extended set of features and higher levels of customization"),
-                         KAboutLicense::GPL,
-                         i18nc("@info:credit", "© 2006–%1 The Dolphin Developers", QStringLiteral("2026")), // years term not localized, pass as string, not int
-                         QStringLiteral("Orca is a fork of Dolphin, KDE's file manager. It is not affiliated with KDE."));
+    KAboutData aboutData(
+        QStringLiteral("orca-files"), QStringLiteral("Orca"),
+        QStringLiteral(DOLPHIN_VERSION_STRING " beta"),
+        i18nc("@info", "A Dolphin fork, re-imagined with an extended set of "
+                       "features and higher levels of customization"),
+        KAboutLicense::GPL,
+        i18nc("@info:credit", "© 2006–%1 The Dolphin Developers",
+              QStringLiteral(
+                  "2026")), // years term not localized, pass as string, not int
+        i18nc("@info", "Orca is a fork of Dolphin, KDE's file manager. It is "
+                       "not affiliated with KDE. It is still in beta."));
     aboutData.setHomepage(QStringLiteral("https://github.com/MrArgparse/orca"));
     aboutData.setBugAddress("https://github.com/MrArgparse/orca"); // or the dialog points to KDE's
                                                                    // tracker

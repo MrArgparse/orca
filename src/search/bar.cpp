@@ -395,9 +395,16 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
         // The file type is chosen here and nowhere else, so the box stays without one
         m_fileTypeSelectorChip->setRemovable(dolphinQuery->fileType() != KFileMetaData::Type::Empty);
     }
-    m_modifiedSinceDateSelectorChip = updateChip.template operator()<DateSelector>(
-        (dolphinQuery->searchTool() != SearchTool::Filenamesearch || dolphinQuery->hasFilters()) && dolphinQuery->modifiedSinceDate().isValid(),
-        m_modifiedSinceDateSelectorChip);
+    m_modifiedSinceDateSelectorChip =
+        updateChip.template operator()<DateSelector>(
+            dolphinQuery->searchTool() != SearchTool::Filenamesearch ||
+                dolphinQuery->hasFilters(),
+            m_modifiedSinceDateSelectorChip);
+    if (m_modifiedSinceDateSelectorChip) {
+      // Like the file type, the date is chosen here and nowhere else
+      m_modifiedSinceDateSelectorChip->setRemovable(
+          dolphinQuery->modifiedSinceDate().isValid());
+    }
     m_minimumRatingSelectorChip =
         updateChip.template operator()<MinimumRatingSelector>(dolphinQuery->searchTool() != SearchTool::Filenamesearch && dolphinQuery->minimumRating() > 0,
                                                               m_minimumRatingSelectorChip);

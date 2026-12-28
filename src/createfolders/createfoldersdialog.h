@@ -11,6 +11,7 @@
 
 class MultiCursorEdit;
 class QCheckBox;
+class QComboBox;
 class QLabel;
 class QPushButton;
 
@@ -29,7 +30,16 @@ public:
     /** The names entered, without empty lines and repeats. */
     QStringList names() const;
 
-Q_SIGNALS:
+    /**
+     * A folder with an icon or color holds a file saying so, which would stop
+     * Undo from removing it. To be called before undoing: takes that file out
+     * of the folders made here which hold nothing else. What is not removed
+     * gets it back with restoreLooks().
+     */
+    static void aboutToUndo();
+    static void restoreLooks();
+
+  Q_SIGNALS:
     /** The folders were made. @p urls are those directly in the location. */
     void created(const QList<QUrl> &urls);
     void errorMessage(const QString &message);
@@ -46,9 +56,11 @@ private:
     void setMultiple(bool multiple);
     void update();
     bool isTaken(const QString &name) const;
+    void fillLooks();
 
     const QUrl m_location;
     MultiCursorEdit *m_edit;
+    QComboBox *m_look;
     QCheckBox *m_multiple;
     QLabel *m_prompt;
     QLabel *m_length;

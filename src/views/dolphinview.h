@@ -197,6 +197,10 @@ public:
     /** Adds up the sizes of the selected folders, or of all folders shown if none is selected,
      * and shows them in the size column, which is turned on if it was off. */
     void calculateFolderSizes();
+    /** Makes this folder's columns the ones every folder shows. */
+    void useColumnsEverywhere();
+    /** Forgets the columns chosen for this folder. */
+    void useDefaultColumns();
 
     /**
      * Marks the item indicated by \p url to be scrolled to and as the

@@ -456,9 +456,13 @@ SmallHash KFileItemModel::data(int index) const
         SmallHash result = data->values;
         if (!m_calculatedSizes.isEmpty() && data->item.isDir()) {
             const auto calculated = m_calculatedSizes.constFind(data->item.url());
-            if (calculated != m_calculatedSizes.cend()) {
-                result.insert(sharedValue("calculatedSize"), calculated->first);
-                result.insert(sharedValue("calculatedPartial"), calculated->second);
+            // A folder changed since it was added up is no longer known
+            if (calculated != m_calculatedSizes.cend() &&
+                calculated->modified ==
+                    data->item.time(KFileItem::ModificationTime)) {
+              result.insert(sharedValue("calculatedSize"), calculated->bytes);
+              result.insert(sharedValue("calculatedPartial"),
+                            calculated->partial);
             }
         }
         // The url is not stored per item (it is derivable from the KFileItem); inject it here.
@@ -480,7 +484,9 @@ void KFileItemModel::setCalculatedSize(const QUrl &url, qulonglong bytes, bool p
     if (position < 0) {
         return;
     }
-    m_calculatedSizes.insert(url, {bytes, partial});
+    m_calculatedSizes.insert(
+        url,
+        {bytes, partial, fileItem(position).time(KFileItem::ModificationTime)});
     Q_EMIT itemsChanged(KItemRangeList() << KItemRange(position, 1), {"size", "calculatedSize", "calculatedPartial"});
 }
 
@@ -1959,7 +1965,10 @@ void KFileItemModel::slotClear()
     qDeleteAll(m_filteredItems);
     m_filteredItems.clear();
     m_groups.clear();
-    m_calculatedSizes.clear();
+    // Folder sizes stay for coming back to; those still being added up are
+    // given up
+    m_calculatedSizes.removeIf(
+        [](const auto &entry) { return entry.value().partial; });
 
     m_maximumUpdateIntervalTimer->stop();
     m_resortAllItemsTimer->stop();
@@ -2726,14 +2735,18 @@ int KFileItemModel::sortRoleCompare(const ItemData *a, const ItemData *b, const 
         if (!m_calculatedSizes.isEmpty() && itemA.isDir()) {
             const auto calculatedA = m_calculatedSizes.constFind(itemA.url());
             const auto calculatedB = m_calculatedSizes.constFind(itemB.url());
-            const bool hasA = calculatedA != m_calculatedSizes.cend();
-            const bool hasB = calculatedB != m_calculatedSizes.cend();
+            const bool hasA = calculatedA != m_calculatedSizes.cend() &&
+                              calculatedA->modified ==
+                                  itemA.time(KFileItem::ModificationTime);
+            const bool hasB = calculatedB != m_calculatedSizes.cend() &&
+                              calculatedB->modified ==
+                                  itemB.time(KFileItem::ModificationTime);
             if (hasA || hasB) {
                 if (hasA != hasB) {
                     return hasA ? +1 : -1;
                 }
-                if (calculatedA->first != calculatedB->first) {
-                    return calculatedA->first < calculatedB->first ? -1 : +1;
+                if (calculatedA->bytes != calculatedB->bytes) {
+                  return calculatedA->bytes < calculatedB->bytes ? -1 : +1;
                 }
                 break;
             }
@@ -2887,10 +2900,19 @@ int KFileItemModel::sortRoleCompare(const ItemData *a, const ItemData *b, const 
         return result;
     }
 
-    // Fallback #3: It must be assured that the sort order is always unique even if two values have been
-    // equal. In this case a comparison of the URL is done which is unique in all cases
-    // within KDirLister.
-    return QString::compare(itemA.url().url(), itemB.url().url(), Qt::CaseSensitive);
+    // Fallback #3: It must be assured that the sort order is always unique even
+    // if two values have been equal. In this case a comparison of the URL is
+    // done which is unique in all cases within KDirLister. The paths are
+    // compared as they are kept; writing whole URLs out as text for every pair
+    // was a third of the time of sorting many equally named files, as search
+    // results have them
+    const QUrl urlA = itemA.url();
+    const QUrl urlB = itemB.url();
+    if (const int byPath =
+            QString::compare(urlA.path(), urlB.path(), Qt::CaseSensitive)) {
+      return byPath;
+    }
+    return QString::compare(urlA.url(), urlB.url(), Qt::CaseSensitive);
 }
 
 int KFileItemModel::stringCompare(const QString &a, const QString &b, const QCollator &prototype) const

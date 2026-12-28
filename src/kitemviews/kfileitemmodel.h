@@ -16,6 +16,7 @@
 #include <KLazyLocalizedString>
 
 #include <QCollator>
+#include <QDateTime>
 #include <QHash>
 #include <QSet>
 #include <QUrl>
@@ -594,7 +595,13 @@ private:
     RoleType m_sortRole;
     int m_sortingProgressPercent; // Value of directorySortingProgress() signal
     QSet<QByteArray> m_roles;
-    QHash<QUrl, std::pair<qulonglong, bool>> m_calculatedSizes; // size and whether partial
+    struct CalculatedSize {
+      qulonglong bytes;
+      bool partial;
+      QDateTime modified; // of the folder, when it was added up
+    };
+    QHash<QUrl, CalculatedSize>
+        m_calculatedSizes; // kept while moving between folders
 
     QList<ItemData *> m_itemData;
 

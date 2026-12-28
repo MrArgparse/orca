@@ -5,6 +5,10 @@
 
 #include "operationslog.h"
 
+#include <QFile>
+
+#include <KConfig>
+
 #include <KConfigGroup>
 #include <KIO/CopyJob>
 #include <KIO/FileUndoManager>
@@ -430,6 +434,28 @@ void OperationsLog::watch(KJob *job)
     });
 }
 
+bool OperationsLog::removeLookFile(const QString &folder,
+                                   const QSet<QString> &emptied) {
+  QStringList entries = QDir(folder).entryList(
+      QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+  entries.removeIf([&](const QString &name) {
+    return emptied.contains(folder + QLatin1Char('/') + name);
+  });
+  if (entries != QStringList{QStringLiteral(".directory")}) {
+    return false;
+  }
+  const QString file = folder + QLatin1String("/.directory");
+  {
+    const KConfig config(file, KConfig::SimpleConfig);
+    if (config.groupList() != QStringList{QStringLiteral("Desktop Entry")} ||
+        config.group(QStringLiteral("Desktop Entry")).keyList() !=
+            QStringList{QStringLiteral("Icon")}) {
+      return false;
+    }
+  }
+  return QFile::remove(file);
+}
+
 void OperationsLog::addCreated(Operation::Type type, const QList<QUrl> &urls)
 {
     Operation operation;
@@ -551,9 +577,14 @@ void OperationsLog::undo(const Operation &operation, QWidget *window, const std:
                 }
             }
             for (const QString &folder : std::as_const(folders)) {
-                if (!QDir().rmdir(folder) && error.isEmpty()) {
-                    error = i18nc("@info", "%1 was left because it is not empty", folder);
-                }
+              // An icon or color alone does not make a folder one with
+              // something in it
+              if (!QDir().rmdir(folder) &&
+                  !(removeLookFile(folder) && QDir().rmdir(folder)) &&
+                  error.isEmpty()) {
+                error = i18nc("@info", "%1 was left because it is not empty",
+                              folder);
+              }
             }
         }
 

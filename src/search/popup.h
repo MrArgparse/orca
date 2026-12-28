@@ -20,9 +20,7 @@ class KContextualHelpButton;
 class QCheckBox;
 class QRadioButton;
 
-namespace Search
-{
-class DateSelector;
+namespace Search {
 
 /** @returns the localized name for the Baloo search tool for use in user interfaces. */
 QString balooUiName();
@@ -65,12 +63,10 @@ private:
     /** A container widget for easy showing/hiding of all selectors. */
     QWidget *m_selectorsLayoutWidget = nullptr;
     /** Allows to set the file type each search result is expected to have. */
-    QList<QCheckBox *> m_matchCheckBoxes; // each has its FileIndex::MatchOption as property
-    /** Allows to set a date since when each search result needs to have been
-     * modified. */
-    DateSelector *m_dateSelector = nullptr;
+    QList<QCheckBox *>
+        m_matchCheckBoxes; // each has its FileIndex::MatchOption as property
 };
 
-}
+} // namespace Search
 
 #endif // POPUP_H

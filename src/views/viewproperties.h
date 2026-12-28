@@ -93,6 +93,16 @@ public:
     QList<int> headerColumnWidths() const;
 
     /**
+     * With one display style for all folders, the columns are the exception:
+     * they stay with the folder they were chosen in, unless they are asked to
+     * be used everywhere.
+     */
+    bool columnsArePerFolder() const;
+    bool hasOwnColumns() const;
+    void useDefaultColumns();
+    void useColumnsEverywhere();
+
+    /**
      * Sets the directory properties view mode, show preview,
      * show hidden files, sorting and sort order like
      * set in \a props.
@@ -151,6 +161,9 @@ private:
      * a view-mode.
      */
     QString viewModePrefix() const;
+    QList<QByteArray> storedVisibleRoles() const;
+    void storeVisibleRoles(const QList<QByteArray> &roles);
+    QString ownColumnsKey() const;
 
     /**
      * Provides backward compatibility with .directory files created with
@@ -219,6 +232,7 @@ private:
     bool m_hasOwnDefaultStyle;
     /** Whether this folder had a display style of its own written down when it was read. */
     bool m_hasStoredProperties;
+    bool m_columnsPerFolder = false;
     /** Set where a restore could not write yet, so that save() does the removal it asked for. */
     bool m_forgetOnSave = false;
     OwnDefaultStyle m_ownDefaultStyle;

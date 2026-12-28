@@ -17,6 +17,7 @@
 #include "renaming/batchrenamedialog.h"
 
 #include "createfolders/createfoldersdialog.h"
+#include "settings/configbackup.h"
 
 #include "transfers/transfermanager.h"
 
@@ -185,6 +186,8 @@ DolphinMainWindow::DolphinMainWindow()
     KIO::FileUndoManager *undoManager = KIO::FileUndoManager::self();
     undoManager->setUiInterface(new UndoUiInterface());
 
+    connect(undoManager, &KIO::FileUndoManager::undoJobFinished, this,
+            &CreateFoldersDialog::restoreLooks);
     connect(undoManager, &KIO::FileUndoManager::undoAvailable, this, &DolphinMainWindow::slotUndoAvailable);
     connect(undoManager, &KIO::FileUndoManager::undoTextChanged, this, &DolphinMainWindow::slotUndoTextChanged);
     connect(undoManager, &KIO::FileUndoManager::redoAvailable, this, &DolphinMainWindow::slotRedoAvailable);
@@ -1421,6 +1424,7 @@ void DolphinMainWindow::undo()
 {
     KIO::FileUndoManager::self()->uiInterface()->setParentWidget(this);
     BatchRenameUndo::undoing();
+    CreateFoldersDialog::aboutToUndo();
     OperationsLog::instance().followKeyUndo(false, [] {
         KIO::FileUndoManager::self()->undo();
     });
@@ -2244,6 +2248,11 @@ void DolphinMainWindow::updateHamburgerMenu()
     configureMenu->addAction(ac->action(QStringLiteral("configure_pane_toolbar")));
     configureMenu->addAction(ac->action(QStringLiteral("configure_custom_actions")));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::Preferences)));
+    configureMenu->addSeparator();
+    configureMenu->addAction(
+        ac->action(QStringLiteral("backup_configuration")));
+    configureMenu->addAction(
+        ac->action(QStringLiteral("restore_configuration")));
     hamburgerMenu->hideActionsOf(configureMenu);
 
     menu->addAction(actionCollection()->action(QStringLiteral("operations_log")));
@@ -2990,6 +2999,19 @@ void DolphinMainWindow::setupActions()
 
     KStandardAction::keyBindings(this, &DolphinMainWindow::slotKeyBindings, actionCollection());
     KStandardAction::preferences(this, &DolphinMainWindow::editSettings, actionCollection());
+
+    QAction *backUpAction =
+        actionCollection()->addAction(QStringLiteral("backup_configuration"));
+    backUpAction->setText(i18nc("@action:inmenu", "Back Up Configuration…"));
+    backUpAction->setIcon(QIcon::fromTheme(QStringLiteral("document-export")));
+    connect(backUpAction, &QAction::triggered, this,
+            [this] { ConfigBackup::backUpInteractively(this); });
+    QAction *restoreAction =
+        actionCollection()->addAction(QStringLiteral("restore_configuration"));
+    restoreAction->setText(i18nc("@action:inmenu", "Restore Configuration…"));
+    restoreAction->setIcon(QIcon::fromTheme(QStringLiteral("document-import")));
+    connect(restoreAction, &QAction::triggered, this,
+            [this] { ConfigBackup::restoreInteractively(this); });
 
     // not in menu actions
     QList<QKeySequence> nextTabKeys = KStandardShortcut::tabNext();

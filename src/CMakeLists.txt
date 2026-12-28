@@ -341,6 +341,7 @@ target_sources(dolphinstatic PRIVATE
     search/searchhistory.cpp
     search/historydialog.cpp
     createfolders/createfoldersdialog.cpp
+    settings/configbackup.cpp
     createfolders/multicursoredit.cpp
     search/instant/fileindex.cpp
     search/instant/indexservice.cpp
@@ -507,6 +508,7 @@ target_sources(dolphinstatic PRIVATE
 )
 
 target_link_libraries(dolphinstatic
+    KF6::Archive
     dolphinprivate
     KF6::CoreAddons
     KF6::GuiAddons

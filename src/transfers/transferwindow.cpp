@@ -188,6 +188,20 @@ private:
     double m_now = 0;
 };
 
+namespace {
+/** What a queued transfer will do, and what it is waiting for. */
+QString waitingText(int mode, const QString &volumes) {
+  switch (mode) {
+  case KIO::CopyJob::Move:
+    return i18nc("@info %1 a server or drive", "Move, waiting for %1", volumes);
+  case KIO::CopyJob::Link:
+    return i18nc("@info %1 a server or drive", "Link, waiting for %1", volumes);
+  default:
+    return i18nc("@info %1 a server or drive", "Copy, waiting for %1", volumes);
+  }
+}
+} // namespace
+
 TransferWindow::TransferWindow(TransferManager *manager)
     : QWidget(nullptr, Qt::Window)
     , m_manager(manager)
@@ -392,7 +406,7 @@ void TransferWindow::refresh()
             const double fraction = transfer->totalBytes ? double(transfer->doneBytes) / transfer->totalBytes : 0;
             QString sub;
             if (waiting) {
-                sub = i18nc("@info %1 a server or drive", "Waiting for %1", transfer->volumeNames.value(0));
+              sub = waitingText(transfer->mode, transfer->volumeNames.value(0));
             } else if (transfer->paused) {
                 sub = i18nc("@info", "Paused");
             } else {
@@ -463,7 +477,8 @@ void TransferWindow::showSelected()
     const double average = transfer->activeMs ? transfer->doneBytes * 1000.0 / transfer->activeMs : 0;
     const bool quiet = !transfer->waiting && !transfer->paused && transfer->quietTicks * TransferManager::TickMs >= 4000 && transfer->doneBytes > 0;
     if (transfer->waiting) {
-        m_speed->setText(i18nc("@info %1 a server or drive", "Waiting for %1", transfer->volumeNames.join(QLatin1String(", "))));
+      m_speed->setText(waitingText(
+          transfer->mode, transfer->volumeNames.join(QLatin1String(", "))));
     } else if (transfer->paused) {
         m_speed->setText(i18nc("@info", "Paused"));
     } else if (quiet) {

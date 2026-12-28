@@ -14,7 +14,6 @@
 #include "global.h"
 #include "instant/fileindex.h"
 #include "instant/instantsearch.h"
-#include "selectors/dateselector.h"
 #include "selectors/minimumratingselector.h"
 #include "selectors/tagsselector.h"
 
@@ -140,12 +139,6 @@ QWidget *Popup::init()
         selectorsLayout->addWidget(checkBox);
         m_matchCheckBoxes.append(checkBox);
     }
-    selectorsLayout->addSpacing(Dolphin::VERTICAL_SPACER_HEIGHT);
-
-    selectorsLayout->addWidget(new QLabel{i18nc("@title:group for filtering files by modified date", "Modified since:"), containerWidget});
-    m_dateSelector = new DateSelector{m_searchConfiguration, containerWidget};
-    connect(m_dateSelector, &DateSelector::configurationChanged, this, &Popup::configurationChanged);
-    selectorsLayout->addWidget(m_dateSelector);
     verticalMainLayout->addWidget(m_selectorsLayoutWidget);
 
     verticalMainLayout->addSpacing(Dolphin::VERTICAL_SPACER_HEIGHT);
@@ -168,17 +161,18 @@ void Popup::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     m_searchInFileContentsRadioButton->setText(i18nc("@option:radio Search in:", "File contents (slower)"));
     m_contentsHelpButton->setVisible(isContents);
 
-    // Type and date apply wherever Orca can check them; how names match only to searches for names
+    // How names match applies only to searches for names, and only where Orca
+    // can check it
     const bool fromList = dolphinQuery->hasFilters();
     m_selectorsLayoutWidget->setVisible(fromList);
     for (QCheckBox *checkBox : std::as_const(m_matchCheckBoxes)) {
         checkBox->setVisible(!isContents);
     }
     if (fromList) {
-        m_dateSelector->updateStateToMatch(dolphinQuery);
-        for (QCheckBox *checkBox : std::as_const(m_matchCheckBoxes)) {
-            checkBox->setChecked(dolphinQuery->matchOptions() & checkBox->property("matchOption").toUInt());
-        }
+      for (QCheckBox *checkBox : std::as_const(m_matchCheckBoxes)) {
+        checkBox->setChecked(dolphinQuery->matchOptions() &
+                             checkBox->property("matchOption").toUInt());
+      }
     }
     resizeToFitContents();
 }

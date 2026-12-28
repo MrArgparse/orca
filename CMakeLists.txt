@@ -91,6 +91,7 @@ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
     Codecs
     GuiAddons
     ColorScheme
+    Archive
 )
 
 find_package(KF6 ${KF6_MIN_VERSION} OPTIONAL_COMPONENTS

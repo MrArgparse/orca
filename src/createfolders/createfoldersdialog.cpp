@@ -4,21 +4,27 @@
  */
 #include "createfoldersdialog.h"
 
+#include "kitemviews/private/folderlabels.h"
 #include "operations/operationslog.h"
 
 #include "multicursoredit.h"
 
+#include <KConfig>
 #include <KConfigGroup>
+#include <KDirNotify>
 #include <KFileUtils>
 #include <KIO/FileUndoManager>
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/MkdirJob>
 #include <KIO/MkpathJob>
+#include <KIconDialog>
 #include <KLocalizedString>
 #include <KSharedConfig>
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QHBoxLayout>
@@ -52,7 +58,119 @@ QStringList partsOf(const QString &name)
 {
     return name.split(QLatin1Char('/'), Qt::SkipEmptyParts);
 }
+
+// What the combo box holds: nothing, a color of Orca's, or an icon
+const QString ColorPrefix = QStringLiteral("color:");
+const QString IconPrefix = QStringLiteral("icon:");
+const QString OtherIcon = QStringLiteral("other");
+
+struct Look {
+  QString color;
+  QString icon;
+};
+// The folders given a look since Orca started, and those whose file
+// aboutToUndo() took out
+QHash<QString, Look> s_looks;
+QSet<QString> s_stripped;
+
+void writeIcon(const QString &folder, const QString &icon) {
+  KConfig config(folder + QLatin1String("/.directory"), KConfig::SimpleConfig);
+  config.group(QStringLiteral("Desktop Entry")).writeEntry("Icon", icon);
+  config.sync();
+}
+
+void applyLook(const QUrl &url, const Look &look) {
+  if (!look.color.isEmpty()) {
+    FolderLabels::instance()->setColor({url}, look.color);
+  } else if (url.isLocalFile()) {
+    writeIcon(url.toLocalFile(), look.icon);
+    org::kde::KDirNotify::emitFilesChanged({url});
+  }
+  if (url.isLocalFile()) {
+    s_looks.insert(url.toLocalFile(), look);
+  }
+}
 } // namespace
+
+void CreateFoldersDialog::aboutToUndo() {
+  // Deepest first: a folder holding only folders which are about to go can go
+  // as well
+  QStringList folders = s_looks.keys();
+  std::sort(
+      folders.begin(), folders.end(),
+      [](const QString &a, const QString &b) { return a.size() > b.size(); });
+  QSet<QString> emptied;
+  for (const QString &folder : std::as_const(folders)) {
+    if (OperationsLog::removeLookFile(folder, emptied)) {
+      s_stripped.insert(folder);
+      emptied.insert(folder);
+    }
+  }
+}
+
+void CreateFoldersDialog::restoreLooks() {
+  // Those still there, or made again by Redo
+  const auto stripped = s_stripped;
+  for (const QString &folder : stripped) {
+    if (QFileInfo(folder).isDir()) {
+      s_stripped.remove(folder);
+      applyLook(QUrl::fromLocalFile(folder), s_looks.value(folder));
+    }
+  }
+}
+
+void CreateFoldersDialog::fillLooks() {
+  m_look->addItem(QIcon::fromTheme(QStringLiteral("folder")),
+                  i18nc("@item:inlistbox a folder's usual icon", "Default"),
+                  QString());
+  const auto colors = FolderLabels::instance()->colorStyles();
+  for (const FolderLabels::Style &style : colors) {
+    m_look->addItem(FolderLabels::preview(style, true), style.name,
+                    QString(ColorPrefix + style.id));
+  }
+  // An icon is written into the folder itself, which only works where there is
+  // a path to it
+  if (!m_location.isLocalFile()) {
+    return;
+  }
+  m_look->insertSeparator(m_look->count());
+  const std::pair<QString, const char *> icons[] = {
+      {i18nc("@item:inlistbox folder icon", "Bookmark"), "folder-bookmark"},
+      {i18nc("@item:inlistbox folder icon", "Cloud"), "folder-cloud"},
+      {i18nc("@item:inlistbox folder icon", "Development"),
+       "folder-development"},
+      {i18nc("@item:inlistbox folder icon", "Games"), "folder-games"},
+      {i18nc("@item:inlistbox folder icon", "Mail"), "folder-mail"},
+      {i18nc("@item:inlistbox folder icon", "Music"), "folder-music"},
+      {i18nc("@item:inlistbox folder icon", "Print"), "folder-print"},
+      {i18nc("@item:inlistbox folder icon", "Compressed"), "folder-tar"},
+      {i18nc("@item:inlistbox folder icon", "Temporary"), "folder-temp"},
+      {i18nc("@item:inlistbox folder icon", "Important"), "folder-important"},
+  };
+  for (const auto &[name, icon] : icons) {
+    if (QIcon::hasThemeIcon(QLatin1String(icon))) {
+      m_look->addItem(QIcon::fromTheme(QLatin1String(icon)), name,
+                      QString(IconPrefix + QLatin1String(icon)));
+    }
+  }
+  m_look->addItem(i18nc("@item:inlistbox", "Other Icon…"), OtherIcon);
+  connect(m_look, &QComboBox::activated, this, [this](int index) {
+    if (m_look->itemData(index).toString() != OtherIcon) {
+      return;
+    }
+    const QString icon = KIconDialog::getIcon(
+        KIconLoader::Desktop, KIconLoader::Place, false, 0, false, this);
+    if (icon.isEmpty()) {
+      m_look->setCurrentIndex(0);
+      return;
+    }
+    // The chosen one gets an entry of its own, above "Other Icon…"
+    m_look->insertItem(index, FolderLabels::icon(icon),
+                       QFileInfo(icon).completeBaseName(),
+                       QString(IconPrefix + icon));
+    m_look->setCurrentIndex(index);
+  });
+}
 
 CreateFoldersDialog::CreateFoldersDialog(const QUrl &location, QWidget *parent)
     : QDialog(parent)
@@ -85,6 +203,15 @@ CreateFoldersDialog::CreateFoldersDialog(const QUrl &location, QWidget *parent)
                                  "Ctrl+click adds or removes a cursor, Ctrl+drag adds a selection, Ctrl+Shift+drag selects the same "
                                  "part of several lines. Ctrl+Enter creates the folders."));
     right->addWidget(m_multiple);
+    auto lookRow = new QHBoxLayout;
+    right->addLayout(lookRow);
+    auto lookLabel = new QLabel(i18nc("@label:listbox", "Folder icon:"));
+    lookRow->addWidget(lookLabel);
+    m_look = new QComboBox;
+    fillLooks();
+    lookLabel->setBuddy(m_look);
+    lookRow->addWidget(m_look);
+    lookRow->addStretch();
     auto where = new QLabel(i18nc("@info", "Location: %1", location.toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash)));
     where->setTextFormat(Qt::PlainText);
     where->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -221,6 +348,13 @@ void CreateFoldersDialog::accept()
     settings().sync();
 
     const QStringList all = names();
+    const QString choice = m_look->currentData().toString();
+    Look look;
+    if (choice.startsWith(ColorPrefix)) {
+      look.color = choice.mid(ColorPrefix.size());
+    } else if (choice.startsWith(IconPrefix)) {
+      look.icon = choice.mid(IconPrefix.size());
+    }
     QDialog::accept(); // gets out of the way while the folders are made
     for (const QString &name : all) {
         if (isTaken(name)) {
@@ -228,6 +362,20 @@ void CreateFoldersDialog::accept()
         }
         const QUrl url = childOf(m_location, name);
         const QUrl top = childOf(m_location, partsOf(name).value(0));
+        // Every folder this name makes gets the chosen look, not those which
+        // were there already
+        QList<QUrl> decorate;
+        if (!look.color.isEmpty() || !look.icon.isEmpty()) {
+          const QStringList parts = partsOf(name);
+          for (int i = 1; i < parts.size(); ++i) {
+            const QString parent =
+                QStringList(parts.mid(0, i)).join(QLatin1Char('/'));
+            if (m_location.isLocalFile() && !isTaken(parent)) {
+              decorate << childOf(m_location, parent);
+            }
+          }
+          decorate << url;
+        }
         KIO::Job *job;
         if (name.contains(QLatin1Char('/'))) {
             job = KIO::mkpath(url, m_location);
@@ -237,23 +385,28 @@ void CreateFoldersDialog::accept()
             KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Mkdir, {}, url, job);
         }
         ++m_pending;
-        connect(job, &KJob::result, this, [this, top, url](KJob *job) {
-            if (job->error()) {
-                Q_EMIT errorMessage(job->errorString());
-            } else {
-                m_madeAll << url;
-                if (!m_made.contains(top)) {
-                    m_made << top;
-                }
-            }
-            if (--m_pending == 0) {
-                if (!m_made.isEmpty()) {
-                    OperationsLog::instance().addCreated(Operation::CreateFolders, m_madeAll);
-                    Q_EMIT created(m_made);
-                }
-                deleteLater();
-            }
-        });
+        connect(job, &KJob::result, this,
+                [this, top, url, decorate, look](KJob *job) {
+                  if (job->error()) {
+                    Q_EMIT errorMessage(job->errorString());
+                  } else {
+                    for (const QUrl &folder : decorate) {
+                      applyLook(folder, look);
+                    }
+                    m_madeAll << url;
+                    if (!m_made.contains(top)) {
+                      m_made << top;
+                    }
+                  }
+                  if (--m_pending == 0) {
+                    if (!m_made.isEmpty()) {
+                      OperationsLog::instance().addCreated(
+                          Operation::CreateFolders, m_madeAll);
+                      Q_EMIT created(m_made);
+                    }
+                    deleteLater();
+                  }
+                });
     }
     if (m_pending == 0) {
         deleteLater();

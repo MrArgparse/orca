@@ -347,6 +347,13 @@ void LabelsSettingsPage::applySettings()
 
 void LabelsSettingsPage::restoreDefaults()
 {
+  m_colors.styles = FolderLabels::defaultColors();
+  m_statuses.styles = FolderLabels::defaultStatuses();
+  m_tabColors.styles = FolderLabels::defaultTabColors();
+  fill(m_colors, 0);
+  fill(m_statuses, 0);
+  fill(m_tabColors, 0);
+  Q_EMIT changed();
 }
 
 #include "moc_labelssettingspage.cpp"

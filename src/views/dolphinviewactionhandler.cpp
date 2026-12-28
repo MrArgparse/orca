@@ -7,6 +7,8 @@
 
 #include "dolphinviewactionhandler.h"
 
+#include "dolphin_generalsettings.h"
+
 #include "kitemviews/kfileitemlisttostring.h"
 #include "kitemviews/kfileitemmodel.h"
 #include "selectionmode/actiontexthelper.h"
@@ -355,6 +357,29 @@ void DolphinViewActionHandler::createActions(SelectionMode::ActionTextHelper *ac
     for (QAction *action : visibleRolesGroupActions) {
         visibleRolesMenu->addAction(action);
     }
+
+    visibleRolesMenu->addSeparator();
+    QAction *columnsEverywhere =
+        m_actionCollection->addAction(QStringLiteral("columns_everywhere"));
+    columnsEverywhere->setText(
+        i18nc("@action:inmenu View", "Use These Fields in All Folders"));
+    connect(columnsEverywhere, &QAction::triggered, this,
+            [this] { m_currentView->useColumnsEverywhere(); });
+    QAction *defaultColumns =
+        m_actionCollection->addAction(QStringLiteral("columns_default"));
+    defaultColumns->setText(
+        i18nc("@action:inmenu View", "Use the Default Fields Here"));
+    connect(defaultColumns, &QAction::triggered, this,
+            [this] { m_currentView->useDefaultColumns(); });
+    visibleRolesMenu->addAction(columnsEverywhere);
+    visibleRolesMenu->addAction(defaultColumns);
+    // Only with one display style for all folders is there anything to choose
+    // here
+    connect(visibleRolesMenu->menu(), &QMenu::aboutToShow, this,
+            [this, columnsEverywhere, defaultColumns] {
+              columnsEverywhere->setVisible(GeneralSettings::globalViewProps());
+              defaultColumns->setVisible(GeneralSettings::globalViewProps());
+            });
 
     auto *groupingCategory = new KActionCategory(i18nc("@item:intable, Heading of a list of fields and grouping options", "Grouping"), m_actionCollection);
 

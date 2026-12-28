@@ -107,7 +107,21 @@ FolderPicturesDialog::FolderPicturesDialog(QWidget *parent)
     rest->setEnabled(settings.enabled);
     connect(m_enabled, &QCheckBox::toggled, rest, &QWidget::setEnabled);
 
-    auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    auto buttons =
+        new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel |
+                             QDialogButtonBox::RestoreDefaults);
+    // Only fills in the dialog: nothing changes before OK
+    connect(
+        buttons->button(QDialogButtonBox::RestoreDefaults),
+        &QPushButton::clicked, this, [this] {
+          const FolderPictures::Settings defaults;
+          m_enabled->setChecked(defaults.enabled);
+          m_names->clear();
+          m_names->addItems(FolderPictures::defaultNames());
+          m_names->setCurrentRow(0);
+          m_onShares->setChecked(defaults.onShares);
+          (defaults.pictureOnly ? m_pictureOnly : m_onFolder)->setChecked(true);
+        });
     connect(buttons, &QDialogButtonBox::accepted, this, &FolderPicturesDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

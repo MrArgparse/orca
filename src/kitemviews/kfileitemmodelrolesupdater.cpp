@@ -1527,85 +1527,90 @@ void KFileItemModelRolesUpdater::startDirectorySizeCounting(const KFileItem &ite
         resetSizeData(index);
     }
 
-    if (ContentDisplaySettings::directorySizeMode() == ContentDisplaySettings::EnumDirectorySizeMode::ContentCount || item.isSlow()) {
-        // fastpath no recursion necessary
-        auto data = m_model->data(index);
-        if (data.value("size") == -2) {
-            // means job already started
-            return;
-        }
-
-        auto url = item.url();
-        if (!item.localPath().isEmpty()) {
-            // optimization for desktop:/, trash:/
-            url = QUrl::fromLocalFile(item.localPath());
-        }
-
-        data.insert("size", -2); // invalid size, -1 means size unknown
-
-        setModelData(index, data);
-
-        // Use KIO flags to exclude dot entries at the source to simplify counting.
-        // ExcludeHidden is 0, so hidden entries are listed only when IncludeHidden is set.
-        KIO::ListJob::ListFlags flags = KIO::ListJob::ListFlag::ExcludeDotAndDotDot;
-        if (m_model->showHiddenFiles()) {
-            flags |= KIO::ListJob::ListFlag::IncludeHidden;
-        }
-
-        auto listJob = KIO::listDir(url, KIO::HideProgressInfo, flags);
-        // A job still counting when this updater goes away is deleted with it, which cancels it in
-        // the scheduler and frees its UI delegate. A job that gets to finish deletes itself and
-        // leaves the parent on its way out.
-        listJob->setParent(this);
-
-        // Define a local counter to accumulate results for THIS specific job instance.
-        // Using a shared pointer allows the lambda batches to share and update the same state.
-        auto totalCount = std::make_shared<int>(0);
-
-        QObject::connect(listJob,
-                         &KIO::ListJob::entries,
-                         this,
-                         [this, item, totalCount, model = QPointer<KFileItemModel>(m_model)](const KJob *job, const KIO::UDSEntryList &list) {
-                             Q_UNUSED(job)
-                             if (!model) {
-                                 return;
-                             }
-                             int index = m_model->index(item);
-                             if (index < 0) {
-                                 return;
-                             }
-
-                             // Accumulate entries for this batch into our job-specific counter
-                             if (!m_model->showDirectoriesOnly()) {
-                                 *totalCount += list.size();
-                             } else {
-                                 for (const KIO::UDSEntry &entry : list) {
-                                     if (entry.isDir()) {
-                                         (*totalCount)++;
-                                     }
-                                 }
-                             }
-
-                             const int entryCount = *totalCount;
-                             auto data = m_model->data(index);
-                             int origCount = data.value("count").toInt();
-
-                             SmallHash newData;
-                             QVariant expandable = data.value("isExpandable");
-                             if (expandable.isNull() || expandable.toBool() != (entryCount > 0)) {
-                                 // if expandable has changed
-                                 newData.insert("isExpandable", entryCount > 0);
-                             }
-
-                             if (origCount != entryCount) {
-                                 newData.insert("count", entryCount);
-                             }
-
-                             if (!newData.isEmpty()) {
-                                 setModelData(index, newData);
-                             }
-                         });
+    if (ContentDisplaySettings::directorySizeMode() ==
+        ContentDisplaySettings::EnumDirectorySizeMode::ContentCount) {
+      // fastpath no recursion necessary
+      auto data = m_model->data(index);
+      if (data.value("size") == -2) {
+        // means job already started
         return;
+      }
+
+      auto url = item.url();
+      if (!item.localPath().isEmpty()) {
+        // optimization for desktop:/, trash:/
+        url = QUrl::fromLocalFile(item.localPath());
+      }
+
+      data.insert("size", -2); // invalid size, -1 means size unknown
+
+      setModelData(index, data);
+
+      // Use KIO flags to exclude dot entries at the source to simplify
+      // counting. ExcludeHidden is 0, so hidden entries are listed only when
+      // IncludeHidden is set.
+      KIO::ListJob::ListFlags flags =
+          KIO::ListJob::ListFlag::ExcludeDotAndDotDot;
+      if (m_model->showHiddenFiles()) {
+        flags |= KIO::ListJob::ListFlag::IncludeHidden;
+      }
+
+      auto listJob = KIO::listDir(url, KIO::HideProgressInfo, flags);
+      // A job still counting when this updater goes away is deleted with it,
+      // which cancels it in the scheduler and frees its UI delegate. A job that
+      // gets to finish deletes itself and leaves the parent on its way out.
+      listJob->setParent(this);
+
+      // Define a local counter to accumulate results for THIS specific job
+      // instance. Using a shared pointer allows the lambda batches to share and
+      // update the same state.
+      auto totalCount = std::make_shared<int>(0);
+
+      QObject::connect(
+          listJob, &KIO::ListJob::entries, this,
+          [this, item, totalCount, model = QPointer<KFileItemModel>(m_model)](
+              const KJob *job, const KIO::UDSEntryList &list) {
+            Q_UNUSED(job)
+            if (!model) {
+              return;
+            }
+            int index = m_model->index(item);
+            if (index < 0) {
+              return;
+            }
+
+            // Accumulate entries for this batch into our job-specific counter
+            if (!m_model->showDirectoriesOnly()) {
+              *totalCount += list.size();
+            } else {
+              for (const KIO::UDSEntry &entry : list) {
+                if (entry.isDir()) {
+                  (*totalCount)++;
+                }
+              }
+            }
+
+            const int entryCount = *totalCount;
+            auto data = m_model->data(index);
+            int origCount = data.value("count").toInt();
+
+            SmallHash newData;
+            QVariant expandable = data.value("isExpandable");
+            if (expandable.isNull() ||
+                expandable.toBool() != (entryCount > 0)) {
+              // if expandable has changed
+              newData.insert("isExpandable", entryCount > 0);
+            }
+
+            if (origCount != entryCount) {
+              newData.insert("count", entryCount);
+            }
+
+            if (!newData.isEmpty()) {
+              setModelData(index, newData);
+            }
+          });
+      return;
     }
 
     // Tell m_directoryContentsCounter that we want to count the items

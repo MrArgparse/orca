@@ -186,7 +186,10 @@ ViewPropertiesDialog::ViewPropertiesDialog(DolphinView *dolphinView)
 
     layout->addRow(additionalInfoBox);
 
-    auto buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Apply, this);
+    auto buttonBox = new QDialogButtonBox(
+        QDialogButtonBox::Ok | QDialogButtonBox::Cancel |
+            QDialogButtonBox::Apply | QDialogButtonBox::RestoreDefaults,
+        this);
     connect(buttonBox, &QDialogButtonBox::accepted, this, &ViewPropertiesDialog::accept);
     connect(buttonBox, &QDialogButtonBox::rejected, this, &ViewPropertiesDialog::reject);
     layout->addWidget(buttonBox);
@@ -194,6 +197,42 @@ ViewPropertiesDialog::ViewPropertiesDialog(DolphinView *dolphinView)
     auto okButton = buttonBox->button(QDialogButtonBox::Ok);
     okButton->setShortcut(Qt::CTRL | Qt::Key_Return);
     okButton->setDefault(true);
+
+    // Orca's own starting view. Only fills in the dialog: nothing changes
+    // before OK or Apply
+    connect(buttonBox->button(QDialogButtonBox::RestoreDefaults),
+            &QPushButton::clicked, this, [this] {
+              m_viewMode->setCurrentIndex(
+                  m_viewMode->findData(DolphinView::IconsView));
+              m_sorting->setCurrentIndex(
+                  m_sorting->findData(QByteArray("text")));
+              m_sortOrder->setCurrentIndex(0);
+              const std::pair<QCheckBox *, bool> boxes[] = {
+                  {m_sortFoldersFirst, true},
+                  {m_sortHiddenLast, false},
+                  {m_previewsShown, true},
+                  {m_showInGroups, false},
+                  {m_showHiddenFiles, false}};
+              for (const auto &[box, checked] : boxes) {
+                if (box->isChecked() != checked) {
+                  box->click();
+                }
+              }
+              const bool details =
+                  m_viewMode->currentData().toInt() == DolphinView::DetailsView;
+              const QList<KFileItemModel::RoleInfo> rolesInfo =
+                  KFileItemModel::rolesInformation();
+              for (int i = 0;
+                   i < m_listWidget->count() && i < rolesInfo.count(); ++i) {
+                const QByteArray &role = rolesInfo.at(i).role;
+                const bool shown =
+                    role == "text" ||
+                    (details && (role == "size" || role == "modificationtime"));
+                m_listWidget->item(i)->setCheckState(shown ? Qt::Checked
+                                                           : Qt::Unchecked);
+              }
+              markAsDirty(true);
+            });
 
     auto applyButton = buttonBox->button(QDialogButtonBox::Apply);
     applyButton->setEnabled(false);

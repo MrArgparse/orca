@@ -38,6 +38,13 @@ const char CustomizedDetailsString[] = "CustomizedDetails";
 
 // Filename that is used for storing the properties
 const char ViewPropertiesFileName[] = ".directory";
+
+// The columns of folders which have their own, while one display style is used
+// for all
+KConfigGroup ownColumns() {
+  return KSharedConfig::openStateConfig(QStringLiteral("orca-filescolumnsrc"))
+      ->group(QStringLiteral("Columns"));
+}
 }
 
 ViewPropertySettings *ViewProperties::loadProperties(const QString &folderPath, bool *hasStoredProperties) const
@@ -405,6 +412,8 @@ ViewProperties::ViewProperties(const QUrl &url)
     }
 
     m_hasOwnDefaultStyle = m_ownDefaultStyle != OwnDefaultStyle::None;
+    m_columnsPerFolder =
+        settings->globalViewProps() && !url.isEmpty() && !m_hasOwnDefaultStyle;
 
     // loadProperties() answers with a settings object whether or not anything is written down, so it
     // says which of the two it is rather than the storage being read a second time.
@@ -627,90 +636,179 @@ bool ViewProperties::dynamicViewPassed() const
 
 void ViewProperties::setVisibleRoles(const QList<QByteArray> &roles)
 {
-    if (roles == visibleRoles()) {
-        return;
-    }
-
-    // See ViewProperties::visibleRoles() for the storage format
-    // of the additional information.
-
-    // Remove the old values stored for the current view-mode
-    const QStringList oldVisibleRoles = m_node->visibleRoles();
-    const QString prefix = viewModePrefix();
-    QStringList newVisibleRoles = oldVisibleRoles;
-    for (int i = newVisibleRoles.count() - 1; i >= 0; --i) {
-        if (newVisibleRoles[i].startsWith(prefix)) {
-            newVisibleRoles.removeAt(i);
-        }
-    }
-
-    // Add the updated values for the current view-mode
-    newVisibleRoles.reserve(roles.count());
+  if (m_columnsPerFolder) {
+    QStringList own;
     for (const QByteArray &role : roles) {
-        newVisibleRoles.append(prefix + role);
+      if (role != "text") {
+        own.append(QString::fromLatin1(role));
+      }
     }
-
-    if (oldVisibleRoles != newVisibleRoles) {
-        const bool markCustomizedDetails = (m_node->viewMode() == DolphinView::DetailsView) && !newVisibleRoles.contains(CustomizedDetailsString);
-        if (markCustomizedDetails) {
-            // The additional information of the details-view has been modified. Set a marker,
-            // so that it is allowed to also show no additional information without doing the
-            // fallback to show the size and date per default.
-            newVisibleRoles.append(CustomizedDetailsString);
-        }
-
-        m_node->setVisibleRoles(newVisibleRoles);
-        update();
+    QList<QByteArray> wanted{"text"};
+    for (const QString &role : std::as_const(own)) {
+      wanted.append(role.toLatin1());
     }
+    KConfigGroup group = ownColumns();
+    if (wanted == storedVisibleRoles()) {
+      group.deleteEntry(ownColumnsKey());
+      group.deleteEntry(ownColumnsKey() + QLatin1String("Widths"));
+    } else {
+      group.writeEntry(ownColumnsKey(), own);
+    }
+    group.sync();
+    return;
+  }
+  storeVisibleRoles(roles);
 }
 
-QList<QByteArray> ViewProperties::visibleRoles() const
-{
-    // The shown additional information is stored for each view-mode separately as
-    // string with the view-mode as prefix. Example:
-    //
-    // AdditionalInfo=Details_size,Details_date,Details_owner,Icons_size
-    //
-    // To get the representation as QList<QByteArray>, the current
-    // view-mode must be checked and the values of this mode added to the list.
-    //
-    // For the details-view a special case must be respected: Per default the size
-    // and date should be shown without creating a .directory file. Only if
-    // the user explicitly has modified the properties of the details view (marked
-    // by "CustomizedDetails"), also a details-view with no additional information
-    // is accepted.
+void ViewProperties::storeVisibleRoles(const QList<QByteArray> &roles) {
+  if (roles == storedVisibleRoles()) {
+    return;
+  }
 
+  // See ViewProperties::visibleRoles() for the storage format
+  // of the additional information.
+
+  // Remove the old values stored for the current view-mode
+  const QStringList oldVisibleRoles = m_node->visibleRoles();
+  const QString prefix = viewModePrefix();
+  QStringList newVisibleRoles = oldVisibleRoles;
+  for (int i = newVisibleRoles.count() - 1; i >= 0; --i) {
+    if (newVisibleRoles[i].startsWith(prefix)) {
+      newVisibleRoles.removeAt(i);
+    }
+  }
+
+  // Add the updated values for the current view-mode
+  newVisibleRoles.reserve(roles.count());
+  for (const QByteArray &role : roles) {
+    newVisibleRoles.append(prefix + role);
+  }
+
+  if (oldVisibleRoles != newVisibleRoles) {
+    const bool markCustomizedDetails =
+        (m_node->viewMode() == DolphinView::DetailsView) &&
+        !newVisibleRoles.contains(CustomizedDetailsString);
+    if (markCustomizedDetails) {
+      // The additional information of the details-view has been modified. Set a
+      // marker, so that it is allowed to also show no additional information
+      // without doing the fallback to show the size and date per default.
+      newVisibleRoles.append(CustomizedDetailsString);
+    }
+
+    m_node->setVisibleRoles(newVisibleRoles);
+    update();
+  }
+}
+
+QList<QByteArray> ViewProperties::visibleRoles() const {
+  if (hasOwnColumns()) {
     QList<QByteArray> roles{"text"};
-
-    // Iterate through all stored keys and append all roles that match to
-    // the current view mode.
-    const QString prefix = viewModePrefix();
-    const int prefixLength = prefix.length();
-
-    const QStringList visibleRoles = m_node->visibleRoles();
-    for (const QString &visibleRole : visibleRoles) {
-        if (visibleRole.startsWith(prefix)) {
-            const QByteArray role = visibleRole.right(visibleRole.length() - prefixLength).toLatin1();
-            if (role != "text") {
-                roles.append(role);
-            }
-        }
+    const QStringList own =
+        ownColumns().readEntry(ownColumnsKey(), QStringList());
+    for (const QString &role : own) {
+      roles.append(role.toLatin1());
     }
-
-    // For the details view the size and date should be shown per default
-    // until the additional information has been explicitly changed by the user
-    const bool useDefaultValues = roles.count() == 1 // "text"
-        && (m_node->viewMode() == DolphinView::DetailsView) && !visibleRoles.contains(CustomizedDetailsString);
-    if (useDefaultValues) {
-        roles.append("size");
-        roles.append("modificationtime");
-    }
-
     return roles;
+  }
+  return storedVisibleRoles();
+}
+
+QList<QByteArray> ViewProperties::storedVisibleRoles() const {
+  // The shown additional information is stored for each view-mode separately as
+  // string with the view-mode as prefix. Example:
+  //
+  // AdditionalInfo=Details_size,Details_date,Details_owner,Icons_size
+  //
+  // To get the representation as QList<QByteArray>, the current
+  // view-mode must be checked and the values of this mode added to the list.
+  //
+  // For the details-view a special case must be respected: Per default the size
+  // and date should be shown without creating a .directory file. Only if
+  // the user explicitly has modified the properties of the details view (marked
+  // by "CustomizedDetails"), also a details-view with no additional information
+  // is accepted.
+
+  QList<QByteArray> roles{"text"};
+
+  // Iterate through all stored keys and append all roles that match to
+  // the current view mode.
+  const QString prefix = viewModePrefix();
+  const int prefixLength = prefix.length();
+
+  const QStringList visibleRoles = m_node->visibleRoles();
+  for (const QString &visibleRole : visibleRoles) {
+    if (visibleRole.startsWith(prefix)) {
+      const QByteArray role =
+          visibleRole.right(visibleRole.length() - prefixLength).toLatin1();
+      if (role != "text") {
+        roles.append(role);
+      }
+    }
+  }
+
+  // For the details view the size and date should be shown per default
+  // until the additional information has been explicitly changed by the user
+  const bool useDefaultValues =
+      roles.count() == 1 // "text"
+      && (m_node->viewMode() == DolphinView::DetailsView) &&
+      !visibleRoles.contains(CustomizedDetailsString);
+  if (useDefaultValues) {
+    roles.append("size");
+    roles.append("modificationtime");
+  }
+
+  return roles;
+}
+
+bool ViewProperties::columnsArePerFolder() const { return m_columnsPerFolder; }
+
+bool ViewProperties::hasOwnColumns() const {
+  return m_columnsPerFolder && ownColumns().hasKey(ownColumnsKey());
+}
+
+QString ViewProperties::ownColumnsKey() const {
+  return viewModePrefix() +
+         QString::fromLatin1(
+             QCryptographicHash::hash(
+                 m_url.adjusted(QUrl::StripTrailingSlash).toEncoded(),
+                 QCryptographicHash::Sha1)
+                 .toHex());
+}
+
+void ViewProperties::useDefaultColumns() {
+  KConfigGroup group = ownColumns();
+  group.deleteEntry(ownColumnsKey());
+  group.deleteEntry(ownColumnsKey() + QLatin1String("Widths"));
+  group.sync();
+}
+
+void ViewProperties::useColumnsEverywhere() {
+  const QList<QByteArray> roles = visibleRoles();
+  const QList<int> widths = headerColumnWidths();
+  storeVisibleRoles(roles);
+  if (m_node->headerColumnWidths() != widths) {
+    m_node->setHeaderColumnWidths(widths);
+    update();
+  }
+  // Folders which had columns of their own for this view mode follow as well
+  KConfigGroup group = ownColumns();
+  const QStringList keys = group.keyList();
+  for (const QString &key : keys) {
+    if (key.startsWith(viewModePrefix())) {
+      group.deleteEntry(key);
+    }
+  }
+  group.sync();
 }
 
 void ViewProperties::setHeaderColumnWidths(const QList<int> &widths)
 {
+  if (hasOwnColumns()) {
+    KConfigGroup group = ownColumns();
+    group.writeEntry(ownColumnsKey() + QLatin1String("Widths"), widths);
+    group.sync();
+    return;
+  }
     if (m_node->headerColumnWidths() != widths) {
         m_node->setHeaderColumnWidths(widths);
         update();
@@ -719,6 +817,10 @@ void ViewProperties::setHeaderColumnWidths(const QList<int> &widths)
 
 QList<int> ViewProperties::headerColumnWidths() const
 {
+  if (hasOwnColumns()) {
+    return ownColumns().readEntry(ownColumnsKey() + QLatin1String("Widths"),
+                                  QList<int>());
+  }
     return m_node->headerColumnWidths();
 }
 

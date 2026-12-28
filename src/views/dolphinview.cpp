@@ -702,6 +702,19 @@ bool DolphinView::sortHiddenLast() const
     return m_model->sortHiddenLast();
 }
 
+void DolphinView::useColumnsEverywhere() {
+  ViewProperties props(viewPropertiesUrl());
+  props.useColumnsEverywhere();
+}
+
+void DolphinView::useDefaultColumns() {
+  {
+    ViewProperties props(viewPropertiesUrl());
+    props.useDefaultColumns();
+  }
+  applyViewProperties();
+}
+
 void DolphinView::setVisibleRoles(const QList<QByteArray> &roles)
 {
     const QList<QByteArray> &previousRoles = roles;
@@ -1609,56 +1622,71 @@ void DolphinView::slotHeaderContextMenuRequested(const QPointF &pos)
     customWidthsAction->setChecked(!autoColumnWidths);
     customWidthsAction->setActionGroup(widthsGroup);
 
+    QAction *columnsEverywhereAction = nullptr;
+    QAction *defaultColumnsAction = nullptr;
+    if (props.columnsArePerFolder()) {
+      rawMenu->addSeparator();
+      columnsEverywhereAction = rawMenu->addAction(
+          i18nc("@action:inmenu", "Use These Columns in All Folders"));
+      defaultColumnsAction = rawMenu->addAction(
+          i18nc("@action:inmenu", "Use the Default Columns Here"));
+      defaultColumnsAction->setEnabled(props.hasOwnColumns());
+    }
+
     // Heard as they are chosen: the menu stays open while boxes are ticked
     KeepMenuOpen::mark(rawMenu);
     connect(rawMenu, &QMenu::triggered, this, [&](QAction *action) {
         KItemListHeader *header = view->header();
 
-        if (action == autoAdjustWidthsAction) {
-            // Clear the column-widths from the viewproperties and turn on
-            // the automatic resizing of the columns
-            props.setHeaderColumnWidths(QList<int>());
-            header->setAutomaticColumnResizing(true);
+        if (action == columnsEverywhereAction) {
+          useColumnsEverywhere();
+        } else if (action == defaultColumnsAction) {
+          useDefaultColumns();
+        } else if (action == autoAdjustWidthsAction) {
+          // Clear the column-widths from the viewproperties and turn on
+          // the automatic resizing of the columns
+          props.setHeaderColumnWidths(QList<int>());
+          header->setAutomaticColumnResizing(true);
         } else if (action == customWidthsAction) {
-            // Apply the current column-widths as custom column-widths and turn
-            // off the automatic resizing of the columns
-            QList<int> columnWidths;
+          // Apply the current column-widths as custom column-widths and turn
+          // off the automatic resizing of the columns
+          QList<int> columnWidths;
+          const auto visibleRoles = view->visibleRoles();
+          columnWidths.reserve(visibleRoles.count());
+          for (const QByteArray &role : visibleRoles) {
+            columnWidths.append(header->columnWidth(role));
+          }
+          props.setHeaderColumnWidths(columnWidths);
+          header->setAutomaticColumnResizing(false);
+        } else if (action == toggleSidePaddingAction) {
+          if (toggleSidePaddingAction->isChecked()) {
+            header->setSidePadding(20, 20);
+          } else {
+            header->setSidePadding(0, 0);
+          }
+        } else {
+          // Show or hide the selected role
+          const QByteArray selectedRole = action->data().toByteArray();
+
+          QList<QByteArray> visibleRoles = view->visibleRoles();
+          if (action->isChecked()) {
+            visibleRoles.append(selectedRole);
+          } else {
+            visibleRoles.removeOne(selectedRole);
+          }
+
+          view->setVisibleRoles(visibleRoles);
+          props.setVisibleRoles(visibleRoles);
+
+          QList<int> columnWidths;
+          if (!header->automaticColumnResizing()) {
             const auto visibleRoles = view->visibleRoles();
             columnWidths.reserve(visibleRoles.count());
             for (const QByteArray &role : visibleRoles) {
-                columnWidths.append(header->columnWidth(role));
+              columnWidths.append(header->columnWidth(role));
             }
-            props.setHeaderColumnWidths(columnWidths);
-            header->setAutomaticColumnResizing(false);
-        } else if (action == toggleSidePaddingAction) {
-            if (toggleSidePaddingAction->isChecked()) {
-                header->setSidePadding(20, 20);
-            } else {
-                header->setSidePadding(0, 0);
-            }
-        } else {
-            // Show or hide the selected role
-            const QByteArray selectedRole = action->data().toByteArray();
-
-            QList<QByteArray> visibleRoles = view->visibleRoles();
-            if (action->isChecked()) {
-                visibleRoles.append(selectedRole);
-            } else {
-                visibleRoles.removeOne(selectedRole);
-            }
-
-            view->setVisibleRoles(visibleRoles);
-            props.setVisibleRoles(visibleRoles);
-
-            QList<int> columnWidths;
-            if (!header->automaticColumnResizing()) {
-                const auto visibleRoles = view->visibleRoles();
-                columnWidths.reserve(visibleRoles.count());
-                for (const QByteArray &role : visibleRoles) {
-                    columnWidths.append(header->columnWidth(role));
-                }
-            }
-            props.setHeaderColumnWidths(columnWidths);
+          }
+          props.setHeaderColumnWidths(columnWidths);
         }
     });
     rawMenu->exec(pos.toPoint());

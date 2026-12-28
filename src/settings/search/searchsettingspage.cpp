@@ -456,8 +456,12 @@ void SearchSettingsPage::openDialog(QWidget *parent)
     auto layout = new QVBoxLayout(dialog);
     auto page = new SearchSettingsPage(dialog);
     layout->addWidget(page);
-    auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel);
+    auto buttons = new QDialogButtonBox(
+        QDialogButtonBox::Ok | QDialogButtonBox::Apply |
+        QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults);
     layout->addWidget(buttons);
+    connect(buttons->button(QDialogButtonBox::RestoreDefaults),
+            &QPushButton::clicked, page, &SearchSettingsPage::restoreDefaults);
     connect(buttons->button(QDialogButtonBox::Ok), &QPushButton::clicked, dialog, [page, dialog] {
         page->applySettings();
         dialog->accept();
