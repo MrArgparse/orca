@@ -5,6 +5,7 @@
  */
 
 #include "dolphinstatusbar.h"
+#include "keepmenuopen.h"
 
 #include "dolphin_generalsettings.h"
 #include "statusbarspaceinfo.h"
@@ -351,13 +352,15 @@ void DolphinStatusBar::contextMenuEvent(QContextMenuEvent *event)
     showZoomSliderAction->setCheckable(true);
     showZoomSliderAction->setChecked(GeneralSettings::showZoomSlider());
 
-    const QAction *action = menu.exec(event->reason() == QContextMenuEvent::Reason::Mouse ? QCursor::pos() : mapToGlobal(QPoint(width() / 2, height() / 2)));
-    if (action == showZoomSliderAction) {
-        const bool visible = showZoomSliderAction->isChecked();
+    // Heard as it is chosen: the menu stays open when the box is ticked
+    KeepMenuOpen::mark(&menu);
+    connect(showZoomSliderAction, &QAction::triggered, this, [this](bool visible) {
         GeneralSettings::setShowZoomSlider(visible);
         m_zoomSlider->setVisible(visible);
         m_zoomLabel->setVisible(visible);
-    }
+        updateContentsMargins();
+    });
+    menu.exec(event->reason() == QContextMenuEvent::Reason::Mouse ? QCursor::pos() : mapToGlobal(QPoint(width() / 2, height() / 2)));
     updateContentsMargins();
 }
 

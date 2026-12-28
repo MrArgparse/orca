@@ -5,6 +5,7 @@
  */
 
 #include "informationpanel.h"
+#include "keepmenuopen.h"
 
 #include "informationpanelcontent.h"
 
@@ -184,35 +185,33 @@ void InformationPanel::showContextMenu(const QPoint &pos)
         popup.addAction(action);
     }
 
-    // Open the popup and adjust the settings for the
-    // selected action.
-    QAction *action = popup.exec(pos);
-    if (!action) {
-        return;
-    }
+    // Adjust the settings as entries are chosen: the menu stays open while boxes are ticked
+    KeepMenuOpen::mark(&popup);
+    connect(&popup, &QMenu::triggered, this, [&](QAction *action) {
+        const bool isChecked = action->isChecked();
+        if (action == previewAction) {
+            InformationPanelSettings::setPreviewsShown(isChecked);
+            m_content->refreshPreview();
+        } else if (action == previewAutoPlayAction) {
+            InformationPanelSettings::setPreviewsAutoPlay(isChecked);
+            m_content->setPreviewAutoPlay(isChecked);
+        } else if (action == showHoveredAction) {
+            InformationPanelSettings::setShowHovered(isChecked);
+            if (!isChecked) {
+                m_hoveredItem = KFileItem();
+                showItemInfo();
+            }
+        } else if (action == configureAction) {
+            m_inConfigurationMode = true;
+            m_content->configureShownProperties();
+        } else if (action == dateformatAction) {
+            int dateFormat = static_cast<int>(isChecked ? Baloo::DateFormats::ShortFormat : Baloo::DateFormats::LongFormat);
 
-    const bool isChecked = action->isChecked();
-    if (action == previewAction) {
-        InformationPanelSettings::setPreviewsShown(isChecked);
-        m_content->refreshPreview();
-    } else if (action == previewAutoPlayAction) {
-        InformationPanelSettings::setPreviewsAutoPlay(isChecked);
-        m_content->setPreviewAutoPlay(isChecked);
-    } else if (action == showHoveredAction) {
-        InformationPanelSettings::setShowHovered(isChecked);
-        if (!isChecked) {
-            m_hoveredItem = KFileItem();
-            showItemInfo();
+            InformationPanelSettings::setDateFormat(dateFormat);
+            m_content->refreshMetaData();
         }
-    } else if (action == configureAction) {
-        m_inConfigurationMode = true;
-        m_content->configureShownProperties();
-    } else if (action == dateformatAction) {
-        int dateFormat = static_cast<int>(isChecked ? Baloo::DateFormats::ShortFormat : Baloo::DateFormats::LongFormat);
-
-        InformationPanelSettings::setDateFormat(dateFormat);
-        m_content->refreshMetaData();
-    }
+    });
+    popup.exec(pos);
 }
 
 void InformationPanel::showItemInfo()

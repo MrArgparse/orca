@@ -6,6 +6,7 @@
  */
 
 #include "dolphinview.h"
+#include "keepmenuopen.h"
 
 #include "renaming/batchrenamedialog.h"
 
@@ -1608,8 +1609,9 @@ void DolphinView::slotHeaderContextMenuRequested(const QPointF &pos)
     customWidthsAction->setChecked(!autoColumnWidths);
     customWidthsAction->setActionGroup(widthsGroup);
 
-    QAction *action = rawMenu->exec(pos.toPoint());
-    if (menu && action) {
+    // Heard as they are chosen: the menu stays open while boxes are ticked
+    KeepMenuOpen::mark(rawMenu);
+    connect(rawMenu, &QMenu::triggered, this, [&](QAction *action) {
         KItemListHeader *header = view->header();
 
         if (action == autoAdjustWidthsAction) {
@@ -1658,7 +1660,8 @@ void DolphinView::slotHeaderContextMenuRequested(const QPointF &pos)
             }
             props.setHeaderColumnWidths(columnWidths);
         }
-    }
+    });
+    rawMenu->exec(pos.toPoint());
 
     delete menu;
 }

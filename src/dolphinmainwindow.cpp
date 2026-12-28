@@ -7,6 +7,7 @@
  */
 
 #include "dolphinmainwindow.h"
+#include "keepmenuopen.h"
 
 #include "customactions/customactions.h"
 #include "layouts/layouts.h"
@@ -887,6 +888,18 @@ bool DolphinMainWindow::event(QEvent *event)
         const QKeyEvent *keyEvent = static_cast<QKeyEvent *>(event);
         if (keyEvent->key() == Qt::Key_Space && m_activeViewContainer->view()->handleSpaceAsNormalKey()) {
             event->accept();
+            return true;
+        }
+    }
+
+    // Locked panels keep their size: the lines between them and the view do not take the mouse
+    if (GeneralSettings::lockPanels()
+        && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick || event->type() == QEvent::HoverMove)) {
+        const QPoint at = event->type() == QEvent::HoverMove ? static_cast<QHoverEvent *>(event)->position().toPoint()
+                                                             : static_cast<QMouseEvent *>(event)->position().toPoint();
+        // A line is bare window, or the wider grip Qt lays over a thin one
+        const QWidget *there = childAt(at);
+        if (!there || there->objectName() == QLatin1String("qt_qmainwindow_extended_splitter")) {
             return true;
         }
     }
@@ -2132,6 +2145,7 @@ void DolphinMainWindow::openContextMenu(const QPoint &pos, const KFileItem &item
 QMenu *DolphinMainWindow::createPopupMenu()
 {
     QMenu *menu = KXmlGuiWindow::createPopupMenu();
+    KeepMenuOpen::mark(menu);
 
     menu->addSeparator();
     menu->addAction(actionCollection()->action(QStringLiteral("lock_panels")));

@@ -6,6 +6,7 @@
  */
 
 #include "treeviewcontextmenu.h"
+#include "keepmenuopen.h"
 
 #include "folderspanel.h"
 #include "global.h"
@@ -141,6 +142,7 @@ void TreeViewContextMenu::open(const QPoint &pos)
         }
     }
 
+    KeepMenuOpen::mark(popup);
     QPointer<QMenu> popupPtr = popup;
     popup->exec(pos);
     if (popupPtr.data()) {

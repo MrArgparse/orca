@@ -5,6 +5,7 @@
  */
 
 #include "dolphincontextmenu.h"
+#include "keepmenuopen.h"
 
 #include "customactions/customactions.h"
 
@@ -64,6 +65,7 @@ DolphinContextMenu::DolphinContextMenu(DolphinMainWindow *parent,
     , m_removeAction(nullptr)
     , m_fileItemActions(fileItemActions)
 {
+    KeepMenuOpen::mark(this);
     QApplication::instance()->installEventFilter(this);
 
     addAllActions();
@@ -788,8 +790,11 @@ void DolphinContextMenu::addMultipleTagActions() {
     action->setData(tag);
     action->setCheckable(true);
     action->setChecked(have == total);
-    QObject::connect(action, &QAction::triggered, menu,
-                     [apply, tag](bool checked) { apply(tag, checked); });
+    QObject::connect(action, &QAction::triggered, menu, [apply, tag, action](bool checked) {
+        apply(tag, checked);
+        // All or none of the items have it now, so a count no longer holds
+        action->setText(QString(tag).replace(QLatin1Char('&'), QLatin1String("&&")));
+    });
     menu->insertAction(before, action);
   };
   for (auto it = counts->cbegin(); it != counts->cend(); ++it) {
