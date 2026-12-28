@@ -72,23 +72,31 @@ void Admin::guideUserTowardsInstallingAdminWorker()
 
 void Admin::guideUserTowardsUsingAdminWorker()
 {
-    KuitSetup *kuitSetup = &Kuit::setupForDomain("dolphin");
-    kuitSetup->setTagPattern(QStringLiteral("numberedlist"), QStringList{}, Kuit::RichText, ki18nc("tag-format-pattern <numberedlist> rich", "<ol>%1</ol>"));
-    kuitSetup->setTagPattern(QStringLiteral("numbereditem"), QStringList{}, Kuit::RichText, ki18nc("tag-format-pattern <numbereditem> rich", "<li>%1</li>"));
+  KuitSetup *kuitSetup = &Kuit::setupForDomain("orca");
+  kuitSetup->setTagPattern(
+      QStringLiteral("numberedlist"), QStringList{}, Kuit::RichText,
+      ki18nc("tag-format-pattern <numberedlist> rich", "<ol>%1</ol>"));
+  kuitSetup->setTagPattern(
+      QStringLiteral("numbereditem"), QStringList{}, Kuit::RichText,
+      ki18nc("tag-format-pattern <numbereditem> rich", "<li>%1</li>"));
 
-    KMessageBox::information(
-        nullptr,
-        xi18nc("@info",
-               "<para>Make use of your administrator rights in Orca:<numberedlist>"
-               "<numbereditem>Navigate to the file or folder you want to change.</numbereditem>"
-               "<numbereditem>Activate the \"%1\" action either under <interface>Open Menu|More|View</interface> or <interface>Menu Bar|View</interface>.<nl/>"
-               "Default shortcut: <shortcut>%2</shortcut></numbereditem>"
-               "<numbereditem>After authorization you can manage files as an administrator.</numbereditem></numberedlist></para>",
-               actionName(),
-               actionDefaultShortcut().toString(QKeySequence::NativeText)),
-        i18nc("@title:window", "How to Administrate"),
-        "",
-        KMessageBox::WindowModal);
+  KMessageBox::information(
+      nullptr,
+      xi18nc(
+          "@info",
+          "<para>Make use of your administrator rights in Orca:<numberedlist>"
+          "<numbereditem>Navigate to the file or folder you want to "
+          "change.</numbereditem>"
+          "<numbereditem>Activate the \"%1\" action either under "
+          "<interface>Open Menu|More|View</interface> or <interface>Menu "
+          "Bar|View</interface>.<nl/>"
+          "Default shortcut: <shortcut>%2</shortcut></numbereditem>"
+          "<numbereditem>After authorization you can manage files as an "
+          "administrator.</numbereditem></numberedlist></para>",
+          actionName(),
+          actionDefaultShortcut().toString(QKeySequence::NativeText)),
+      i18nc("@title:window", "How to Administrate"), "",
+      KMessageBox::WindowModal);
 }
 
 QString Admin::warningMessage()

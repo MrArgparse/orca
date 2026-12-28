@@ -827,7 +827,7 @@ void ViewTabs::build(int side)
     if (plus->icon().isNull()) {
         plus->setText(QStringLiteral("+"));
     }
-    plus->setToolTip(QStringLiteral("Open a new tab"));
+    plus->setToolTip(i18nc("@info:tooltip", "Open a new tab"));
     plus->setAutoRaise(true);
     s.plus = plus;
     connect(plus, &QToolButton::clicked, this, [this, side] {
@@ -844,9 +844,10 @@ void ViewTabs::build(int side)
         layout->setSpacing(0);
 
         if (m_host.panelHeaders()) {
-            auto header = new TabsHeader(QStringLiteral("Tabs"), panel);
-            header->setContentsMargins(6, 0, 0, 0);
-            s.header = header;
+          auto header = new TabsHeader(
+              i18nc("@title of the list of tabs", "Tabs"), panel);
+          header->setContentsMargins(6, 0, 0, 0);
+          s.header = header;
         }
 
         if (m_host.searchBox()) {
@@ -1063,7 +1064,9 @@ void ViewTabs::draw(int side)
     auto tipFor = [](const Tab &tab) {
         const QString path =
             Search::isSupportedSearchScheme(tab.url.scheme()) ? Search::DolphinQuery(tab.url, QUrl{}).title() : tab.url.toDisplayString(QUrl::PreferLocalFile);
-        return tab.locked ? path + QStringLiteral(" (locked)") : path;
+        return tab.locked
+                   ? i18nc("@info:tooltip %1 is a folder", "%1 (locked)", path)
+                   : path;
     };
 
     if (s.list) {
@@ -1722,24 +1725,47 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
         action->setEnabled(enabled);
         return action;
     };
-    auto label = [many](const char *one, const char *several) {
-        return QString::fromLatin1(many ? several : one);
+    auto label = [many](const QString &one, const QString &several) {
+      return many ? several : one;
     };
 
-    QAction *newTab = add(&menu, "tab-new", QStringLiteral("New Tab"));
-    QAction *detachTab = add(&menu, "tab-detach", label("Detach Tab", "Detach Tabs"), several);
-    QAction *duplicateIt = add(&menu, "tab-duplicate", label("Duplicate Tab", "Duplicate Tabs"));
-    QAction *copyOver = add(&menu, "view-split-left-right", QStringLiteral("Duplicate to Other Panel"));
-    QAction *pin = add(&menu, "window-pin", allPinned ? label("Unpin Tab", "Unpin Tabs") : label("Pin Tab", "Pin Tabs"));
-    QAction *undo = add(&menu, "edit-undo", QStringLiteral("Undo Close Tab"), !s.closed.isEmpty());
+    QAction *newTab = add(&menu, "tab-new", i18nc("@action:inmenu", "New Tab"));
+    QAction *detachTab = add(&menu, "tab-detach",
+                             label(i18nc("@action:inmenu", "Detach Tab"),
+                                   i18nc("@action:inmenu", "Detach Tabs")),
+                             several);
+    QAction *duplicateIt =
+        add(&menu, "tab-duplicate",
+            label(i18nc("@action:inmenu", "Duplicate Tab"),
+                  i18nc("@action:inmenu", "Duplicate Tabs")));
+    QAction *copyOver =
+        add(&menu, "view-split-left-right",
+            i18nc("@action:inmenu", "Duplicate to Other Panel"));
+    QAction *pin = add(&menu, "window-pin",
+                       allPinned ? label(i18nc("@action:inmenu", "Unpin Tab"),
+                                         i18nc("@action:inmenu", "Unpin Tabs"))
+                                 : label(i18nc("@action:inmenu", "Pin Tab"),
+                                         i18nc("@action:inmenu", "Pin Tabs")));
+    QAction *undo =
+        add(&menu, "edit-undo", i18nc("@action:inmenu", "Undo Close Tab"),
+            !s.closed.isEmpty());
     menu.addSeparator();
-    QAction *rename = add(&menu, "edit-rename", QStringLiteral("Rename Tab"), !many);
-    QAction *lock = add(&menu, "object-locked", allLocked ? label("Unlock Tab", "Unlock Tabs") : label("Lock Tab", "Lock Tabs"));
-    QMenu *colorMenu = menu.addMenu(QIcon::fromTheme(QStringLiteral("color-management")), QStringLiteral("Tab Color"));
+    QAction *rename =
+        add(&menu, "edit-rename", i18nc("@action:inmenu", "Rename Tab"), !many);
+    QAction *lock =
+        add(&menu, "object-locked",
+            allLocked ? label(i18nc("@action:inmenu", "Unlock Tab"),
+                              i18nc("@action:inmenu", "Unlock Tabs"))
+                      : label(i18nc("@action:inmenu", "Lock Tab"),
+                              i18nc("@action:inmenu", "Lock Tabs")));
+    QMenu *colorMenu =
+        menu.addMenu(QIcon::fromTheme(QStringLiteral("color-management")),
+                     i18nc("@title:menu", "Tab Color"));
     QList<QAction *> colors;
     const FolderLabels *labels = FolderLabels::instance();
     QList<FolderLabels::Style> choices = labels->tabColorStyles();
-    choices.prepend({QString(), QStringLiteral("None"), QString()});
+    choices.prepend(
+        {QString(), i18nc("@item:inmenu no tab color", "None"), QString()});
     for (const FolderLabels::Style &choice : std::as_const(choices)) {
         QAction *action = colorMenu->addAction(QString(choice.name).replace(QLatin1Char('&'), QLatin1String("&&")));
         action->setData(choice.id);
@@ -1753,19 +1779,36 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
         }
         colors << action;
     }
-    QAction *move = add(&menu, "exchange-positions", QStringLiteral("Move to Other Panel"), several);
+    QAction *move =
+        add(&menu, "exchange-positions",
+            i18nc("@action:inmenu", "Move to Other Panel"), several);
     QList<QAction *> sorts;
     if (many) {
-        QMenu *sortMenu = menu.addMenu(QIcon::fromTheme(QStringLiteral("view-sort")), QStringLiteral("Sort Tabs"));
-        for (const char *key : {"By Title", "By File Path", "By Access Time", "By Color"}) {
-            sorts << sortMenu->addAction(QString::fromLatin1(key));
-        }
+      QMenu *sortMenu =
+          menu.addMenu(QIcon::fromTheme(QStringLiteral("view-sort")),
+                       i18nc("@title:menu", "Sort Tabs"));
+      for (const QString &key :
+           {i18nc("@action:inmenu sort tabs", "By Title"),
+            i18nc("@action:inmenu sort tabs", "By File Path"),
+            i18nc("@action:inmenu sort tabs", "By Access Time"),
+            i18nc("@action:inmenu sort tabs", "By Color")}) {
+        sorts << sortMenu->addAction(key);
+      }
     }
     menu.addSeparator();
-    QAction *closeOthers = add(&menu, "tab-close-other", QStringLiteral("Close Other Tabs"), !others.isEmpty());
-    QAction *closeBefore = add(&menu, "go-previous", QStringLiteral("Close Tabs Before"), !before.isEmpty());
-    QAction *closeAfter = add(&menu, "go-next", QStringLiteral("Close Tabs After"), !after.isEmpty());
-    QAction *closeIt = add(&menu, "tab-close", label("Close Tab", "Close Tabs"), canClose(side) && unpinned > 0);
+    QAction *closeOthers =
+        add(&menu, "tab-close-other",
+            i18nc("@action:inmenu", "Close Other Tabs"), !others.isEmpty());
+    QAction *closeBefore =
+        add(&menu, "go-previous", i18nc("@action:inmenu", "Close Tabs Before"),
+            !before.isEmpty());
+    QAction *closeAfter =
+        add(&menu, "go-next", i18nc("@action:inmenu", "Close Tabs After"),
+            !after.isEmpty());
+    QAction *closeIt = add(&menu, "tab-close",
+                           label(i18nc("@action:inmenu", "Close Tab"),
+                                 i18nc("@action:inmenu", "Close Tabs")),
+                           canClose(side) && unpinned > 0);
 
     QAction *chosen = menu.exec(globalPos);
     if (!chosen || !s.host) {
@@ -1802,12 +1845,10 @@ void ViewTabs::showMenu(int side, int index, const QPoint &globalPos)
         }
     } else if (chosen == rename) {
         bool ok = false;
-        const QString name = QInputDialog::getText(s.host->window(),
-                                                   QStringLiteral("Rename Tab"),
-                                                   QStringLiteral("New name (leave empty to reset):"),
-                                                   QLineEdit::Normal,
-                                                   title(first),
-                                                   &ok);
+        const QString name = QInputDialog::getText(
+            s.host->window(), i18nc("@title:window", "Rename Tab"),
+            i18nc("@label:textbox", "New name (leave empty to reset):"),
+            QLineEdit::Normal, title(first), &ok);
         const int at = indexOfId(side, first.id);
         if (ok && at >= 0) {
             s.tabs[at].name = name.trimmed();

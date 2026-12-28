@@ -89,7 +89,7 @@ private:
 };
 #endif
 
-constexpr auto dolphinTranslationDomain{"dolphin"};
+constexpr auto dolphinTranslationDomain{"orca"};
 
 /** Copies a file, or a folder and what is in it, unless there is one already. */
 static void copyMissing(const QString &from, const QString &to)
@@ -129,21 +129,21 @@ static void offerDolphinSettings()
         return QFileInfo::exists(file.first);
     });
 
-    if (any
-        && QMessageBox::question(nullptr,
-                                 QStringLiteral("Orca"),
-                                 QStringLiteral("Copy your Dolphin settings to Orca?\n\n"
-                                                "This includes view settings, tabs and folder labels. "
-                                                "Dolphin's own settings stay as they are."),
-                                 QMessageBox::Yes | QMessageBox::No,
-                                 QMessageBox::Yes)
-            == QMessageBox::Yes) {
-        for (const auto &[from, to] : files) {
-            copyMissing(from, to);
-        }
-        // The application's settings may have been looked at already.
-        KSharedConfig::openConfig()->reparseConfiguration();
-        KSharedConfig::openConfig(QStringLiteral("orca-filesrc"))->reparseConfiguration();
+    if (any && QMessageBox::question(
+                   nullptr, QStringLiteral("Orca"),
+                   i18nc("@info",
+                         "Copy your Dolphin settings to Orca?\n\n"
+                         "This includes view settings, tabs and folder labels. "
+                         "Dolphin's own settings stay as they are."),
+                   QMessageBox::Yes | QMessageBox::No,
+                   QMessageBox::Yes) == QMessageBox::Yes) {
+      for (const auto &[from, to] : files) {
+        copyMissing(from, to);
+      }
+      // The application's settings may have been looked at already.
+      KSharedConfig::openConfig()->reparseConfiguration();
+      KSharedConfig::openConfig(QStringLiteral("orca-filesrc"))
+          ->reparseConfiguration();
     }
 
     QDir().mkpath(data + QLatin1String("/orca-files"));

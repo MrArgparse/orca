@@ -5,4 +5,4 @@
 #
 # SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
-$XGETTEXT `find . -name \*.cpp` -o $podir/dolphin_servicemenuinstaller.pot
+$XGETTEXT `find . -name \*.cpp` -o $podir/orca_servicemenuinstaller.pot

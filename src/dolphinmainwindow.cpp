@@ -3299,16 +3299,16 @@ void DolphinMainWindow::setupDockWidgets()
 
     // Tabs for each split view. Unchecked "Vertical Tabs" means a horizontal bar above each view.
     QAction *verticalTabs = actionCollection()->addAction(QStringLiteral("show_vertical_tabs"));
-    verticalTabs->setText(QStringLiteral("Vertical Tabs"));
+    verticalTabs->setText(i18nc("@action:inmenu", "Vertical Tabs"));
     verticalTabs->setCheckable(true);
 
     auto sideGroup = new QActionGroup(this);
     QAction *tabsOnLeft = actionCollection()->addAction(QStringLiteral("vertical_tabs_left"));
-    tabsOnLeft->setText(QStringLiteral("Tabs on Left"));
+    tabsOnLeft->setText(i18nc("@action:inmenu", "Tabs on Left"));
     tabsOnLeft->setCheckable(true);
     sideGroup->addAction(tabsOnLeft);
     QAction *tabsOnRight = actionCollection()->addAction(QStringLiteral("vertical_tabs_right"));
-    tabsOnRight->setText(QStringLiteral("Tabs on Right"));
+    tabsOnRight->setText(i18nc("@action:inmenu", "Tabs on Right"));
     tabsOnRight->setCheckable(true);
     sideGroup->addAction(tabsOnRight);
 

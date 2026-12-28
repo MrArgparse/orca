@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
-remove_definitions(-DTRANSLATION_DOMAIN=\"dolphin\")
-add_definitions(-DTRANSLATION_DOMAIN=\"dolphin_servicemenuinstaller\")
+remove_definitions(-DTRANSLATION_DOMAIN=\"orca\")
+add_definitions(-DTRANSLATION_DOMAIN=\"orca_servicemenuinstaller\")
 
 add_executable(servicemenuinstaller servicemenuinstaller.cpp)
 target_link_libraries(servicemenuinstaller PRIVATE

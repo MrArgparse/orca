@@ -9,6 +9,7 @@
 #include <KDirNotify>
 #include <KFileItem>
 #include <KIO/Global>
+#include <KLocalizedString>
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -33,33 +34,51 @@ QList<FolderLabels::Style> FolderLabels::defaultColors()
 {
     // The folder colors that come with the icon theme
     QList<Style> list;
-    for (const QString &id : QStringLiteral("red orange yellow green cyan blue violet magenta brown grey black").split(QLatin1Char(' '))) {
-        list << Style{id, id.at(0).toUpper() + id.mid(1), QString()};
+    const std::pair<const char *, QString> colors[] = {
+        {"red", i18nc("@item folder color", "Red")},
+        {"orange", i18nc("@item folder color", "Orange")},
+        {"yellow", i18nc("@item folder color", "Yellow")},
+        {"green", i18nc("@item folder color", "Green")},
+        {"cyan", i18nc("@item folder color", "Cyan")},
+        {"blue", i18nc("@item folder color", "Blue")},
+        {"violet", i18nc("@item folder color", "Violet")},
+        {"magenta", i18nc("@item folder color", "Magenta")},
+        {"brown", i18nc("@item folder color", "Brown")},
+        {"grey", i18nc("@item folder color", "Grey")},
+        {"black", i18nc("@item folder color", "Black")}};
+    for (const auto &[id, name] : colors) {
+      list << Style{QLatin1String(id), name, QString()};
     }
     return list;
 }
 
 QList<FolderLabels::Style> FolderLabels::defaultStatuses()
 {
-    return {{QStringLiteral("checked"), QStringLiteral("Checked"), QStringLiteral("emblem-success")},
-            {QStringLiteral("important"), QStringLiteral("Important"), QStringLiteral("emblem-important")},
-            {QStringLiteral("flagged"), QStringLiteral("Flagged"), QStringLiteral("flag-red")},
-            {QStringLiteral("pinned"), QStringLiteral("Pinned"), QStringLiteral("window-pin"), true}};
+  return {{QStringLiteral("checked"), i18nc("@item folder status", "Checked"),
+           QStringLiteral("emblem-success")},
+          {QStringLiteral("important"),
+           i18nc("@item folder status", "Important"),
+           QStringLiteral("emblem-important")},
+          {QStringLiteral("flagged"), i18nc("@item folder status", "Flagged"),
+           QStringLiteral("flag-red")},
+          {QStringLiteral("pinned"), i18nc("@item folder status", "Pinned"),
+           QStringLiteral("window-pin"), true}};
 }
 
 QList<FolderLabels::Style> FolderLabels::defaultTabColors()
 {
-    const std::pair<const char *, const char *> colors[] = {{"Red", "#da4453"},
-                                                            {"Orange", "#f67400"},
-                                                            {"Yellow", "#fdbc4b"},
-                                                            {"Green", "#27ae60"},
-                                                            {"Cyan", "#1abc9c"},
-                                                            {"Blue", "#3daee9"},
-                                                            {"Violet", "#9b59b6"},
-                                                            {"Grey", "#7f8c8d"}};
-    QList<Style> list;
-    for (const auto &[name, value] : colors) {
-        list << Style{QLatin1String(value), QLatin1String(name), QLatin1String(value)};
+  const std::pair<QString, const char *> colors[] = {
+      {i18nc("@item tab color", "Red"), "#da4453"},
+      {i18nc("@item tab color", "Orange"), "#f67400"},
+      {i18nc("@item tab color", "Yellow"), "#fdbc4b"},
+      {i18nc("@item tab color", "Green"), "#27ae60"},
+      {i18nc("@item tab color", "Cyan"), "#1abc9c"},
+      {i18nc("@item tab color", "Blue"), "#3daee9"},
+      {i18nc("@item tab color", "Violet"), "#9b59b6"},
+      {i18nc("@item tab color", "Grey"), "#7f8c8d"}};
+  QList<Style> list;
+  for (const auto &[name, value] : colors) {
+    list << Style{QLatin1String(value), name, QLatin1String(value)};
     }
     return list;
 }

@@ -386,7 +386,7 @@ extern "C" Q_DECL_EXPORT int kdemain(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("kio_orcasearch"));
-    KLocalizedString::setApplicationDomain("dolphin");
+    KLocalizedString::setApplicationDomain("orca");
     if (argc != 4) {
         return -1;
     }
