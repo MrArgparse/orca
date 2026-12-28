@@ -10013,9 +10013,37 @@ msgid "Folder previews"
 msgstr "Миниатюры папок"
 
 msgctxt "@option:check"
-msgid "Border around pictures in folders without a matching picture"
-msgstr "Рамка вокруг изображений в папках без подходящей картинки"
-
-msgctxt "@option:check"
 msgid "Tilt pictures"
 msgstr "Наклонять изображения"
+
+msgctxt "@action:inmenu Panels"
+msgid "Lock This Panel"
+msgstr "Закрепить эту панель"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset Size"
+msgstr "Сбросить размер"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset All Panel Sizes"
+msgstr "Сбросить размеры всех панелей"
+
+msgctxt "@option:check Window Settings"
+msgid "Show guides when panel sizes line up"
+msgstr "Показывать направляющие при совпадении размеров панелей"
+
+msgctxt "@action:button"
+msgid "Reset Panel Sizes"
+msgstr "Сбросить размеры панелей"
+
+msgctxt "@info the edges of two panels are at the same height"
+msgid "Level"
+msgstr "Вровень"
+
+msgctxt "@info width in pixels"
+msgid "%1 px"
+msgstr "%1 пкс"
+
+msgctxt "@option:check"
+msgid "Border around pictures"
+msgstr "Рамка вокруг изображений"

@@ -150,21 +150,43 @@ qreal FolderPictures::tiltOf(const QString &folder) {
 /** Draws @p picture within @p area as large as it goes when turned by @p angle.
  */
 static void drawTurned(QPainter &painter, const QImage &picture,
-                       const QRectF &area, qreal angle) {
+                       const QRectF &area, qreal angle, int border = 0) {
   QImage source = picture;
   source.setDevicePixelRatio(1);
   const QRectF turned = QTransform().rotate(angle).mapRect(
       QRectF(QPointF(), QSizeF(source.size())));
-  const qreal scale =
-      qMin(area.width() / turned.width(), area.height() / turned.height());
+  // The edge has to fit in as well
+  const qreal scale = qMin((area.width() - 2 * border) / turned.width(),
+                           (area.height() - 2 * border) / turned.height());
   const QSizeF size = QSizeF(source.size()) * scale;
   painter.save();
   painter.setRenderHint(QPainter::Antialiasing);
   painter.setRenderHint(QPainter::SmoothPixmapTransform);
   painter.translate(area.center());
   painter.rotate(angle);
-  painter.drawImage(
-      QRectF(QPointF(-size.width() / 2, -size.height() / 2), size), source);
+  const QRectF at(QPointF(-size.width() / 2, -size.height() / 2), size);
+  // As in KDE's preview, what has see-through parts is not put on paper
+  if (border > 0 && !source.hasAlphaChannel()) {
+    FolderPictures::drawBorder(painter, at, border);
+  }
+  painter.drawImage(at, source);
+  painter.restore();
+}
+
+void FolderPictures::drawBorder(QPainter &painter, const QRectF &picture,
+                                int width) {
+  const QRectF paper = picture.adjusted(-width, -width, width, width);
+  painter.save();
+  painter.setRenderHint(QPainter::Antialiasing);
+  painter.setPen(Qt::NoPen);
+  painter.setBrush(QColor(0, 0, 0, 40));
+  for (int ring = width; ring > 0; --ring) {
+    painter.drawRoundedRect(
+        paper.adjusted(-ring, -ring, ring, ring).translated(0, width / 2.0),
+        ring, ring);
+  }
+  painter.setBrush(Qt::white);
+  painter.drawRoundedRect(paper, width / 2.0, width / 2.0);
   painter.restore();
 }
 
@@ -180,7 +202,7 @@ QImage FolderPictures::tilted(const QImage &picture, qreal angle) {
 }
 
 QImage FolderPictures::onFolder(const QImage &picture, const QIcon &folderIcon,
-                                qreal angle) {
+                                qreal angle, bool border) {
   QImage result(PictureSize, PictureSize, QImage::Format_ARGB32_Premultiplied);
   result.fill(Qt::transparent);
   QPainter painter(&result);
@@ -191,14 +213,8 @@ QImage FolderPictures::onFolder(const QImage &picture, const QIcon &folderIcon,
   const QRect front(PictureSize * 11 / 100, PictureSize * 30 / 100,
                     PictureSize * 78 / 100, PictureSize * 56 / 100);
   // The whole of it, so that nothing of a cover or a poster is cut off
-  if (angle != 0) {
-    drawTurned(painter, picture, front, angle);
-  } else {
-    QRect shown(QPoint(0, 0),
-                picture.size().scaled(front.size(), Qt::KeepAspectRatio));
-    shown.moveCenter(front.center());
-    painter.drawImage(shown, picture);
-  }
+  drawTurned(painter, picture, front, angle,
+             border ? qRound(PictureSize / 170.0) : 0);
   return result;
 }
 

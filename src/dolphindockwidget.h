@@ -32,20 +32,32 @@ public:
     /** The title bar, with its buttons and the padlock. Without it the panel starts at the top. */
     void setHeaderVisible(bool visible);
 
-protected:
+    /** Offered when the header is right-clicked. */
+    void setHeaderActions(const QList<QAction *> &actions);
+
+  Q_SIGNALS:
+    /** The padlock in the header was clicked. */
+    void unlockRequested();
+    void lockChanged(bool locked);
+
+  protected:
     /**
      * Make sure we do not emit QDockWidget::visibilityChanged() signals whenever Dolphin's window is minimized or restored.
      */
     bool event(QEvent *event) override;
 
     void paintEvent(QPaintEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
-private:
+  private:
     /** An unlocked panel is moved by dragging its header or, without one, its empty space. */
     void updateDragging();
+    QRect padlockRect() const;
 
     bool m_locked;
     PanelDrag *m_drag = nullptr;
+    QList<QAction *> m_headerActions;
 };
 
 #endif

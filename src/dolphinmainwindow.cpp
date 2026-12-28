@@ -40,6 +40,7 @@
 #include "panels/folders/folderspanel.h"
 #include "panels/places/placespanel.h"
 #include "panels/terminal/terminalpanel.h"
+#include "panelsizing.h"
 #include "search/dolphinquery.h"
 #include "search/historydialog.h"
 #include "selectionmode/actiontexthelper.h"
@@ -894,16 +895,26 @@ bool DolphinMainWindow::event(QEvent *event)
         }
     }
 
-    // Locked panels keep their size: the lines between them and the view do not take the mouse
-    if (GeneralSettings::lockPanels()
-        && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick || event->type() == QEvent::HoverMove)) {
-        const QPoint at = event->type() == QEvent::HoverMove ? static_cast<QHoverEvent *>(event)->position().toPoint()
-                                                             : static_cast<QMouseEvent *>(event)->position().toPoint();
-        // A line is bare window, or the wider grip Qt lays over a thin one
-        const QWidget *there = childAt(at);
-        if (!there || there->objectName() == QLatin1String("qt_qmainwindow_extended_splitter")) {
-            return true;
+    // Locked panels keep their size: the lines beside them do not take the
+    // mouse
+    if (m_panelSizing && (event->type() == QEvent::MouseButtonPress ||
+                          event->type() == QEvent::MouseButtonDblClick ||
+                          event->type() == QEvent::HoverMove)) {
+      const QPoint at =
+          event->type() == QEvent::HoverMove
+              ? static_cast<QHoverEvent *>(event)->position().toPoint()
+              : static_cast<QMouseEvent *>(event)->position().toPoint();
+      // A line is bare window, or the wider grip Qt lays over a thin one
+      const QWidget *there = childAt(at);
+      if (!there || there->objectName() ==
+                        QLatin1String("qt_qmainwindow_extended_splitter")) {
+        if (GeneralSettings::lockPanels() || m_panelSizing->isLineLocked(at)) {
+          return true;
         }
+      }
+    }
+    if (m_panelSizing) {
+      m_panelSizing->windowEvent(event);
     }
 
     return KXmlGuiWindow::event(event);
@@ -1813,21 +1824,53 @@ void DolphinMainWindow::replaceLocation()
 
 void DolphinMainWindow::togglePanelLockState()
 {
-    const bool newLockState = !GeneralSettings::lockPanels();
-    const auto childrenObjects = children();
-    for (QObject *child : childrenObjects) {
-        DolphinDockWidget *dock = qobject_cast<DolphinDockWidget *>(child);
-        if (dock) {
-            dock->setLocked(newLockState);
-        }
-    }
+  GeneralSettings::setLockPanels(!GeneralSettings::lockPanels());
+  GeneralSettings::setLockedPanels(QStringList());
+  applyPanelLocks();
+}
 
-    DolphinPlacesModelSingleton::instance().placesModel()->setPanelsLocked(newLockState);
-
-    GeneralSettings::setLockPanels(newLockState);
-    if (m_viewTabs) {
-        m_viewTabs->refresh(); // the width of the tab sidebar is locked with the panels
+void DolphinMainWindow::setPanelLocked(DolphinDockWidget *dock, bool lock) {
+  const auto docks =
+      findChildren<DolphinDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
+  QStringList locked;
+  for (const DolphinDockWidget *other : docks) {
+    if (other == dock ? lock : other->isLocked()) {
+      locked.append(other->objectName());
     }
+  }
+  // All of them one by one is the same as "Lock Panels"
+  const bool all = locked.size() == docks.size();
+  GeneralSettings::setLockPanels(all);
+  GeneralSettings::setLockedPanels(all ? QStringList() : locked);
+  applyPanelLocks();
+}
+
+void DolphinMainWindow::applyPanelLocks() {
+  const bool all = GeneralSettings::lockPanels();
+  const QStringList some = GeneralSettings::lockedPanels();
+  const auto docks =
+      findChildren<DolphinDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
+  for (DolphinDockWidget *dock : docks) {
+    dock->setLocked(all || some.contains(dock->objectName()));
+  }
+
+  DolphinPlacesModelSingleton::instance().placesModel()->setPanelsLocked(
+      m_placesPanel &&
+      static_cast<DolphinDockWidget *>(m_placesPanel->parent())->isLocked());
+  static_cast<KDualAction *>(
+      actionCollection()->action(QStringLiteral("lock_panels")))
+      ->setActive(all);
+  if (m_viewTabs) {
+    m_viewTabs->refresh(); // the width of the tab sidebar is locked with all
+                           // the panels
+  }
+}
+
+void DolphinMainWindow::resetPanelSizes() {
+  m_panelSizing->resetAll();
+  if (m_viewTabs) {
+    m_viewTabs->resetWidths();
+  }
 }
 
 void DolphinMainWindow::slotTerminalPanelVisibilityChanged(bool visible)
@@ -2152,6 +2195,8 @@ QMenu *DolphinMainWindow::createPopupMenu()
 
     menu->addSeparator();
     menu->addAction(actionCollection()->action(QStringLiteral("lock_panels")));
+    menu->addAction(
+        actionCollection()->action(QStringLiteral("reset_panel_sizes")));
 
     return menu;
 }
@@ -3081,29 +3126,38 @@ void DolphinMainWindow::setupActions()
 
 void DolphinMainWindow::setupDockWidgets()
 {
-    const bool lock = GeneralSettings::lockPanels();
+  m_panelSizing = new PanelSizing(this);
+  const bool lock = GeneralSettings::lockPanels();
 
-    DolphinPlacesModelSingleton::instance().placesModel()->setPanelsLocked(lock);
+  DolphinPlacesModelSingleton::instance().placesModel()->setPanelsLocked(lock);
 
-    KDualAction *lockLayoutAction = actionCollection()->add<KDualAction>(QStringLiteral("lock_panels"));
-    lockLayoutAction->setActiveText(i18nc("@action:inmenu Panels", "Unlock Panels"));
-    lockLayoutAction->setActiveIcon(QIcon::fromTheme(QStringLiteral("object-unlocked")));
-    lockLayoutAction->setInactiveText(i18nc("@action:inmenu Panels", "Lock Panels"));
-    lockLayoutAction->setInactiveIcon(QIcon::fromTheme(QStringLiteral("object-locked")));
-    lockLayoutAction->setWhatsThis(xi18nc("@info:whatsthis",
-                                          "This "
-                                          "switches between having panels <emphasis>locked</emphasis> or "
-                                          "<emphasis>unlocked</emphasis>.<nl/>Unlocked panels can be "
-                                          "dragged to the other side of the window and have a close "
-                                          "button.<nl/>Locked panels are embedded more cleanly."));
-    lockLayoutAction->setActive(lock);
-    connect(lockLayoutAction, &KDualAction::triggered, this, &DolphinMainWindow::togglePanelLockState);
+  KDualAction *lockLayoutAction =
+      actionCollection()->add<KDualAction>(QStringLiteral("lock_panels"));
+  lockLayoutAction->setActiveText(
+      i18nc("@action:inmenu Panels", "Unlock Panels"));
+  lockLayoutAction->setActiveIcon(
+      QIcon::fromTheme(QStringLiteral("object-unlocked")));
+  lockLayoutAction->setInactiveText(
+      i18nc("@action:inmenu Panels", "Lock Panels"));
+  lockLayoutAction->setInactiveIcon(
+      QIcon::fromTheme(QStringLiteral("object-locked")));
+  lockLayoutAction->setWhatsThis(
+      xi18nc("@info:whatsthis",
+             "This "
+             "switches between having panels <emphasis>locked</emphasis> or "
+             "<emphasis>unlocked</emphasis>.<nl/>Unlocked panels can be "
+             "dragged to the other side of the window and have a close "
+             "button.<nl/>Locked panels are embedded more cleanly."));
+  lockLayoutAction->setActive(lock);
+  connect(lockLayoutAction, &KDualAction::triggered, this,
+          &DolphinMainWindow::togglePanelLockState);
 
-    // Setup "Information"
-    DolphinDockWidget *infoDock = new DolphinDockWidget(i18nc("@title:window", "Information"), this);
-    infoDock->setLocked(lock);
-    infoDock->setObjectName(QStringLiteral("infoDock"));
-    infoDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+  // Setup "Information"
+  DolphinDockWidget *infoDock =
+      new DolphinDockWidget(i18nc("@title:window", "Information"), this);
+  infoDock->setLocked(lock);
+  infoDock->setObjectName(QStringLiteral("infoDock"));
+  infoDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
 
 #if HAVE_BALOO
     InformationPanel *infoPanel = new InformationPanel(infoDock);
@@ -3502,6 +3556,7 @@ void DolphinMainWindow::setupDockWidgets()
     panelsMenu->addAction(ac->action(QStringLiteral("show_terminal_panel")));
     panelsMenu->addSeparator();
     panelsMenu->addAction(lockLayoutAction);
+    panelsMenu->addAction(ac->action(QStringLiteral("reset_panel_sizes")));
     panelsMenu->addSeparator();
     panelsMenu->addAction(actionShowAllPlaces);
     panelsMenu->addAction(focusPlacesPanel);
@@ -3510,6 +3565,44 @@ void DolphinMainWindow::setupDockWidgets()
     connect(panelsMenu->menu(), &QMenu::aboutToShow, this, [actionShowAllPlaces] {
         actionShowAllPlaces->setEnabled(DolphinPlacesModelSingleton::instance().placesModel()->hiddenCount());
     });
+
+    QAction *resetSizes =
+        actionCollection()->addAction(QStringLiteral("reset_panel_sizes"));
+    resetSizes->setText(
+        i18nc("@action:inmenu Panels", "Reset All Panel Sizes"));
+    resetSizes->setIcon(QIcon::fromTheme(QStringLiteral("view-restore")));
+    connect(resetSizes, &QAction::triggered, this,
+            &DolphinMainWindow::resetPanelSizes);
+
+    const auto docks = findChildren<DolphinDockWidget *>(
+        QString(), Qt::FindDirectChildrenOnly);
+    for (DolphinDockWidget *dock : docks) {
+      auto lockThis =
+          new QAction(QIcon::fromTheme(QStringLiteral("object-locked")),
+                      i18nc("@action:inmenu Panels", "Lock This Panel"), dock);
+      lockThis->setCheckable(true);
+      connect(lockThis, &QAction::triggered, this,
+              [this, dock](bool checked) { setPanelLocked(dock, checked); });
+      auto resetSize =
+          new QAction(i18nc("@action:inmenu Panels", "Reset Size"), dock);
+      connect(resetSize, &QAction::triggered, this,
+              [this, dock] { m_panelSizing->reset(dock); });
+      connect(dock, &DolphinDockWidget::unlockRequested, this,
+              [this, dock] { setPanelLocked(dock, false); });
+      // Tick the box when the menu is about to be read, however the lock came
+      // about
+      lockThis->setChecked(dock->isLocked());
+      connect(dock, &DolphinDockWidget::lockChanged, lockThis,
+              &QAction::setChecked);
+      const QList<QAction *> actions{lockThis, resetSize, lockLayoutAction};
+      dock->setHeaderActions(actions);
+      if (auto panel = qobject_cast<Panel *>(dock->widget())) {
+        panel->setCustomContextMenuActions(actions);
+      } else if (dock->widget() == m_placesPanel) {
+        m_placesPanel->setCustomContextMenuActions(actions);
+      }
+    }
+    applyPanelLocks();
 }
 
 void DolphinMainWindow::setupFileItemActions()

@@ -9419,9 +9419,37 @@ msgid "Folder previews"
 msgstr "フォルダーのプレビュー"
 
 msgctxt "@option:check"
-msgid "Border around pictures in folders without a matching picture"
-msgstr "一致する画像のないフォルダーでは画像に枠を付ける"
-
-msgctxt "@option:check"
 msgid "Tilt pictures"
 msgstr "画像を傾ける"
+
+msgctxt "@action:inmenu Panels"
+msgid "Lock This Panel"
+msgstr "このパネルをロック"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset Size"
+msgstr "サイズをリセット"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset All Panel Sizes"
+msgstr "すべてのパネルのサイズをリセット"
+
+msgctxt "@option:check Window Settings"
+msgid "Show guides when panel sizes line up"
+msgstr "パネルのサイズが揃ったらガイドを表示する"
+
+msgctxt "@action:button"
+msgid "Reset Panel Sizes"
+msgstr "パネルのサイズをリセット"
+
+msgctxt "@info the edges of two panels are at the same height"
+msgid "Level"
+msgstr "水平"
+
+msgctxt "@info width in pixels"
+msgid "%1 px"
+msgstr "%1 px"
+
+msgctxt "@option:check"
+msgid "Border around pictures"
+msgstr "画像に枠を付ける"

@@ -33,6 +33,8 @@
 
 using CommandType = KIO::FileUndoManager::CommandType;
 
+class DolphinDockWidget;
+class PanelSizing;
 class DiskSpaceUsageMenu;
 class DolphinBookmarkHandler;
 class DolphinViewActionHandler;
@@ -480,6 +482,8 @@ private Q_SLOTS:
      * Toggles the state of the panels between a locked and unlocked layout.
      */
     void togglePanelLockState();
+    void setPanelLocked(DolphinDockWidget *dock, bool lock);
+    void resetPanelSizes();
 
     /**
      * Is invoked whenever the Terminal panel visibility is changed by the user and then moves the focus
@@ -759,6 +763,8 @@ private:
      * Sets up the dock widgets and their panels.
      */
     void setupDockWidgets();
+    /** Locks or unlocks everything as the settings say. */
+    void applyPanelLocks();
 
     /**
      * Initializes or re-initializes the KFileItemActions instance. Deferred while a
@@ -893,6 +899,8 @@ private:
     QSystemTrayIcon *m_trayIcon = nullptr;
     bool m_inTray = false;
     bool m_quitting = false; // closing for good, not just to the tray
+
+    PanelSizing *m_panelSizing = nullptr;
 };
 
 inline DolphinViewContainer *DolphinMainWindow::activeViewContainer() const

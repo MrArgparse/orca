@@ -216,6 +216,13 @@
             <label>Lock the layout of the panels</label>
             <default>true</default>
         </entry>
+        <entry name="LockedPanels" type="StringList">
+            <label>Panels locked on their own, while not all of them are</label>
+        </entry>
+        <entry name="PanelSizeGuides" type="Bool">
+            <label>Show guides when panel sizes line up</label>
+            <default>true</default>
+        </entry>
         <entry name="EnlargeSmallPreviews" type="Bool">
             <label>Enlarge Small Previews</label>
             <default>true</default>

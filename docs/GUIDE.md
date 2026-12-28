@@ -102,7 +102,11 @@ You choose when an action is offered (files, folders, videos, images, chosen ext
 
 **Configure Orca → View → General → Folder Pictures…** shows a picture from inside a folder as that folder's thumbnail, such as `folder.jpg`, `cover.*` or `*-poster.jpg`. You set the names and their order. It is off by default, and needs previews turned on.
 
-The same window has two options for folder previews. **Tilt pictures** leans them, the matched pictures above included. **Border around pictures in folders without a matching picture** puts the white edge on the rest. With both ticked those other folders get KDE's own preview. With either unticked Orca draws it: up to four files in name order, so not always the same four KDE would show, and the layout differs slightly. Hovering still moves through the rest.
+The same window has two options for folder previews, which count for every folder, matched or not: **Tilt pictures** leans them, and **Border around pictures** gives them a white edge. With both ticked, folders without a matched picture get KDE's own preview. With either unticked Orca draws it: up to four files in name order, so not always the same four KDE would show, and the layout differs slightly. Hovering still moves through the rest.
+
+## Folder icons at small sizes
+
+Many icon themes draw small folders as grey outlines. Orca scales the large folder icon down in the file view and Folders panel, so folders look the same at every zoom level.
 
 ## Columns that stay with their folder
 
@@ -111,6 +115,12 @@ A column you turn on in the details view stays on in that folder only. Every oth
 ## Back up and restore
 
 **Configure Orca → Backup** has a backup folder, which you set once. **Back Up** saves a zip there without asking, with the date and time in its name, so older backups stay. It can hold any of: settings, toolbars and shortcuts; view settings, tabs and folder labels; search history and the operations list; Places. The folder has to exist already, so a share that isn't mounted gives an error instead of a backup on the local disk. **Restore…** asks for a zip, puts back the parts you pick and restarts Orca. Close other Orca windows and let transfers finish first. What you had before is saved to `~/.local/share/orca-files/before-restore.zip`. Places are shared with other KDE programs, so restoring them changes them there too.
+
+## Panels
+
+Panels are locked to begin with. Right-click a panel's header, or the panel itself, for **Lock This Panel** and **Reset Size**; clicking the padlock in a header unlocks just that panel. **Lock Panels** in the menu still does all of them. A locked panel's edges can't be dragged, though resizing the window can still change its size. The tab sidebar is locked only when all panels are.
+
+**Reset All Panel Sizes** is in the menu, in **Configure Orca → Interface → Folders & Tabs**, and can be added to the toolbar. While you drag an unlocked panel, a guide shows when the left and right sides become equally wide, or a split on one side comes level with one on the other, and letting go snaps to it. The guides can be switched off on the same settings page.
 
 ## Saved layouts
 

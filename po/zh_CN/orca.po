@@ -9351,9 +9351,37 @@ msgid "Folder previews"
 msgstr "文件夹预览"
 
 msgctxt "@option:check"
-msgid "Border around pictures in folders without a matching picture"
-msgstr "没有匹配图片的文件夹中的图片加边框"
-
-msgctxt "@option:check"
 msgid "Tilt pictures"
 msgstr "图片倾斜显示"
+
+msgctxt "@action:inmenu Panels"
+msgid "Lock This Panel"
+msgstr "锁定此面板"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset Size"
+msgstr "重置大小"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset All Panel Sizes"
+msgstr "重置所有面板大小"
+
+msgctxt "@option:check Window Settings"
+msgid "Show guides when panel sizes line up"
+msgstr "面板尺寸对齐时显示参考线"
+
+msgctxt "@action:button"
+msgid "Reset Panel Sizes"
+msgstr "重置面板大小"
+
+msgctxt "@info the edges of two panels are at the same height"
+msgid "Level"
+msgstr "已对齐"
+
+msgctxt "@info width in pixels"
+msgid "%1 px"
+msgstr "%1 像素"
+
+msgctxt "@option:check"
+msgid "Border around pictures"
+msgstr "图片加边框"

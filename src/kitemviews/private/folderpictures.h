@@ -18,6 +18,7 @@
 #include <memory>
 
 class QIcon;
+class QPainter;
 class QThreadPool;
 
 /**
@@ -56,7 +57,10 @@ public:
     static QImage find(const QString &folder, const QStringList &names);
     /** @p picture drawn on the front of @p folderIcon. */
     static QImage onFolder(const QImage &picture, const QIcon &folderIcon,
-                           qreal angle = 0);
+                           qreal angle = 0, bool border = false);
+    /** The white edge, @p width wide and with its shadow, around a picture that
+     * will cover @p picture. */
+    static void drawBorder(QPainter &painter, const QRectF &picture, int width);
     /** How far the picture of @p folder leans, in degrees: the same every time,
      * and never so little as to look straight. */
     static qreal tiltOf(const QString &folder);

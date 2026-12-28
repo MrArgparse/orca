@@ -113,9 +113,8 @@ FolderPicturesDialog::FolderPicturesDialog(QWidget *parent)
     m_previewTilt = new QCheckBox(i18nc("@option:check", "Tilt pictures"));
     m_previewTilt->setChecked(settings.previewTilt);
     layout->addWidget(m_previewTilt);
-    m_previewBorder = new QCheckBox(
-        i18nc("@option:check",
-              "Border around pictures in folders without a matching picture"));
+    m_previewBorder =
+        new QCheckBox(i18nc("@option:check", "Border around pictures"));
     m_previewBorder->setChecked(settings.previewBorder);
     layout->addWidget(m_previewBorder);
 

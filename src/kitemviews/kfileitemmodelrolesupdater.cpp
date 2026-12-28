@@ -1195,7 +1195,11 @@ void KFileItemModelRolesUpdater::slotFolderPicture(const QString &folder, const 
       image = FolderPictures::onFolder(
           picture,
           QIcon::fromTheme(name, QIcon::fromTheme(QStringLiteral("folder"))),
-          angle);
+          angle, settings.previewBorder);
+    }
+    // An image with room for transparency gets no frame
+    if (settings.pictureOnly && !settings.previewBorder) {
+      image.convertTo(QImage::Format_ARGB32_Premultiplied);
     }
     QPixmap pixmap = transformPreviewImage(image);
     if (settings.pictureOnly && angle != 0) {

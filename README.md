@@ -27,6 +27,8 @@ Folders
 - Folder sizes on demand (Ctrl+K)
 - A picture from inside a folder as its thumbnail
 - Folder previews with or without the white border and the tilt
+- Folder icons that look the same at every zoom level
+- Lock panels one at a time, reset their sizes, and line them up with guides
 - Columns that stay with the folder you turned them on in
 
 Search

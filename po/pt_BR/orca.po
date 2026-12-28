@@ -9877,9 +9877,37 @@ msgid "Folder previews"
 msgstr "Pré-visualizações de pastas"
 
 msgctxt "@option:check"
-msgid "Border around pictures in folders without a matching picture"
-msgstr "Borda nas imagens de pastas sem imagem correspondente"
-
-msgctxt "@option:check"
 msgid "Tilt pictures"
 msgstr "Inclinar as imagens"
+
+msgctxt "@action:inmenu Panels"
+msgid "Lock This Panel"
+msgstr "Bloquear este painel"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset Size"
+msgstr "Restaurar tamanho"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset All Panel Sizes"
+msgstr "Restaurar o tamanho de todos os painéis"
+
+msgctxt "@option:check Window Settings"
+msgid "Show guides when panel sizes line up"
+msgstr "Mostrar guias quando os tamanhos dos painéis se alinharem"
+
+msgctxt "@action:button"
+msgid "Reset Panel Sizes"
+msgstr "Restaurar tamanhos dos painéis"
+
+msgctxt "@info the edges of two panels are at the same height"
+msgid "Level"
+msgstr "Alinhados"
+
+msgctxt "@info width in pixels"
+msgid "%1 px"
+msgstr "%1 px"
+
+msgctxt "@option:check"
+msgid "Border around pictures"
+msgstr "Borda ao redor das imagens"

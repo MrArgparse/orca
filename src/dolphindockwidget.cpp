@@ -9,8 +9,11 @@
 #include "panelheader.h"
 
 #include <QAbstractButton>
+#include <QContextMenuEvent>
 #include <QEvent>
 #include <QIcon>
+#include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QStyle>
 #include <QStyleOption>
@@ -50,6 +53,7 @@ void DolphinDockWidget::setLocked(bool lock)
         updateGeometry();
         update();
         updateDragging();
+        Q_EMIT lockChanged(lock);
     }
 }
 
@@ -112,11 +116,9 @@ void DolphinDockWidget::paintEvent(QPaintEvent *event)
         return;
     }
     // A faint padlock where the close button is when unlocked.
-    const int size = qMin(14, titleHeight - 4);
-    const int margin = 8;
-    const QRect rect = QStyle::visualRect(layoutDirection(), this->rect(), QRect(width() - size - margin, (titleHeight - size) / 2, size, size));
     painter.setOpacity(0.45);
-    QIcon::fromTheme(QStringLiteral("object-locked")).paint(&painter, rect);
+    QIcon::fromTheme(QStringLiteral("object-locked"))
+        .paint(&painter, padlockRect());
 }
 
 bool DolphinDockWidget::event(QEvent *event)
@@ -133,6 +135,44 @@ bool DolphinDockWidget::event(QEvent *event)
     default:
         return QDockWidget::event(event);
     }
+}
+
+QRect DolphinDockWidget::padlockRect() const {
+  const int titleHeight = widget() ? widget()->y() : 0;
+  const int size = qMin(14, titleHeight - 4);
+  constexpr int margin = 8;
+  return QStyle::visualRect(
+      layoutDirection(), rect(),
+      QRect(width() - size - margin, (titleHeight - size) / 2, size, size));
+}
+
+void DolphinDockWidget::setHeaderActions(const QList<QAction *> &actions) {
+  m_headerActions = actions;
+}
+
+void DolphinDockWidget::mousePressEvent(QMouseEvent *event) {
+  if (m_locked && !titleBarWidget() && event->button() == Qt::LeftButton &&
+      padlockRect()
+          .adjusted(-4, -4, 4, 4)
+          .contains(event->position().toPoint())) {
+    Q_EMIT unlockRequested();
+    return;
+  }
+  QDockWidget::mousePressEvent(event);
+}
+
+void DolphinDockWidget::contextMenuEvent(QContextMenuEvent *event) {
+  // What the panel itself leaves unanswered comes here too; only the header is
+  // meant
+  if (m_headerActions.isEmpty() ||
+      (widget() && event->pos().y() >= widget()->y())) {
+    QDockWidget::contextMenuEvent(event);
+    return;
+  }
+  QMenu menu(this);
+  menu.addActions(m_headerActions);
+  menu.exec(event->globalPos());
+  event->accept();
 }
 
 #include "moc_dolphindockwidget.cpp"

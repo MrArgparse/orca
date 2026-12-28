@@ -306,6 +306,7 @@ target_sources(dolphinstatic PRIVATE
     animatedheightwidget.cpp
     disabledactionnotifier.cpp
     dolphinbookmarkhandler.cpp
+    panelsizing.cpp
     dolphindockwidget.cpp
     paneldrag.cpp
     viewtabs.cpp

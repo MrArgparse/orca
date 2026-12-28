@@ -9,9 +9,11 @@
 #include "dolphinviewcontainer.h"
 #include "global.h"
 
+#include <KActionCollection>
 #include <KLocalizedString>
 #include <KMessageBox>
 #include <KProtocolManager>
+#include <KXmlGuiWindow>
 
 #ifndef IS_KCM
 #include <QApplication>
@@ -164,6 +166,24 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
         i18nc("@info:tooltip",
               "Includes the Tabs header. Without headers, panels cannot be dragged or closed with the mouse. Use the Panels menu or the shortcuts."));
     topLayout->addRow(QString(), m_showPanelHeaders);
+    m_panelSizeGuides =
+        new QCheckBox(i18nc("@option:check Window Settings",
+                            "Show guides when panel sizes line up"));
+    topLayout->addRow(QString(), m_panelSizeGuides);
+    auto resetPanelSizes =
+        new QPushButton(i18nc("@action:button", "Reset Panel Sizes"));
+    resetPanelSizes->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    topLayout->addRow(QString(), resetPanelSizes);
+    // Done at once, on the window the dialog belongs to
+    connect(resetPanelSizes, &QPushButton::clicked, this, [this] {
+      if (auto window =
+              qobject_cast<KXmlGuiWindow *>(this->window()->parentWidget())) {
+        if (QAction *action = window->actionCollection()->action(
+                QStringLiteral("reset_panel_sizes"))) {
+          action->trigger();
+        }
+      }
+    });
 
     addSpacer();
     m_filterBar = new QCheckBox(i18nc("@option:check Window Startup Settings", "Show filter bar"));
@@ -266,6 +286,8 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     connect(m_queueTransfers, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
     connect(m_tabSearch, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
     connect(m_showPanelHeaders, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
+    connect(m_panelSizeGuides, &QCheckBox::toggled, this,
+            &FoldersTabsSettingsPage::changed);
     connect(m_newTabOpensFolder, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
     connect(m_newTabFolder, &QLineEdit::textChanged, this, &FoldersTabsSettingsPage::changed);
     connect(m_duplicateOnDoubleClick, &QCheckBox::toggled, this, &FoldersTabsSettingsPage::changed);
@@ -328,6 +350,7 @@ void FoldersTabsSettingsPage::applySettings()
     settings->setQueueTransfers(m_queueTransfers->isChecked());
     settings->setTabSearch(m_tabSearch->isChecked());
     settings->setShowPanelHeaders(m_showPanelHeaders->isChecked());
+    settings->setPanelSizeGuides(m_panelSizeGuides->isChecked());
     settings->setNewTabOpensFolder(m_newTabOpensFolder->isChecked());
     settings->setNewTabFolder(m_newTabFolder->text());
     settings->setDuplicateTabOnDoubleClick(m_duplicateOnDoubleClick->isChecked());
@@ -426,6 +449,7 @@ void FoldersTabsSettingsPage::loadSettings()
     m_queueTransfers->setChecked(GeneralSettings::queueTransfers());
     m_tabSearch->setChecked(GeneralSettings::tabSearch());
     m_showPanelHeaders->setChecked(GeneralSettings::showPanelHeaders());
+    m_panelSizeGuides->setChecked(GeneralSettings::panelSizeGuides());
     m_newTabOpensFolder->setChecked(GeneralSettings::newTabOpensFolder());
     m_newTabFolder->setText(GeneralSettings::newTabFolder());
     m_duplicateOnDoubleClick->setChecked(GeneralSettings::duplicateTabOnDoubleClick());

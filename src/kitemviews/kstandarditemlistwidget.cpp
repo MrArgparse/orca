@@ -1837,15 +1837,24 @@ QPixmap KStandardItemListWidget::pixmapForIcon(const QString &name, const QSize 
         if (icon.isNull()) {
             icon = QIcon(name);
         }
+        // Themes draw small folders as grey outlines: a large one scaled down
+        // keeps every size alike
+        const bool folder = name.startsWith(QLatin1String("folder")) ||
+                            name == QLatin1String("inode-directory") ||
+                            name == QLatin1String("user-home") ||
+                            name == QLatin1String("user-desktop");
         if (!icon.isNull()) {
-            pixmap = icon.pixmap(iconSize, dpr, mode);
+          pixmap = icon.pixmap(folder ? iconSize.expandedTo(QSize(64, 64))
+                                      : iconSize,
+                               dpr, mode);
         }
         if (pixmap.isNull()) {
             icon = fallbackIcon;
             pixmap = icon.pixmap(iconSize, dpr, mode);
         }
         if (pixmap.width() != iconHeight * dpr || pixmap.height() != iconHeight * dpr) {
-            KPixmapModifier::scale(pixmap, iconSize * dpr);
+          pixmap.setDevicePixelRatio(1);
+          KPixmapModifier::scale(pixmap, iconSize * dpr);
         }
 
         QPixmapCache::insert(key, pixmap);

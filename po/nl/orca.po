@@ -9878,9 +9878,37 @@ msgid "Folder previews"
 msgstr "Mapvoorbeelden"
 
 msgctxt "@option:check"
-msgid "Border around pictures in folders without a matching picture"
-msgstr "Rand om afbeeldingen in mappen zonder passende afbeelding"
-
-msgctxt "@option:check"
 msgid "Tilt pictures"
 msgstr "Afbeeldingen schuin zetten"
+
+msgctxt "@action:inmenu Panels"
+msgid "Lock This Panel"
+msgstr "Dit paneel vergrendelen"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset Size"
+msgstr "Grootte herstellen"
+
+msgctxt "@action:inmenu Panels"
+msgid "Reset All Panel Sizes"
+msgstr "Grootte van alle panelen herstellen"
+
+msgctxt "@option:check Window Settings"
+msgid "Show guides when panel sizes line up"
+msgstr "Hulplijnen tonen als paneelgroottes gelijk liggen"
+
+msgctxt "@action:button"
+msgid "Reset Panel Sizes"
+msgstr "Paneelgroottes herstellen"
+
+msgctxt "@info the edges of two panels are at the same height"
+msgid "Level"
+msgstr "Gelijk"
+
+msgctxt "@info width in pixels"
+msgid "%1 px"
+msgstr "%1 px"
+
+msgctxt "@option:check"
+msgid "Border around pictures"
+msgstr "Rand om afbeeldingen"

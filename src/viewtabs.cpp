@@ -588,6 +588,14 @@ void ViewTabs::later()
     }
 }
 
+void ViewTabs::resetWidths() {
+  for (Side &side : m_side) {
+    side.width = 200;
+  }
+  refresh();
+  save();
+}
+
 void ViewTabs::refresh()
 {
     followPanes();

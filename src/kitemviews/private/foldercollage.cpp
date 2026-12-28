@@ -4,6 +4,7 @@
  */
 
 #include "foldercollage.h"
+#include "folderpictures.h"
 
 #include <KConfigGroup>
 #include <KIO/PreviewJob>
@@ -198,16 +199,7 @@ QImage FolderCollage::compose(const QImage &folder, const QList<QImage> &tiles,
     }
     // Pictures with see-through parts are not put on paper, as in KDE's preview
     if (border && !tile.hasAlphaChannel()) {
-      const QRectF paper = picture.adjusted(-stroke, -stroke, stroke, stroke);
-      painter.setPen(Qt::NoPen);
-      for (int ring = stroke; ring > 0; --ring) {
-        painter.setBrush(QColor(0, 0, 0, 40));
-        painter.drawRoundedRect(paper.adjusted(-ring, -ring, ring, ring)
-                                    .translated(0, stroke / 2.0),
-                                ring, ring);
-      }
-      painter.setBrush(Qt::white);
-      painter.drawRoundedRect(paper, stroke / 2.0, stroke / 2.0);
+      FolderPictures::drawBorder(painter, picture, stroke);
     }
     painter.drawImage(picture, tile);
     painter.restore();
