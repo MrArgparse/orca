@@ -27,6 +27,8 @@ private:
     QCheckBox *m_onShares;
     QRadioButton *m_onFolder;
     QRadioButton *m_pictureOnly;
+    QCheckBox *m_previewBorder;
+    QCheckBox *m_previewTilt;
 };
 
 #endif

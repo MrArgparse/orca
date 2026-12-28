@@ -52,6 +52,11 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
 {
     QFormLayout *topLayout = new QFormLayout(this);
     topLayout->setFormAlignment(Qt::AlignHCenter);
+    const auto addSpacer = [topLayout] {
+      topLayout->addItem(new QSpacerItem(0, Dolphin::VERTICAL_SPACER_HEIGHT,
+                                         QSizePolicy::Fixed,
+                                         QSizePolicy::Fixed));
+    };
 
     // Show on startup
     m_rememberOpenedTabsRadioButton = new QRadioButton(i18nc("@option:radio Show on startup", "Folders, tabs, and window state from last time"), this);
@@ -146,26 +151,33 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     m_trayIconStyle->addItem(i18nc("@item:inlistbox Tray icon", "Plasma style"));
     m_trayIconStyle->addItem(i18nc("@item:inlistbox Tray icon", "Plasma style with wave"));
     topLayout->addRow(i18nc("@label:listbox", "Tray icon:"), m_trayIconStyle);
+
+    addSpacer();
     m_queueTransfers = new QCheckBox(i18nc("@option:check", "Queue copies and moves that share a drive or server"));
     topLayout->addRow(i18nc("@label", "Transfers:"), m_queueTransfers);
+
+    addSpacer();
     m_tabSearch = new QCheckBox(i18nc("@option:check Window Settings", "Search box above vertical tabs"));
-    topLayout->addRow(QString(), m_tabSearch);
+    topLayout->addRow(i18nc("@title:group", "Panels:"), m_tabSearch);
     m_showPanelHeaders = new QCheckBox(i18nc("@option:check Window Settings", "Show panel headers"));
     m_showPanelHeaders->setToolTip(
         i18nc("@info:tooltip",
               "Includes the Tabs header. Without headers, panels cannot be dragged or closed with the mouse. Use the Panels menu or the shortcuts."));
     topLayout->addRow(QString(), m_showPanelHeaders);
-    m_filterBar = new QCheckBox(i18nc("@option:check Window Startup Settings", "Show filter bar"));
-    topLayout->addRow(QString(), m_filterBar);
 
-    topLayout->addItem(new QSpacerItem(0, Dolphin::VERTICAL_SPACER_HEIGHT, QSizePolicy::Fixed, QSizePolicy::Fixed));
+    addSpacer();
+    m_filterBar = new QCheckBox(i18nc("@option:check Window Startup Settings", "Show filter bar"));
+    topLayout->addRow(i18nc("@title:group", "View:"), m_filterBar);
+
+    addSpacer();
 
     // Tabs properties
     m_alwaysShowTabBar = new QCheckBox(i18nc("@option:check", "Always show tab bar"));
-    topLayout->addRow(i18nc("@label:checkbox", "Tab width:"), m_alwaysShowTabBar);
+    topLayout->addRow(i18nc("@title:group", "Tab bar:"), m_alwaysShowTabBar);
     m_showCloseButtonOnTabs = new QCheckBox(i18nc("@option:check", "Show close button on tabs"));
     topLayout->addRow(QString(), m_showCloseButtonOnTabs);
 
+    addSpacer();
     m_tabStyleAutoWidth = new QRadioButton(i18nc("@option:radio size as in tab width", "Tab width adapts to folder name"));
     m_tabStyleFixed = new QRadioButton(i18nc("@option:radio size as in tab width", "Tabs all have the same fixed width"));
     m_tabStyleFullWidth = new QRadioButton(i18nc("@option:radio width as in tab width", "Tabs span the available width"));
@@ -173,10 +185,12 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
     tabStyleGroup->addButton(m_tabStyleAutoWidth);
     tabStyleGroup->addButton(m_tabStyleFixed);
     tabStyleGroup->addButton(m_tabStyleFullWidth);
-    topLayout->addRow(i18nc("@title:group", "Tab style: "), m_tabStyleAutoWidth);
+    topLayout->addRow(i18nc("@label:checkbox", "Tab width:"),
+                      m_tabStyleAutoWidth);
     topLayout->addRow(QString(), m_tabStyleFixed);
     topLayout->addRow(QString(), m_tabStyleFullWidth);
 
+    addSpacer();
     m_openNewTabAfterCurrentTab = new QRadioButton(i18nc("option:radio", "After current tab"));
     m_openNewTabAfterLastTab = new QRadioButton(i18nc("option:radio", "At end of tab bar"));
     QButtonGroup *tabsBehaviorGroup = new QButtonGroup(this);

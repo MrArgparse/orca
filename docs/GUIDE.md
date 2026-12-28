@@ -94,7 +94,7 @@ The Information panel (F11) doesn't use these layouts. It is still KDE's, with t
 
 ## Custom actions
 
-**Configure Custom Actions…** (in the menu, under Configure) adds commands of your own to the right-click menu, the toolbar or a keyboard shortcut. Each one is a bash script. The selected files are passed as `"$@"`, and `$ORCA_FOLDER`, `$ORCA_OTHER_FOLDER` (the other pane) and `$ORCA_EDITOR` are set. One ticked **Toolbar** is an action like any other in the toolbar settings, for the main toolbar and the pane toolbar. One ticked **Context menu** is listed under **Configure Orca → Context Menu**. The boxes follow those settings: taking an action off the toolbars, or unticking it there, unticks it here too.
+**Configure Custom Actions…** (in the menu, under Configure) adds commands of your own to the right-click menu, the toolbar or a keyboard shortcut. Each one is a bash script. **Move Up** and **Move Down** set their order, which the right-click menu and the toolbars follow. The selected files are passed as `"$@"`, and `$ORCA_FOLDER`, `$ORCA_OTHER_FOLDER` (the other pane) and `$ORCA_EDITOR` are set. One ticked **Toolbar** is an action like any other in the toolbar settings, for the main toolbar and the pane toolbar. One ticked **Context menu** is listed under **Configure Orca → Context Menu**. The boxes follow those settings: taking an action off the toolbars, or unticking it there, unticks it here too.
 
 You choose when an action is offered (files, folders, videos, images, chosen extensions and so on) and whether it runs in the background, in the terminal panel or in a new terminal window. Three examples are there to start with: a video contact sheet, a SHA-256 checksum and Open with Editor. Toolbar buttons made this way sit before the menu button and can't be moved in Configure Toolbars.
 
@@ -102,13 +102,15 @@ You choose when an action is offered (files, folders, videos, images, chosen ext
 
 **Configure Orca → View → General → Folder Pictures…** shows a picture from inside a folder as that folder's thumbnail, such as `folder.jpg`, `cover.*` or `*-poster.jpg`. You set the names and their order. It is off by default, and needs previews turned on.
 
+The same window has two options for folder previews. **Tilt pictures** leans them, the matched pictures above included. **Border around pictures in folders without a matching picture** puts the white edge on the rest. With both ticked those other folders get KDE's own preview. With either unticked Orca draws it: up to four files in name order, so not always the same four KDE would show, and the layout differs slightly. Hovering still moves through the rest.
+
 ## Columns that stay with their folder
 
 A column you turn on in the details view stays on in that folder only. Every other folder keeps the default columns. To change the default, right-click the column header and choose **Use These Columns in All Folders**; **Use the Default Columns Here** takes a folder back. Both are also under View → Show Additional Information, where they say Fields. If you turned off the setting that uses one view style for all folders, each folder keeps its whole view as before and these two entries are not shown.
 
 ## Back up and restore
 
-**Back Up Configuration…** (in the menu, under Configure) writes a zip with any of: settings, toolbars and shortcuts; view settings, tabs and folder labels; search history and the operations list; Places. **Restore Configuration…** puts back the parts you pick and restarts Orca. Close other Orca windows and let transfers finish first. What you had before is saved to `~/.local/share/orca-files/before-restore.zip`. Places are shared with other KDE programs, so restoring them changes them there too.
+**Configure Orca → Backup** has a backup folder, which you set once. **Back Up** saves a zip there without asking, with the date and time in its name, so older backups stay. It can hold any of: settings, toolbars and shortcuts; view settings, tabs and folder labels; search history and the operations list; Places. The folder has to exist already, so a share that isn't mounted gives an error instead of a backup on the local disk. **Restore…** asks for a zip, puts back the parts you pick and restarts Orca. Close other Orca windows and let transfers finish first. What you had before is saved to `~/.local/share/orca-files/before-restore.zip`. Places are shared with other KDE programs, so restoring them changes them there too.
 
 ## Saved layouts
 

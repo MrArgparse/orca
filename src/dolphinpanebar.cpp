@@ -799,20 +799,33 @@ void DolphinPaneBar::configure(QWidget *parent)
     selector->setSelectedLabel(i18nc("@label:listbox", "On every pane:"));
     layout->addWidget(selector);
 
-    auto entry = [mainWindow](const QString &name) {
-        auto item = new QListWidgetItem;
-        item->setData(Qt::UserRole, name);
-        if (name == Location) {
-            item->setText(i18nc("@item:inlistbox", "Location bar"));
-        } else if (name == Separator) {
-            item->setText(i18nc("@item:inlistbox", "--- space ---"));
-        } else if (QAction *action = mainWindow->actionCollection()->action(name)) {
-            item->setText(action->text().remove(QLatin1Char('&')));
-            item->setIcon(action->icon());
-        } else {
-            item->setText(name);
+    // By name, the space first, as the main toolbar's editor lists what can be
+    // added
+    class Entry : public QListWidgetItem {
+      bool operator<(const QListWidgetItem &other) const override {
+        const bool space = data(Qt::UserRole).toString() == Separator;
+        if (space || other.data(Qt::UserRole).toString() == Separator) {
+          return space;
         }
-        return item;
+        return QString::localeAwareCompare(text(), other.text()) < 0;
+      }
+    };
+    selector->availableListWidget()->setSortingEnabled(true);
+    auto entry = [mainWindow](const QString &name) {
+      QListWidgetItem *item = new Entry;
+      item->setData(Qt::UserRole, name);
+      if (name == Location) {
+        item->setText(i18nc("@item:inlistbox", "Location bar"));
+      } else if (name == Separator) {
+        item->setText(i18nc("@item:inlistbox", "--- space ---"));
+      } else if (QAction *action =
+                     mainWindow->actionCollection()->action(name)) {
+        item->setText(action->text().remove(QLatin1Char('&')));
+        item->setIcon(action->icon());
+      } else {
+        item->setText(name);
+      }
+      return item;
     };
     auto fill = [&](const QStringList &chosen) {
         selector->availableListWidget()->clear();

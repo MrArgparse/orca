@@ -31,8 +31,18 @@ QString backUp(const QString &archive, int parts);
  * or an empty string. */
 QString restore(const QString &archive, int parts);
 
-/** Asks what to back up and where to. */
-void backUpInteractively(QWidget *parent);
+/** The folder backups are saved in, the home folder unless another was chosen.
+ */
+QString folder();
+/** The parts chosen to be backed up. */
+int chosenParts();
+void setChoice(const QString &folder, int parts);
+/**
+ * Saves a backup named after the date and time in @p folder, which has to be
+ * there already. Returns what went wrong, or an empty string and the file in
+ * @p archive.
+ */
+QString backUpToFolder(const QString &folder, int parts, QString *archive);
 /** Asks for a backup, puts it back and restarts Orca. */
 void restoreInteractively(QWidget *parent);
 } // namespace ConfigBackup

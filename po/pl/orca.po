@@ -7958,14 +7958,6 @@ msgid "Scan the folders added to search again"
 msgstr "Ponownie przeskanuj katalogi dodane do wyszukiwania"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "Utwórz kopię ustawień…"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "Przywróć ustawienia…"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "Karty pionowe"
 
@@ -9847,3 +9839,55 @@ msgstr "Zmiana nazwy karty"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "Nowa nazwa (zostaw puste, aby przywrócić):"
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "Katalog kopii zapasowych:"
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "Utwórz kopię"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "Przywróć…"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "Przywracanie:"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "Zapisano jako %1"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "Nie ma katalogu %1."
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "Kopia zapasowa"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "Panele:"
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "Widok:"
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "Pasek kart:"
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "Podglądy katalogów"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "Ramka wokół obrazów w katalogach bez pasującego obrazu"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "Przechylaj obrazy"

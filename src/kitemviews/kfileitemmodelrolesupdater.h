@@ -25,6 +25,7 @@
 #include <QSize>
 #include <QStringList>
 
+class FolderCollage;
 class KDirectoryContentsCounter;
 class KFileItemModel;
 class QImage;
@@ -305,6 +306,16 @@ private:
     QPixmap folderPicture(const KFileItem &item) const;
     void forgetFolderPictures();
 
+    /** True if the preview of @p item is drawn by Orca, KDE's border or tilt
+     * not being wanted. */
+    bool drawsFolderPreview(const KFileItem &item) const;
+    FolderCollage *createFolderCollage(const KFileItem &item, int page);
+    void startFolderCollages();
+    void slotFolderCollage(FolderCollage *job, const QImage &image, int pages);
+    void slotHoverFolderCollage(FolderCollage *job, const QImage &image,
+                                int pages);
+    void killFolderCollages();
+
     /**
      * Transforms a raw preview image from a PreviewJob, applying scale and frame.
      * The transform is done in QImage space and converted to a QPixmap once.
@@ -416,6 +427,10 @@ private:
     QHash<QString, QPixmap> m_folderPictures;
     QHash<QString, QUrl> m_folderPictureUrls;
     std::shared_ptr<std::atomic_bool> m_folderPicturesCancelled;
+
+    KFileItemList m_pendingCollages;
+    QList<FolderCollage *> m_collages;
+    FolderCollage *m_hoverCollage = nullptr;
     QSize m_iconSize;
     qreal m_devicePixelRatio;
     int m_firstVisibleIndex;

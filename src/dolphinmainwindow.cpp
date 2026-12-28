@@ -17,7 +17,6 @@
 #include "renaming/batchrenamedialog.h"
 
 #include "createfolders/createfoldersdialog.h"
-#include "settings/configbackup.h"
 
 #include "transfers/transfermanager.h"
 
@@ -2246,13 +2245,10 @@ void DolphinMainWindow::updateHamburgerMenu()
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::KeyBindings)));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::ConfigureToolbars)));
     configureMenu->addAction(ac->action(QStringLiteral("configure_pane_toolbar")));
-    configureMenu->addAction(ac->action(QStringLiteral("configure_custom_actions")));
-    configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::Preferences)));
-    configureMenu->addSeparator();
     configureMenu->addAction(
-        ac->action(QStringLiteral("backup_configuration")));
+        ac->action(QStringLiteral("configure_custom_actions")));
     configureMenu->addAction(
-        ac->action(QStringLiteral("restore_configuration")));
+        ac->action(KStandardAction::name(KStandardAction::Preferences)));
     hamburgerMenu->hideActionsOf(configureMenu);
 
     menu->addAction(actionCollection()->action(QStringLiteral("operations_log")));
@@ -2999,19 +2995,6 @@ void DolphinMainWindow::setupActions()
 
     KStandardAction::keyBindings(this, &DolphinMainWindow::slotKeyBindings, actionCollection());
     KStandardAction::preferences(this, &DolphinMainWindow::editSettings, actionCollection());
-
-    QAction *backUpAction =
-        actionCollection()->addAction(QStringLiteral("backup_configuration"));
-    backUpAction->setText(i18nc("@action:inmenu", "Back Up Configuration…"));
-    backUpAction->setIcon(QIcon::fromTheme(QStringLiteral("document-export")));
-    connect(backUpAction, &QAction::triggered, this,
-            [this] { ConfigBackup::backUpInteractively(this); });
-    QAction *restoreAction =
-        actionCollection()->addAction(QStringLiteral("restore_configuration"));
-    restoreAction->setText(i18nc("@action:inmenu", "Restore Configuration…"));
-    restoreAction->setIcon(QIcon::fromTheme(QStringLiteral("document-import")));
-    connect(restoreAction, &QAction::triggered, this,
-            [this] { ConfigBackup::restoreInteractively(this); });
 
     // not in menu actions
     QList<QKeySequence> nextTabKeys = KStandardShortcut::tabNext();
@@ -4040,51 +4023,79 @@ void DolphinMainWindow::addOperationsLogToToolbar()
     createGUI();
 }
 
-void DolphinMainWindow::updateToolbarActions(const QStringList &add, const QStringList &remove)
-{
-    // What is in the file counts: another window or Configure Toolbars may have written it
-    reloadXML();
-    QDomDocument document = KXMLGUIClient::domDocument();
-    QDomElement toolbar = document.documentElement().firstChildElement(QStringLiteral("ToolBar"));
-    while (!toolbar.isNull() && toolbar.attribute(QStringLiteral("name")) != QLatin1String("mainToolBar")) {
-        toolbar = toolbar.nextSiblingElement(QStringLiteral("ToolBar"));
+void DolphinMainWindow::updateToolbarActions(const QStringList &add,
+                                             const QStringList &remove,
+                                             const QStringList &order) {
+  // What is in the file counts: another window or Configure Toolbars may have
+  // written it
+  reloadXML();
+  QDomDocument document = KXMLGUIClient::domDocument();
+  QDomElement toolbar =
+      document.documentElement().firstChildElement(QStringLiteral("ToolBar"));
+  while (!toolbar.isNull() && toolbar.attribute(QStringLiteral("name")) !=
+                                  QLatin1String("mainToolBar")) {
+    toolbar = toolbar.nextSiblingElement(QStringLiteral("ToolBar"));
+  }
+  if (toolbar.isNull()) {
+    return;
+  }
+  QHash<QString, QDomElement> entries;
+  for (QDomElement action = toolbar.firstChildElement(QStringLiteral("Action"));
+       !action.isNull();
+       action = action.nextSiblingElement(QStringLiteral("Action"))) {
+    entries.insert(action.attribute(QStringLiteral("name")), action);
+  }
+  bool changed = false;
+  for (const QString &name : remove) {
+    if (entries.contains(name)) {
+      toolbar.removeChild(entries.take(name));
+      changed = true;
     }
-    if (toolbar.isNull()) {
-        return;
+  }
+  for (const QString &name : add) {
+    if (entries.contains(name)) {
+      continue;
     }
-    QHash<QString, QDomElement> entries;
-    for (QDomElement action = toolbar.firstChildElement(QStringLiteral("Action")); !action.isNull();
+    QDomElement entry = document.createElement(QStringLiteral("Action"));
+    entry.setAttribute(QStringLiteral("name"), name);
+    const QDomElement hamburger =
+        entries.value(QStringLiteral("hamburger_menu"));
+    if (hamburger.isNull()) {
+      toolbar.appendChild(entry);
+    } else {
+      toolbar.insertBefore(entry, hamburger);
+    }
+    changed = true;
+  }
+  if (!order.isEmpty()) {
+    QList<QDomElement> places;
+    QStringList there;
+    for (QDomElement action =
+             toolbar.firstChildElement(QStringLiteral("Action"));
+         !action.isNull();
          action = action.nextSiblingElement(QStringLiteral("Action"))) {
-        entries.insert(action.attribute(QStringLiteral("name")), action);
+      if (order.contains(action.attribute(QStringLiteral("name")))) {
+        places.append(action);
+        there.append(action.attribute(QStringLiteral("name")));
+      }
     }
-    bool changed = false;
-    for (const QString &name : remove) {
-        if (entries.contains(name)) {
-            toolbar.removeChild(entries.take(name));
-            changed = true;
-        }
+    qsizetype next = 0;
+    for (const QString &name : order) {
+      if (there.contains(name)) {
+        changed = changed ||
+                  places.at(next).attribute(QStringLiteral("name")) != name;
+        places[next++].setAttribute(QStringLiteral("name"), name);
+      }
     }
-    for (const QString &name : add) {
-        if (entries.contains(name)) {
-            continue;
-        }
-        QDomElement entry = document.createElement(QStringLiteral("Action"));
-        entry.setAttribute(QStringLiteral("name"), name);
-        const QDomElement hamburger = entries.value(QStringLiteral("hamburger_menu"));
-        if (hamburger.isNull()) {
-            toolbar.appendChild(entry);
-        } else {
-            toolbar.insertBefore(entry, hamburger);
-        }
-        changed = true;
-    }
-    if (changed) {
-        KXMLGUIFactory::saveConfigFile(document, xmlFile());
-        reloadXML();
-    }
-    createGUI();
-    auto hamburgerMenu = static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu)));
-    hamburgerMenu->hideActionsOf(toolBar());
+  }
+  if (changed) {
+    KXMLGUIFactory::saveConfigFile(document, xmlFile());
+    reloadXML();
+  }
+  createGUI();
+  auto hamburgerMenu = static_cast<KHamburgerMenu *>(actionCollection()->action(
+      KStandardAction::name(KStandardAction::HamburgerMenu)));
+  hamburgerMenu->hideActionsOf(toolBar());
 }
 
 // Set a sane initial window size

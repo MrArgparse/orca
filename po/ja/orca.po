@@ -7580,14 +7580,6 @@ msgid "Scan the folders added to search again"
 msgstr "検索に追加したフォルダをもう一度スキャンします"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "設定をバックアップ…"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "設定を復元…"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "垂直タブ"
 
@@ -9381,3 +9373,55 @@ msgstr "タブの名前を変更"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "新しい名前（空にすると元に戻ります）:"
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "バックアップ先フォルダー:"
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "バックアップ"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "復元…"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "復元:"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "%1 として保存しました"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "フォルダー %1 はありません。"
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "バックアップ"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "パネル:"
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "ビュー:"
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "タブバー:"
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "フォルダーのプレビュー"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "一致する画像のないフォルダーでは画像に枠を付ける"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "画像を傾ける"

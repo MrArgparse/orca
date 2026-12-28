@@ -87,10 +87,12 @@ public:
     /** To be called after the window's menus were built anew. */
     void plug();
     /**
-     * Puts newly ticked actions on the toolbar and takes unticked ones off. Where the others are,
-     * or whether they are on it at all, is what Configure Toolbars says.
+     * Puts newly ticked actions on the toolbar and takes unticked ones off.
+     * Where the others are, or whether they are on it at all, is what Configure
+     * Toolbars says. With @p order, the ones on it take that order among the
+     * places they already have.
      */
-    void placeOnToolbar();
+    void placeOnToolbar(const QStringList &order = {});
     /** Ticks or unticks "Toolbar" by whether the action is on one, after the toolbar settings. */
     void followToolbars();
     /** Greys out the toolbar buttons and shortcuts which don't fit the selection. */

@@ -7983,14 +7983,6 @@ msgid "Scan the folders added to search again"
 msgstr "Explorar de nuevo las carpetas añadidas a la búsqueda"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "Guardar copia de la configuración…"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "Restaurar la configuración…"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "Pestañas verticales"
 
@@ -9863,3 +9855,55 @@ msgstr "Renombrar pestaña"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "Nombre nuevo (deje vacío para restablecer):"
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "Carpeta de copias:"
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "Hacer copia"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "Restaurar…"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "Restaurar:"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "Guardado como %1"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "No existe la carpeta %1."
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "Copia de seguridad"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "Paneles:"
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "Vista:"
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "Barra de pestañas:"
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "Vistas previas de carpetas"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "Borde en las imágenes de carpetas sin imagen coincidente"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "Inclinar las imágenes"

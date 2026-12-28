@@ -198,7 +198,7 @@ ecm_qt_declare_logging_category(dolphinprivate
     EXPORT DOLPHIN
 )
 
-target_sources(dolphinprivate PRIVATE views/tooltips/infotip.cpp kitemviews/private/folderpictures.cpp operations/operationslog.cpp)
+target_sources(dolphinprivate PRIVATE views/tooltips/infotip.cpp kitemviews/private/foldercollage.cpp kitemviews/private/folderpictures.cpp operations/operationslog.cpp)
 
 if(HAVE_BALOO)
     target_sources(dolphinprivate PRIVATE
@@ -341,6 +341,7 @@ target_sources(dolphinstatic PRIVATE
     search/searchhistory.cpp
     search/historydialog.cpp
     createfolders/createfoldersdialog.cpp
+    settings/backupsettingspage.cpp
     settings/configbackup.cpp
     createfolders/multicursoredit.cpp
     search/instant/fileindex.cpp

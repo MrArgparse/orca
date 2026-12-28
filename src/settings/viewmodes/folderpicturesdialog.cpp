@@ -107,6 +107,18 @@ FolderPicturesDialog::FolderPicturesDialog(QWidget *parent)
     rest->setEnabled(settings.enabled);
     connect(m_enabled, &QCheckBox::toggled, rest, &QWidget::setEnabled);
 
+    // Apart from the above: these count whether or not that is switched on
+    layout->addSpacing(12);
+    layout->addWidget(new QLabel(i18nc("@title:group", "Folder previews")));
+    m_previewTilt = new QCheckBox(i18nc("@option:check", "Tilt pictures"));
+    m_previewTilt->setChecked(settings.previewTilt);
+    layout->addWidget(m_previewTilt);
+    m_previewBorder = new QCheckBox(
+        i18nc("@option:check",
+              "Border around pictures in folders without a matching picture"));
+    m_previewBorder->setChecked(settings.previewBorder);
+    layout->addWidget(m_previewBorder);
+
     auto buttons =
         new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel |
                              QDialogButtonBox::RestoreDefaults);
@@ -121,11 +133,13 @@ FolderPicturesDialog::FolderPicturesDialog(QWidget *parent)
           m_names->setCurrentRow(0);
           m_onShares->setChecked(defaults.onShares);
           (defaults.pictureOnly ? m_pictureOnly : m_onFolder)->setChecked(true);
+          m_previewBorder->setChecked(defaults.previewBorder);
+          m_previewTilt->setChecked(defaults.previewTilt);
         });
     connect(buttons, &QDialogButtonBox::accepted, this, &FolderPicturesDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
-    resize(560, 430);
+    resize(560, 520);
 }
 
 void FolderPicturesDialog::accept()
@@ -137,6 +151,8 @@ void FolderPicturesDialog::accept()
     }
     settings.onShares = m_onShares->isChecked();
     settings.pictureOnly = m_pictureOnly->isChecked();
+    settings.previewBorder = m_previewBorder->isChecked();
+    settings.previewTilt = m_previewTilt->isChecked();
     FolderPictures::instance().store(settings);
     QDialog::accept();
 }

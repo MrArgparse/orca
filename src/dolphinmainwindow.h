@@ -99,7 +99,8 @@ public:
     QVector<DolphinViewContainer *> viewContainers() const;
 
     /** Adds and removes actions of the main toolbar, as ticked for custom actions, and builds it again. */
-    void updateToolbarActions(const QStringList &add, const QStringList &remove);
+    void updateToolbarActions(const QStringList &add, const QStringList &remove,
+                              const QStringList &order = {});
     CustomActions *customActions() const
     {
         return m_customActions;

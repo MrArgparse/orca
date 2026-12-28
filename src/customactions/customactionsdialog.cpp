@@ -26,6 +26,7 @@
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QUuid>
 #include <QVBoxLayout>
 
@@ -54,6 +55,26 @@ CustomActionsDialog::CustomActionsDialog(DolphinMainWindow *window)
         button->setAutoDefault(false);
         listButtons->addWidget(button);
     }
+
+    auto moveButtons = new QHBoxLayout;
+    left->addLayout(moveButtons);
+    auto upButton = new QPushButton(QIcon::fromTheme(QStringLiteral("go-up")),
+                                    i18nc("@action:button", "Move Up"));
+    auto downButton =
+        new QPushButton(QIcon::fromTheme(QStringLiteral("go-down")),
+                        i18nc("@action:button", "Move Down"));
+    for (QPushButton *button : {upButton, downButton}) {
+      button->setAutoDefault(false);
+      moveButtons->addWidget(button);
+    }
+    const auto enableMoves = [this, upButton, downButton] {
+      upButton->setEnabled(m_list->currentRow() > 0);
+      downButton->setEnabled(m_list->currentRow() >= 0 &&
+                             m_list->currentRow() < m_list->count() - 1);
+    };
+    connect(m_list, &QListWidget::currentRowChanged, this, enableMoves);
+    connect(upButton, &QPushButton::clicked, this, [this] { moveAction(-1); });
+    connect(downButton, &QPushButton::clicked, this, [this] { moveAction(1); });
 
     m_editing = new QWidget;
     columns->addWidget(m_editing, 1);
@@ -168,6 +189,7 @@ CustomActionsDialog::CustomActionsDialog(DolphinMainWindow *window)
 
     m_list->setCurrentRow(0);
     showRow(m_list->currentRow());
+    enableMoves();
     resize(860, 560);
 }
 
@@ -180,6 +202,23 @@ void CustomActionsDialog::add(CustomAction action)
     m_list->setCurrentRow(m_list->count() - 1);
     m_name->setFocus();
     m_name->selectAll();
+}
+
+void CustomActionsDialog::moveAction(int by) {
+  const int from = m_list->currentRow();
+  const int to = from + by;
+  if (from < 0 || to < 0 || to >= m_list->count()) {
+    return;
+  }
+  keep();
+  m_current = -1; // rows are changing under the form
+  m_actions.move(from, to);
+  {
+    const QSignalBlocker blocker(m_list);
+    m_list->insertItem(to, m_list->takeItem(from));
+    m_list->setCurrentRow(-1);
+  }
+  m_list->setCurrentRow(to);
 }
 
 void CustomActionsDialog::showRow(int row)

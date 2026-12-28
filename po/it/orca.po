@@ -7985,14 +7985,6 @@ msgid "Scan the folders added to search again"
 msgstr "Esamina di nuovo le cartelle aggiunte alla ricerca"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "Salva copia della configurazione…"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "Ripristina configurazione…"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "Schede verticali"
 
@@ -9862,3 +9854,55 @@ msgstr "Rinomina scheda"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "Nuovo nome (lascia vuoto per reimpostare):"
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "Cartella dei backup:"
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "Esegui backup"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "Ripristina…"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "Ripristino:"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "Salvato come %1"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "La cartella %1 non esiste."
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "Backup"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "Pannelli:"
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "Vista:"
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "Barra delle schede:"
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "Anteprime delle cartelle"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "Bordo alle immagini nelle cartelle senza immagine corrispondente"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "Inclina le immagini"

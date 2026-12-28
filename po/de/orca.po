@@ -8009,14 +8009,6 @@ msgid "Scan the folders added to search again"
 msgstr "Die zur Suche hinzugefügten Ordner erneut einlesen"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "Einstellungen sichern …"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "Einstellungen wiederherstellen …"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "Senkrechte Unterfenster"
 
@@ -9896,3 +9888,55 @@ msgstr "Unterfenster umbenennen"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "Neuer Name (leer lassen zum Zurücksetzen):"
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "Sicherungsordner:"
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "Sichern"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "Wiederherstellen …"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "Wiederherstellen:"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "Gespeichert als %1"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "Den Ordner %1 gibt es nicht."
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "Sicherung"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "Seitenleisten:"
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "Ansicht:"
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "Unterfensterleiste:"
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "Ordnervorschauen"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "Rahmen um Bilder in Ordnern ohne passendes Bild"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "Bilder schräg stellen"

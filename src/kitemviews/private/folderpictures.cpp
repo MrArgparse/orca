@@ -59,6 +59,8 @@ void FolderPictures::read()
     m_settings.names = group.readEntry("Names", defaultNames());
     m_settings.onShares = group.readEntry("OnShares", true);
     m_settings.pictureOnly = group.readEntry("PictureOnly", false);
+    m_settings.previewBorder = group.readEntry("PreviewBorder", true);
+    m_settings.previewTilt = group.readEntry("PreviewTilt", true);
 }
 
 const FolderPictures::Settings &FolderPictures::settings() const
@@ -74,6 +76,8 @@ void FolderPictures::store(const Settings &settings)
     group.writeEntry("Names", settings.names, flags);
     group.writeEntry("OnShares", settings.onShares, flags);
     group.writeEntry("PictureOnly", settings.pictureOnly, flags);
+    group.writeEntry("PreviewBorder", settings.previewBorder, flags);
+    group.writeEntry("PreviewTilt", settings.previewTilt, flags);
     group.sync();
     m_settings = settings;
     Q_EMIT changed();
@@ -137,21 +141,65 @@ QImage FolderPictures::find(const QString &folder, const QStringList &names)
     return QImage();
 }
 
-QImage FolderPictures::onFolder(const QImage &picture, const QIcon &folderIcon)
-{
-    QImage result(PictureSize, PictureSize, QImage::Format_ARGB32_Premultiplied);
-    result.fill(Qt::transparent);
-    QPainter painter(&result);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    folderIcon.paint(&painter, result.rect());
+qreal FolderPictures::tiltOf(const QString &folder) {
+  const size_t hash = qHash(folder);
+  const int degrees = 3 + int(hash % 6);
+  return (hash / 6) % 2 ? degrees : -degrees;
+}
 
-    // The front of the folder: below the tab, inside the edges
-    const QRect front(PictureSize * 11 / 100, PictureSize * 30 / 100, PictureSize * 78 / 100, PictureSize * 56 / 100);
-    // The whole of it, so that nothing of a cover or a poster is cut off
-    QRect shown(QPoint(0, 0), picture.size().scaled(front.size(), Qt::KeepAspectRatio));
+/** Draws @p picture within @p area as large as it goes when turned by @p angle.
+ */
+static void drawTurned(QPainter &painter, const QImage &picture,
+                       const QRectF &area, qreal angle) {
+  QImage source = picture;
+  source.setDevicePixelRatio(1);
+  const QRectF turned = QTransform().rotate(angle).mapRect(
+      QRectF(QPointF(), QSizeF(source.size())));
+  const qreal scale =
+      qMin(area.width() / turned.width(), area.height() / turned.height());
+  const QSizeF size = QSizeF(source.size()) * scale;
+  painter.save();
+  painter.setRenderHint(QPainter::Antialiasing);
+  painter.setRenderHint(QPainter::SmoothPixmapTransform);
+  painter.translate(area.center());
+  painter.rotate(angle);
+  painter.drawImage(
+      QRectF(QPointF(-size.width() / 2, -size.height() / 2), size), source);
+  painter.restore();
+}
+
+QImage FolderPictures::tilted(const QImage &picture, qreal angle) {
+  QImage result(picture.size(), QImage::Format_ARGB32_Premultiplied);
+  result.fill(Qt::transparent);
+  QPainter painter(&result);
+  drawTurned(painter, picture, QRectF(QPointF(), QSizeF(picture.size())),
+             angle);
+  painter.end();
+  result.setDevicePixelRatio(picture.devicePixelRatio());
+  return result;
+}
+
+QImage FolderPictures::onFolder(const QImage &picture, const QIcon &folderIcon,
+                                qreal angle) {
+  QImage result(PictureSize, PictureSize, QImage::Format_ARGB32_Premultiplied);
+  result.fill(Qt::transparent);
+  QPainter painter(&result);
+  painter.setRenderHint(QPainter::SmoothPixmapTransform);
+  folderIcon.paint(&painter, result.rect());
+
+  // The front of the folder: below the tab, inside the edges
+  const QRect front(PictureSize * 11 / 100, PictureSize * 30 / 100,
+                    PictureSize * 78 / 100, PictureSize * 56 / 100);
+  // The whole of it, so that nothing of a cover or a poster is cut off
+  if (angle != 0) {
+    drawTurned(painter, picture, front, angle);
+  } else {
+    QRect shown(QPoint(0, 0),
+                picture.size().scaled(front.size(), Qt::KeepAspectRatio));
     shown.moveCenter(front.center());
     painter.drawImage(shown, picture);
-    return result;
+  }
+  return result;
 }
 
 #include "moc_folderpictures.cpp"

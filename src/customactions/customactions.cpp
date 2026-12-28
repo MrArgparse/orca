@@ -230,40 +230,42 @@ void CustomActions::reload()
     updateState();
 }
 
-void CustomActions::placeOnToolbar()
-{
-    QStringList wanted;
-    for (const CustomAction &action : std::as_const(m_actions)) {
-        if (action.toolbar) {
-            wanted.append(action.actionName());
-        }
+void CustomActions::placeOnToolbar(const QStringList &order) {
+  QStringList wanted;
+  for (const CustomAction &action : std::as_const(m_actions)) {
+    if (action.toolbar) {
+      wanted.append(action.actionName());
     }
-    KSharedConfig::openStateConfig()->reparseConfiguration(); // another window may have placed them
-    KConfigGroup state = KSharedConfig::openStateConfig()->group(QStringLiteral("Toolbar"));
-    const QStringList placed = state.readEntry("CustomPlaced", QStringList());
-    QStringList add;
-    QStringList remove;
-    for (const QString &name : std::as_const(wanted)) {
-        if (!placed.contains(name)) {
-            add.append(name);
-        }
+  }
+  KSharedConfig::openStateConfig()
+      ->reparseConfiguration(); // another window may have placed them
+  KConfigGroup state =
+      KSharedConfig::openStateConfig()->group(QStringLiteral("Toolbar"));
+  const QStringList placed = state.readEntry("CustomPlaced", QStringList());
+  QStringList add;
+  QStringList remove;
+  for (const QString &name : std::as_const(wanted)) {
+    if (!placed.contains(name)) {
+      add.append(name);
     }
-    for (const QString &name : placed) {
-        if (!wanted.contains(name)) {
-            remove.append(name);
-        }
+  }
+  for (const QString &name : placed) {
+    if (!wanted.contains(name)) {
+      remove.append(name);
     }
-    const bool changed = !add.isEmpty() || !remove.isEmpty();
-    if (changed) {
-        state.writeEntry("CustomPlaced", wanted);
-        state.sync();
-    }
-    // The toolbar is built again also when only the actions themselves were replaced
-    if (changed || !wanted.isEmpty() || !m_onToolbar.isEmpty()) {
-        m_window->updateToolbarActions(add, remove);
-    }
-    m_onToolbar = wanted;
-    plug();
+  }
+  const bool changed = !add.isEmpty() || !remove.isEmpty();
+  if (changed) {
+    state.writeEntry("CustomPlaced", wanted);
+    state.sync();
+  }
+  // The toolbar is built again also when only the actions themselves were
+  // replaced
+  if (changed || !wanted.isEmpty() || !m_onToolbar.isEmpty()) {
+    m_window->updateToolbarActions(add, remove, order);
+  }
+  m_onToolbar = wanted;
+  plug();
 }
 
 void CustomActions::followToolbars()
@@ -352,25 +354,50 @@ void CustomActions::showDialog()
     auto dialog = new CustomActionsDialog(m_window);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     QStringList before; // ticked for a toolbar
+    QStringList orderBefore;
     for (const CustomAction &action : CustomAction::load()) {
-        if (action.toolbar) {
-            before.append(action.id);
-        }
+      orderBefore.append(action.actionName());
+      if (action.toolbar) {
+        before.append(action.id);
+      }
     }
-    connect(dialog, &QDialog::accepted, this, [this, before] {
-        // Unticked here: off the pane toolbar too (the main one is seen to below)
-        QStringList panes = DolphinPaneBar::items();
-        bool removed = false;
-        for (const CustomAction &action : CustomAction::load()) {
-            if (!action.toolbar && before.contains(action.id)) {
-                removed = panes.removeAll(action.actionName()) > 0 || removed;
-            }
+    connect(dialog, &QDialog::accepted, this, [this, before, orderBefore] {
+      // Unticked here: off the pane toolbar too (the main one is seen to below)
+      QStringList panes = DolphinPaneBar::items();
+      bool removed = false;
+      for (const CustomAction &action : CustomAction::load()) {
+        if (!action.toolbar && before.contains(action.id)) {
+          removed = panes.removeAll(action.actionName()) > 0 || removed;
         }
-        if (removed) {
-            DolphinPaneBar::setItems(panes);
+      }
+      QStringList order;
+      for (const CustomAction &action : CustomAction::load()) {
+        order.append(action.actionName());
+      }
+      const bool moved = order != orderBefore;
+      if (moved) {
+        // The buttons of the actions keep their places and take the new order
+        // among them
+        QList<qsizetype> places;
+        QStringList there;
+        for (qsizetype i = 0; i < panes.size(); ++i) {
+          if (order.contains(panes.at(i))) {
+            places.append(i);
+            there.append(panes.at(i));
+          }
         }
-        reload();
-        placeOnToolbar();
+        qsizetype next = 0;
+        for (const QString &name : std::as_const(order)) {
+          if (there.contains(name)) {
+            panes[places.at(next++)] = name;
+          }
+        }
+      }
+      if (removed || moved) {
+        DolphinPaneBar::setItems(panes);
+      }
+      reload();
+      placeOnToolbar(moved ? order : QStringList());
     });
     dialog->show();
 }

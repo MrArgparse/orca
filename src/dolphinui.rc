@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!DOCTYPE gui SYSTEM "kpartgui.dtd">
-<gui name="dolphin" version="51">
+<gui name="dolphin" version="52">
     <MenuBar>
         <Menu name="file">
             <Action name="new_menu" />
@@ -84,8 +84,6 @@
         <Menu name="settings">
             <Action name="window_color_sheme"/>
             <Action name="configure_pane_toolbar"/>
-            <Action name="backup_configuration"/>
-            <Action name="restore_configuration"/>
         </Menu>
     </MenuBar>
     <State name="new_file" >

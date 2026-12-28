@@ -8084,14 +8084,6 @@ msgid "Scan the folders added to search again"
 msgstr "Analyser à nouveau les dossiers ajoutés à la recherche"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "Sauvegarder la configuration…"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "Restaurer la configuration…"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "Onglets verticaux"
 
@@ -9976,3 +9968,55 @@ msgstr "Renommer l'onglet"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "Nouveau nom (laisser vide pour réinitialiser) :"
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "Dossier de sauvegarde :"
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "Sauvegarder"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "Restaurer…"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "Restauration :"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "Enregistré sous %1"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "Le dossier %1 n’existe pas."
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "Sauvegarde"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "Panneaux :"
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "Vue :"
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "Barre d’onglets :"
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "Aperçus des dossiers"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "Bordure autour des images des dossiers sans image correspondante"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "Incliner les images"

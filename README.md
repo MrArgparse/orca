@@ -26,6 +26,7 @@ Folders
 - Create many folders at once, nested ones too, with a color or icon for all of them
 - Folder sizes on demand (Ctrl+K)
 - A picture from inside a folder as its thumbnail
+- Folder previews with or without the white border and the tilt
 - Columns that stay with the folder you turned them on in
 
 Search
@@ -45,7 +46,7 @@ Files
 And the rest
 
 - Your own commands in the right-click menu, toolbar or on a shortcut
-- Back up and restore the whole configuration
+- Back up the whole configuration to a folder of your choice with one button, and restore it
 - Tray icon, so closing the window keeps Orca running
 - German, French, Spanish, Portuguese (Brazil), Italian, Dutch, Polish, Russian, Simplified Chinese and Japanese, besides English
 

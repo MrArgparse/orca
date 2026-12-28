@@ -30,6 +30,7 @@ public:
 
 private:
     void add(CustomAction action);
+    void moveAction(int by);
     void showRow(int row);
     void keep();
     void checkShortcut(const QKeySequence &shortcut);

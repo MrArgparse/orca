@@ -8,6 +8,7 @@
 
 #include "dolphindebug.h"
 #include "kfileitemmodel.h"
+#include "private/foldercollage.h"
 #include "private/folderlabels.h"
 #include "private/folderpictures.h"
 #include "private/kdirectorycontentscounter.h"
@@ -311,6 +312,7 @@ void KFileItemModelRolesUpdater::resetFolderPreviews()
     SmallHash resetData;
     resetData.insert("iconPixmap", QPixmap());
     resetData.insert("hoverSequencePixmaps", QVariant::fromValue(QVector<QPixmap>()));
+    resetData.insert("hoverSequenceWraparoundPoint", 0.0f);
 
     for (int index = 0; index <= m_model->count(); ++index) {
         if (m_model->fileItem(index).isDir()) {
@@ -1180,15 +1182,27 @@ void KFileItemModelRolesUpdater::slotFolderPicture(const QString &folder, const 
         }
         return;
     }
+    const FolderPictures::Settings &settings =
+        FolderPictures::instance().settings();
+    const qreal angle =
+        settings.previewTilt ? FolderPictures::tiltOf(folder) : 0;
     QImage image = picture;
-    if (!FolderPictures::instance().settings().pictureOnly) {
-        QString name = FolderLabels::instance()->iconName(item);
-        if (name.isEmpty()) {
-            name = item.iconName();
-        }
-        image = FolderPictures::onFolder(picture, QIcon::fromTheme(name, QIcon::fromTheme(QStringLiteral("folder"))));
+    if (!settings.pictureOnly) {
+      QString name = FolderLabels::instance()->iconName(item);
+      if (name.isEmpty()) {
+        name = item.iconName();
+      }
+      image = FolderPictures::onFolder(
+          picture,
+          QIcon::fromTheme(name, QIcon::fromTheme(QStringLiteral("folder"))),
+          angle);
     }
-    const QPixmap pixmap = transformPreviewImage(image);
+    QPixmap pixmap = transformPreviewImage(image);
+    if (settings.pictureOnly && angle != 0) {
+      // Turned after the frame is on, so that the frame leans with the picture
+      pixmap =
+          QPixmap::fromImage(FolderPictures::tilted(pixmap.toImage(), angle));
+    }
     m_folderPictures.insert(folder, pixmap);
     SmallHash data;
     data.insert("iconPixmap", pixmap);
@@ -1209,6 +1223,108 @@ void KFileItemModelRolesUpdater::forgetFolderPictures()
     m_folderPictureUrls.clear();
 }
 
+bool KFileItemModelRolesUpdater::drawsFolderPreview(
+    const KFileItem &item) const {
+  const FolderPictures::Settings &settings =
+      FolderPictures::instance().settings();
+  if ((settings.previewBorder && settings.previewTilt) || !item.isDir() ||
+      item.localPath().isEmpty() ||
+      !m_enabledPlugins.contains(QLatin1String("directorythumbnail")) ||
+      !FolderLabels::instance()->color(item).isEmpty()) {
+    return false;
+  }
+  // As KDE: none on a share unless previews of files there are allowed
+  return !item.isSlow() ||
+         KSharedConfig::openConfig()
+                 ->group(QStringLiteral("PreviewSettings"))
+                 .readEntry<qulonglong>("MaximumRemoteSize", 0) > 0;
+}
+
+FolderCollage *
+KFileItemModelRolesUpdater::createFolderCollage(const KFileItem &item,
+                                                int page) {
+  const FolderPictures::Settings &settings =
+      FolderPictures::instance().settings();
+  FolderCollage::Options options;
+  options.devicePixelRatio = m_devicePixelRatio;
+  options.folder = QIcon::fromTheme(item.iconName(),
+                                    QIcon::fromTheme(QStringLiteral("folder")))
+                       .pixmap(cacheSize(), m_devicePixelRatio)
+                       .toImage();
+  const QSize wanted = cacheSize() * m_devicePixelRatio;
+  if (options.folder.width() < wanted.width()) {
+    options.folder = options.folder.scaled(wanted, Qt::KeepAspectRatio,
+                                           Qt::SmoothTransformation);
+  }
+  options.plugins = m_enabledPlugins;
+  options.page = page;
+  options.border = settings.previewBorder;
+  options.tilt = settings.previewTilt;
+  return new FolderCollage(item, options, this);
+}
+
+void KFileItemModelRolesUpdater::startFolderCollages() {
+  while (m_collages.size() < 2 && !m_pendingCollages.isEmpty()) {
+    const KFileItem item = m_pendingCollages.takeFirst();
+    if (m_model->index(item) < 0) {
+      continue;
+    }
+    FolderCollage *job = createFolderCollage(item, 0);
+    connect(job, &FolderCollage::finished, this,
+            &KFileItemModelRolesUpdater::slotFolderCollage);
+    m_collages.append(job);
+  }
+}
+
+void KFileItemModelRolesUpdater::slotFolderCollage(FolderCollage *job,
+                                                   const QImage &image,
+                                                   int pages) {
+  m_collages.removeOne(job);
+  const KFileItem item = job->folder();
+  const int index = m_model->index(item);
+  if (index >= 0 && m_previewShown) {
+    m_changedItems.remove(item);
+    SmallHash data = rolesData(item, index);
+    const QPixmap own = folderPicture(item);
+    data.insert("iconPixmap",
+                own.isNull() ? transformPreviewImage(image) : own);
+    data.insert("supportsSequencing", own.isNull() && pages > 1);
+    data.insert("hoverSequencePixmaps",
+                QVariant::fromValue(QVector<QPixmap>()));
+    data.insert("hoverSequenceWraparoundPoint", float(qMax(pages, 1)));
+    setModelData(index, data);
+    applyResolvedRoles(index, ResolveAll, item);
+    m_finishedItems.insert(item);
+  }
+  startFolderCollages();
+}
+
+void KFileItemModelRolesUpdater::slotHoverFolderCollage(FolderCollage *job,
+                                                        const QImage &image,
+                                                        int pages) {
+  Q_UNUSED(pages)
+  m_hoverCollage = nullptr;
+  const int index = m_model->index(job->folder());
+  if (index < 0) {
+    return;
+  }
+  SmallHash data = m_model->data(index);
+  QVector<QPixmap> pixmaps =
+      data["hoverSequencePixmaps"].value<QVector<QPixmap>>();
+  if (pixmaps.size() == job->page()) {
+    pixmaps.append(transformPreviewImage(image));
+    data["hoverSequencePixmaps"] = QVariant::fromValue(pixmaps);
+    setModelData(index, data);
+  }
+  loadNextHoverSequencePreview();
+}
+
+void KFileItemModelRolesUpdater::killFolderCollages() {
+  qDeleteAll(m_collages);
+  m_collages.clear();
+  m_pendingCollages.clear();
+}
+
 void KFileItemModelRolesUpdater::startPreviewJob()
 {
     m_state = PreviewJobRunning;
@@ -1218,9 +1334,27 @@ void KFileItemModelRolesUpdater::startPreviewJob()
         return;
     }
 
-    const KFileItemList items = m_pendingPreviewItems;
+    KFileItemList items = m_pendingPreviewItems;
     m_pendingPreviewItems.clear();
     requestFolderPictures(items);
+
+    items.removeIf([this](const KFileItem &item) {
+      if (!drawsFolderPreview(item)) {
+        return false;
+      }
+      if (!m_pendingCollages.contains(item)) {
+        m_pendingCollages.append(item);
+      }
+      // Else it would count as waiting, and be asked for over and over until
+      // drawn
+      m_changedItems.remove(item);
+      return true;
+    });
+    startFolderCollages();
+    if (items.isEmpty()) {
+      m_state = Idle;
+      return;
+    }
 
     KIO::PreviewJob *job = new KIO::PreviewJob(items, cacheSize(), &m_enabledPlugins);
     job->setDevicePixelRatio(m_devicePixelRatio);
@@ -1332,6 +1466,16 @@ void KFileItemModelRolesUpdater::loadNextHoverSequencePreview()
         return;
     }
 
+    if (drawsFolderPreview(m_hoverSequenceItem)) {
+      // The number of pages is known once the first one has been drawn
+      if (wap >= 1.0f && !m_hoverCollage) {
+        m_hoverCollage = createFolderCollage(m_hoverSequenceItem, loadSeqIdx);
+        connect(m_hoverCollage, &FolderCollage::finished, this,
+                &KFileItemModelRolesUpdater::slotHoverFolderCollage);
+      }
+      return;
+    }
+
     KIO::PreviewJob *job = new KIO::PreviewJob({m_hoverSequenceItem}, cacheSize(), &m_enabledPlugins);
     job->setDevicePixelRatio(m_devicePixelRatio);
 
@@ -1349,13 +1493,20 @@ void KFileItemModelRolesUpdater::loadNextHoverSequencePreview()
 
 void KFileItemModelRolesUpdater::killHoverSequencePreviewJob()
 {
-    if (m_hoverSequencePreviewJob) {
-        disconnect(m_hoverSequencePreviewJob, &KIO::PreviewJob::generated, this, &KFileItemModelRolesUpdater::slotHoverSequenceGotPreview);
-        disconnect(m_hoverSequencePreviewJob, &KIO::PreviewJob::failed, this, &KFileItemModelRolesUpdater::slotHoverSequencePreviewFailed);
-        disconnect(m_hoverSequencePreviewJob, &KIO::PreviewJob::finished, this, &KFileItemModelRolesUpdater::slotHoverSequencePreviewJobFinished);
-        m_hoverSequencePreviewJob->kill();
-        m_hoverSequencePreviewJob = nullptr;
-    }
+  delete m_hoverCollage;
+  m_hoverCollage = nullptr;
+
+  if (m_hoverSequencePreviewJob) {
+    disconnect(m_hoverSequencePreviewJob, &KIO::PreviewJob::generated, this,
+               &KFileItemModelRolesUpdater::slotHoverSequenceGotPreview);
+    disconnect(m_hoverSequencePreviewJob, &KIO::PreviewJob::failed, this,
+               &KFileItemModelRolesUpdater::slotHoverSequencePreviewFailed);
+    disconnect(
+        m_hoverSequencePreviewJob, &KIO::PreviewJob::finished, this,
+        &KFileItemModelRolesUpdater::slotHoverSequencePreviewJobFinished);
+    m_hoverSequencePreviewJob->kill();
+    m_hoverSequencePreviewJob = nullptr;
+  }
 }
 
 void KFileItemModelRolesUpdater::updateChangedItems()
@@ -1714,14 +1865,20 @@ void KFileItemModelRolesUpdater::updateAllPreviews()
 
 void KFileItemModelRolesUpdater::killPreviewJob()
 {
-    if (m_previewJob) {
-        disconnect(m_previewJob, &KIO::PreviewJob::generated, this, &KFileItemModelRolesUpdater::slotGotPreview);
-        disconnect(m_previewJob, &KIO::PreviewJob::failed, this, &KFileItemModelRolesUpdater::slotPreviewFailed);
-        disconnect(m_previewJob, &KIO::PreviewJob::finished, this, &KFileItemModelRolesUpdater::slotPreviewJobFinished);
-        m_previewJob->kill();
-        m_previewJob = nullptr;
-        m_pendingPreviewItems.clear();
-    }
+  // Those not drawn yet are asked for again like the others
+  killFolderCollages();
+
+  if (m_previewJob) {
+    disconnect(m_previewJob, &KIO::PreviewJob::generated, this,
+               &KFileItemModelRolesUpdater::slotGotPreview);
+    disconnect(m_previewJob, &KIO::PreviewJob::failed, this,
+               &KFileItemModelRolesUpdater::slotPreviewFailed);
+    disconnect(m_previewJob, &KIO::PreviewJob::finished, this,
+               &KFileItemModelRolesUpdater::slotPreviewJobFinished);
+    m_previewJob->kill();
+    m_previewJob = nullptr;
+    m_pendingPreviewItems.clear();
+  }
 }
 
 QList<int> KFileItemModelRolesUpdater::indexesToResolve() const

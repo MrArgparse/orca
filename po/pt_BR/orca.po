@@ -7963,14 +7963,6 @@ msgid "Scan the folders added to search again"
 msgstr "Varrer de novo as pastas adicionadas à pesquisa"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "Fazer backup da configuração…"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "Restaurar configuração…"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "Abas verticais"
 
@@ -9839,3 +9831,55 @@ msgstr "Renomear aba"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "Novo nome (deixe vazio para redefinir):"
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "Pasta de backup:"
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "Fazer backup"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "Restaurar…"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "Restauração:"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "Salvo como %1"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "Não existe a pasta %1."
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "Backup"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "Painéis:"
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "Visualização:"
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "Barra de abas:"
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "Pré-visualizações de pastas"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "Borda nas imagens de pastas sem imagem correspondente"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "Inclinar as imagens"

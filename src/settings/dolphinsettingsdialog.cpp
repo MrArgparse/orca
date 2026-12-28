@@ -6,6 +6,8 @@
 
 #include "dolphinsettingsdialog.h"
 
+#include "backupsettingspage.h"
+
 #include "config-dolphin.h"
 #include "contextmenu/contextmenusettingspage.h"
 #include "dolphin_generalsettings.h"
@@ -85,6 +87,15 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
         connect(trashSettingsPage, &TrashSettingsPage::changed, this, &DolphinSettingsDialog::enableApply);
     }
 
+    // Backup
+    auto backupSettingsPage = new BackupSettingsPage(this);
+    KPageWidgetItem *backupSettingsFrame =
+        addPage(backupSettingsPage, i18nc("@title:group", "Backup"));
+    backupSettingsFrame->setIcon(
+        QIcon::fromTheme(QStringLiteral("document-export")));
+    connect(backupSettingsPage, &BackupSettingsPage::changed, this,
+            &DolphinSettingsDialog::enableApply);
+
     m_pages.append(interfaceSettingsPage);
     m_pages.append(viewSettingsPage);
     m_pages.append(contextMenuSettingsPage);
@@ -92,6 +103,7 @@ DolphinSettingsDialog::DolphinSettingsDialog(const QUrl &url, QWidget *parent, K
     if (trashSettingsPage) {
         m_pages.append(trashSettingsPage);
     }
+    m_pages.append(backupSettingsPage);
     // Create the buttons last so they are also last in the keyboard Tab focus order.
     QDialogButtonBox *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults);
     box->button(QDialogButtonBox::Apply)->setEnabled(false);

@@ -7515,14 +7515,6 @@ msgid "Scan the folders added to search again"
 msgstr "重新扫描已添加到搜索的文件夹"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "备份配置…"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "恢复配置…"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "垂直标签页"
 
@@ -9313,3 +9305,55 @@ msgstr "重命名标签页"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "新名称（留空则重置）："
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "备份文件夹："
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "备份"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "恢复…"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "恢复："
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "已保存为 %1"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "没有文件夹 %1。"
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "备份"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "面板："
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "视图："
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "标签栏："
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "文件夹预览"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "没有匹配图片的文件夹中的图片加边框"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "图片倾斜显示"

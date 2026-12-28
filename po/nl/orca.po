@@ -7965,14 +7965,6 @@ msgid "Scan the folders added to search again"
 msgstr "De aan het zoeken toegevoegde mappen opnieuw scannen"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "Reservekopie van instellingen maken…"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "Instellingen terugzetten…"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "Verticale tabbladen"
 
@@ -9840,3 +9832,55 @@ msgstr "Tabblad hernoemen"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "Nieuwe naam (leeg laten om te herstellen):"
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "Map voor reservekopieën:"
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "Reservekopie maken"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "Herstellen…"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "Herstellen:"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "Opgeslagen als %1"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "Er is geen map %1."
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "Reservekopie"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "Panelen:"
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "Weergave:"
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "Tabbladbalk:"
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "Mapvoorbeelden"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "Rand om afbeeldingen in mappen zonder passende afbeelding"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "Afbeeldingen schuin zetten"

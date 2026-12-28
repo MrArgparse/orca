@@ -7,14 +7,16 @@
 #include "global.h"
 #include "transfers/transfermanager.h"
 
+#include <KConfigGroup>
 #include <KLocalizedString>
 #include <KMessageBox>
 #include <KSharedConfig>
+#include <KShell>
 #include <KZip>
 
 #include <QCheckBox>
 #include <QCoreApplication>
-#include <QDate>
+#include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -248,36 +250,53 @@ QString ConfigBackup::restore(const QString &archive, int parts) {
   return QString();
 }
 
-void ConfigBackup::backUpInteractively(QWidget *parent) {
-  const QString title = i18nc("@title:window", "Back Up Configuration");
-  const int parts = chooseParts(parent, title, i18nc("@info", "Back up:"),
-                                i18nc("@action:button", "Back Up…"), AllParts);
-  if (!parts) {
-    return;
+QString ConfigBackup::folder() {
+  const QString folder = KSharedConfig::openConfig()
+                             ->group(QStringLiteral("Backup"))
+                             .readPathEntry("Folder", QString());
+  return folder.isEmpty() ? QDir::homePath() : folder;
+}
+
+int ConfigBackup::chosenParts() {
+  return KSharedConfig::openConfig()
+      ->group(QStringLiteral("Backup"))
+      .readEntry("Parts", AllParts);
+}
+
+void ConfigBackup::setChoice(const QString &folder, int parts) {
+  KConfigGroup group =
+      KSharedConfig::openConfig()->group(QStringLiteral("Backup"));
+  group.writePathEntry("Folder", KShell::tildeExpand(folder.trimmed()));
+  group.writeEntry("Parts", parts);
+  group.sync();
+}
+
+QString ConfigBackup::backUpToFolder(const QString &folder, int parts,
+                                     QString *archive) {
+  // Not created: a share which is not mounted would leave the backup on the
+  // local disk
+  if (!QDir::isAbsolutePath(folder) || !QFileInfo(folder).isDir()) {
+    return i18nc("@info", "There is no folder %1.", folder);
   }
-  const QString name = QDir::homePath() + QLatin1String("/orca-backup-") +
-                       QDate::currentDate().toString(Qt::ISODate) +
-                       QLatin1String(".zip");
-  const QString archive = QFileDialog::getSaveFileName(
-      parent, title, name, i18nc("file type", "Zip archive (*.zip)"));
-  if (archive.isEmpty()) {
-    return;
+  const QString stem = QDir(folder).filePath(
+      QLatin1String("orca-backup-") + QDateTime::currentDateTime().toString(
+                                          QStringLiteral("yyyy-MM-dd-HHmmss")));
+  // Twice within one second must not replace the first
+  QString name = stem + QLatin1String(".zip");
+  for (int i = 2; QFileInfo::exists(name); ++i) {
+    name = stem + QStringLiteral("-%1.zip").arg(i);
   }
-  const QString error = backUp(archive, parts);
-  if (!error.isEmpty()) {
-    KMessageBox::error(parent, error);
-  } else {
-    KMessageBox::information(
-        parent,
-        i18nc("@info", "The configuration was backed up to %1.", archive));
+  const QString error = backUp(name, parts);
+  if (error.isEmpty()) {
+    *archive = name;
   }
+  return error;
 }
 
 void ConfigBackup::restoreInteractively(QWidget *parent) {
   const QString title = i18nc("@title:window", "Restore Configuration");
-  const QString archive =
-      QFileDialog::getOpenFileName(parent, title, QDir::homePath(),
-                                   i18nc("file type", "Zip archive (*.zip)"));
+  const QString archive = QFileDialog::getOpenFileName(
+      parent, title, folder(), i18nc("file type", "Zip archive (*.zip)"));
   if (archive.isEmpty()) {
     return;
   }

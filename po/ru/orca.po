@@ -8089,14 +8089,6 @@ msgid "Scan the folders added to search again"
 msgstr "Заново просканировать папки, добавленные в поиск"
 
 msgctxt "@action:inmenu"
-msgid "Back Up Configuration…"
-msgstr "Сохранить резервную копию настроек…"
-
-msgctxt "@action:inmenu"
-msgid "Restore Configuration…"
-msgstr "Восстановить настройки…"
-
-msgctxt "@action:inmenu"
 msgid "Vertical Tabs"
 msgstr "Вертикальные вкладки"
 
@@ -9975,3 +9967,55 @@ msgstr "Переименование вкладки"
 msgctxt "@label:textbox"
 msgid "New name (leave empty to reset):"
 msgstr "Новое название (пусто — вернуть исходное):"
+
+msgctxt "@label:textbox"
+msgid "Backup folder:"
+msgstr "Папка резервных копий:"
+
+msgctxt "@action:button"
+msgid "Back Up"
+msgstr "Создать копию"
+
+msgctxt "@action:button"
+msgid "Restore…"
+msgstr "Восстановить…"
+
+msgctxt "@title:group"
+msgid "Restore:"
+msgstr "Восстановление:"
+
+msgctxt "@info"
+msgid "Saved as %1"
+msgstr "Сохранено как %1"
+
+msgctxt "@info"
+msgid "There is no folder %1."
+msgstr "Папки %1 нет."
+
+msgctxt "@title:group"
+msgid "Backup"
+msgstr "Резервная копия"
+
+msgctxt "@title:group"
+msgid "Panels:"
+msgstr "Панели:"
+
+msgctxt "@title:group"
+msgid "View:"
+msgstr "Вид:"
+
+msgctxt "@title:group"
+msgid "Tab bar:"
+msgstr "Панель вкладок:"
+
+msgctxt "@title:group"
+msgid "Folder previews"
+msgstr "Миниатюры папок"
+
+msgctxt "@option:check"
+msgid "Border around pictures in folders without a matching picture"
+msgstr "Рамка вокруг изображений в папках без подходящей картинки"
+
+msgctxt "@option:check"
+msgid "Tilt pictures"
+msgstr "Наклонять изображения"

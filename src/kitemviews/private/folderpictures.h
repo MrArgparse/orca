@@ -35,6 +35,9 @@ public:
         QStringList names;
         bool onShares = true;
         bool pictureOnly = false;
+        // How the preview of folders without such a picture looks
+        bool previewBorder = true;
+        bool previewTilt = true;
     };
 
     static FolderPictures &instance();
@@ -52,9 +55,16 @@ public:
     /** The first of @p names which is a readable picture in @p folder. */
     static QImage find(const QString &folder, const QStringList &names);
     /** @p picture drawn on the front of @p folderIcon. */
-    static QImage onFolder(const QImage &picture, const QIcon &folderIcon);
+    static QImage onFolder(const QImage &picture, const QIcon &folderIcon,
+                           qreal angle = 0);
+    /** How far the picture of @p folder leans, in degrees: the same every time,
+     * and never so little as to look straight. */
+    static qreal tiltOf(const QString &folder);
+    /** @p picture turned by @p angle and made small enough to stay within its
+     * own size. */
+    static QImage tilted(const QImage &picture, qreal angle);
 
-Q_SIGNALS:
+  Q_SIGNALS:
     void loaded(const QString &folder, const QImage &picture, const std::shared_ptr<std::atomic_bool> &cancelled);
     void changed();
 
