@@ -219,6 +219,34 @@
         <entry name="LockedPanels" type="StringList">
             <label>Panels locked on their own, while not all of them are</label>
         </entry>
+        <entry name="DefaultPlacesWidth" type="Int">
+            <label>Width Places goes back to; 0 for its own</label>
+            <default>0</default>
+        </entry>
+        <entry name="DefaultFoldersWidth" type="Int">
+            <label>Width Folders goes back to; 0 for its own</label>
+            <default>0</default>
+        </entry>
+        <entry name="DefaultInformationWidth" type="Int">
+            <label>Width Information goes back to; 0 for its own</label>
+            <default>0</default>
+        </entry>
+        <entry name="DefaultTerminalHeight" type="Int">
+            <label>Height the terminal goes back to; 0 for its own</label>
+            <default>0</default>
+        </entry>
+        <entry name="DefaultTabsWidth" type="Int">
+            <label>Width the tab columns go back to</label>
+            <default>200</default>
+        </entry>
+        <entry name="DefaultLeftShare" type="Int">
+            <label>Percent of the width for the left pane</label>
+            <default>50</default>
+        </entry>
+        <entry name="DefaultTopShare" type="Int">
+            <label>Percent of the height for the top pane</label>
+            <default>50</default>
+        </entry>
         <entry name="PanelSizeGuides" type="Bool">
             <label>Show guides when panel sizes line up</label>
             <default>true</default>

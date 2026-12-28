@@ -40,6 +40,9 @@ public:
     /**
      * @return True if there is more than one pane.
      */
+    /** Between the left and the right panes. */
+    QSplitter *paneSplitter() const;
+
     bool splitViewEnabled() const;
 
     /**

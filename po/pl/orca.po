@@ -9904,10 +9904,6 @@ msgctxt "@option:check Window Settings"
 msgid "Show guides when panel sizes line up"
 msgstr "Pokazuj prowadnice, gdy rozmiary paneli się zrównają"
 
-msgctxt "@action:button"
-msgid "Reset Panel Sizes"
-msgstr "Przywróć rozmiary paneli"
-
 msgctxt "@info the edges of two panels are at the same height"
 msgid "Level"
 msgstr "Równo"
@@ -9919,3 +9915,83 @@ msgstr "%1 px"
 msgctxt "@option:check"
 msgid "Border around pictures"
 msgstr "Ramka wokół obrazów"
+
+msgctxt "@action:button"
+msgid "Configure Panel Sizes…"
+msgstr "Ustaw rozmiary paneli…"
+
+msgctxt "@title:window"
+msgid "Configure Panel Sizes"
+msgstr "Ustaw rozmiary paneli"
+
+msgctxt "@item:valuesuffix pixels"
+msgid " px"
+msgstr " px"
+
+msgctxt "@item:valuesuffix percent"
+msgid " %"
+msgstr " %"
+
+msgctxt "@title:group"
+msgid "Side panels (width)"
+msgstr "Panele boczne (szerokość)"
+
+msgctxt "@label:spinbox"
+msgid "Places:"
+msgstr "Miejsca:"
+
+msgctxt "@label:spinbox"
+msgid "Folders:"
+msgstr "Katalogi:"
+
+msgctxt "@label:spinbox"
+msgid "Information:"
+msgstr "Informacje:"
+
+msgctxt "@info"
+msgid "Panels stacked in one column share the larger width."
+msgstr "Panele ułożone w jednej kolumnie dostają większą z szerokości."
+
+msgctxt "@title:group"
+msgid "Bottom panel (height)"
+msgstr "Panel dolny (wysokość)"
+
+msgctxt "@label:spinbox"
+msgid "Terminal:"
+msgstr "Terminal:"
+
+msgctxt "@title:group"
+msgid "Tab columns (width)"
+msgstr "Kolumny kart (szerokość)"
+
+msgctxt "@label:spinbox"
+msgid "All tab columns:"
+msgstr "Wszystkie kolumny kart:"
+
+msgctxt "@title:group"
+msgid "Panes"
+msgstr "Widoki"
+
+msgctxt "@label:spinbox"
+msgid "Left pane share:"
+msgstr "Udział lewego widoku:"
+
+msgctxt "@label:spinbox"
+msgid "Top pane share:"
+msgstr "Udział górnego widoku:"
+
+msgctxt "@action:button"
+msgid "Use Current Sizes"
+msgstr "Użyj bieżących rozmiarów"
+
+msgctxt "@action:button"
+msgid "Restore Built-in Sizes"
+msgstr "Przywróć wbudowane rozmiary"
+
+msgctxt "@action:button"
+msgid "Reset Sizes Now"
+msgstr "Przywróć rozmiary teraz"
+
+msgctxt "@info:tooltip"
+msgid "Applies the values above to this window"
+msgstr "Stosuje powyższe wartości do tego okna"

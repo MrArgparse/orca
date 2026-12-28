@@ -52,6 +52,8 @@ DolphinTabPage::DolphinTabPage(const QUrl &primaryUrl, const QUrl &secondaryUrl,
     m_panes[0]->setActive(true);
 }
 
+QSplitter *DolphinTabPage::paneSplitter() const { return m_splitter; }
+
 bool DolphinTabPage::splitViewEnabled() const
 {
     return viewContainers().size() > 1;

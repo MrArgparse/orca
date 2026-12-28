@@ -120,7 +120,18 @@ A column you turn on in the details view stays on in that folder only. Every oth
 
 Panels are locked to begin with. Right-click a panel's header, or the panel itself, for **Lock This Panel** and **Reset Size**; clicking the padlock in a header unlocks just that panel. **Lock Panels** in the menu still does all of them. A locked panel's edges can't be dragged, though resizing the window can still change its size. The tab sidebar is locked only when all panels are.
 
-**Reset All Panel Sizes** is in the menu, in **Configure Orca → Interface → Folders & Tabs**, and can be added to the toolbar. While you drag an unlocked panel, a guide shows when the left and right sides become equally wide, or a split on one side comes level with one on the other, and letting go snaps to it. The guides can be switched off on the same settings page.
+**Reset All Panel Sizes** is in the menu and can be added to the toolbar. It puts side panels, the tab columns and the pane dividers back to their default sizes. Set those under **Configure Orca → Interface → Folders & Tabs → Configure Panel Sizes**: type the values, or arrange the window and click **Use Current Sizes**.
+
+While you drag a side panel, a tab column or a pane divider, guides show the sizes, highlight them when they line up and snap on letting go:
+
+| What you drag | Highlighted when |
+|---|---|
+| A tab column's edge | it is as wide as another tab column, or a side panel |
+| The line between top and bottom panes | it is level with the one in the other column, or halfway if there is none |
+| The line between left and right panes | both sides are equally wide |
+| A side panel's edge | it is as wide as the panel on the other side, or a tab column |
+
+Pane dividers can always be dragged. Side panels and tab columns have to be unlocked. The guides can be switched off on the same settings page.
 
 ## Saved layouts
 

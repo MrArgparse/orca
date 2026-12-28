@@ -9897,10 +9897,6 @@ msgctxt "@option:check Window Settings"
 msgid "Show guides when panel sizes line up"
 msgstr "Hulplijnen tonen als paneelgroottes gelijk liggen"
 
-msgctxt "@action:button"
-msgid "Reset Panel Sizes"
-msgstr "Paneelgroottes herstellen"
-
 msgctxt "@info the edges of two panels are at the same height"
 msgid "Level"
 msgstr "Gelijk"
@@ -9912,3 +9908,83 @@ msgstr "%1 px"
 msgctxt "@option:check"
 msgid "Border around pictures"
 msgstr "Rand om afbeeldingen"
+
+msgctxt "@action:button"
+msgid "Configure Panel Sizes…"
+msgstr "Paneelgroottes instellen…"
+
+msgctxt "@title:window"
+msgid "Configure Panel Sizes"
+msgstr "Paneelgroottes instellen"
+
+msgctxt "@item:valuesuffix pixels"
+msgid " px"
+msgstr " px"
+
+msgctxt "@item:valuesuffix percent"
+msgid " %"
+msgstr " %"
+
+msgctxt "@title:group"
+msgid "Side panels (width)"
+msgstr "Zijpanelen (breedte)"
+
+msgctxt "@label:spinbox"
+msgid "Places:"
+msgstr "Locaties:"
+
+msgctxt "@label:spinbox"
+msgid "Folders:"
+msgstr "Mappen:"
+
+msgctxt "@label:spinbox"
+msgid "Information:"
+msgstr "Informatie:"
+
+msgctxt "@info"
+msgid "Panels stacked in one column share the larger width."
+msgstr "Panelen boven elkaar in een kolom krijgen de grootste breedte."
+
+msgctxt "@title:group"
+msgid "Bottom panel (height)"
+msgstr "Onderste paneel (hoogte)"
+
+msgctxt "@label:spinbox"
+msgid "Terminal:"
+msgstr "Terminal:"
+
+msgctxt "@title:group"
+msgid "Tab columns (width)"
+msgstr "Tabbladkolommen (breedte)"
+
+msgctxt "@label:spinbox"
+msgid "All tab columns:"
+msgstr "Alle tabbladkolommen:"
+
+msgctxt "@title:group"
+msgid "Panes"
+msgstr "Weergaven"
+
+msgctxt "@label:spinbox"
+msgid "Left pane share:"
+msgstr "Aandeel van de linker weergave:"
+
+msgctxt "@label:spinbox"
+msgid "Top pane share:"
+msgstr "Aandeel van de bovenste weergave:"
+
+msgctxt "@action:button"
+msgid "Use Current Sizes"
+msgstr "Huidige groottes gebruiken"
+
+msgctxt "@action:button"
+msgid "Restore Built-in Sizes"
+msgstr "Ingebouwde groottes herstellen"
+
+msgctxt "@action:button"
+msgid "Reset Sizes Now"
+msgstr "Groottes nu herstellen"
+
+msgctxt "@info:tooltip"
+msgid "Applies the values above to this window"
+msgstr "Past de waarden hierboven toe op dit venster"

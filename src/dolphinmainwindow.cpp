@@ -40,6 +40,7 @@
 #include "panels/folders/folderspanel.h"
 #include "panels/places/placespanel.h"
 #include "panels/terminal/terminalpanel.h"
+#include "panelsizesdialog.h"
 #include "panelsizing.h"
 #include "search/dolphinquery.h"
 #include "search/historydialog.h"
@@ -1866,11 +1867,12 @@ void DolphinMainWindow::applyPanelLocks() {
   }
 }
 
-void DolphinMainWindow::resetPanelSizes() {
-  m_panelSizing->resetAll();
-  if (m_viewTabs) {
-    m_viewTabs->resetWidths();
-  }
+void DolphinMainWindow::resetPanelSizes() { m_panelSizing->resetAll(); }
+
+void DolphinMainWindow::configurePanelSizes(QWidget *parent) {
+  auto dialog = new PanelSizesDialog(m_panelSizing, parent ? parent : this);
+  dialog->setAttribute(Qt::WA_DeleteOnClose);
+  dialog->open();
 }
 
 void DolphinMainWindow::slotTerminalPanelVisibilityChanged(bool visible)
@@ -2280,6 +2282,11 @@ void DolphinMainWindow::updateHamburgerMenu()
       }
     }
     menu->addAction(ac->action(QStringLiteral("panels")));
+    // An entry of its own: the menu would leave out the action itself when the
+    // toolbar has it too
+    QAction *resetSizes = ac->action(QStringLiteral("reset_panel_sizes"));
+    menu->addAction(resetSizes->icon(), resetSizes->text(), resetSizes,
+                    &QAction::trigger);
 
     // The "Configure" menu is not added to the actionCollection() because there is hardly
     // a good reason for users to put it on their toolbar.
@@ -3127,6 +3134,32 @@ void DolphinMainWindow::setupActions()
 void DolphinMainWindow::setupDockWidgets()
 {
   m_panelSizing = new PanelSizing(this);
+  PanelSizing::Host sizing;
+  sizing.tabColumns = [this] {
+    QList<PanelSizing::TabColumn> columns;
+    if (m_viewTabs) {
+      const auto shown = m_viewTabs->columns();
+      for (const auto &[side, widget] : shown) {
+        columns.append({side, widget});
+      }
+    }
+    return columns;
+  };
+  sizing.setTabWidth = [this](int side, int width) {
+    if (m_viewTabs) {
+      m_viewTabs->setColumnWidth(side, width);
+    }
+  };
+  sizing.setAllTabWidths = [this](int width) {
+    if (m_viewTabs) {
+      m_viewTabs->resetWidths(width);
+    }
+  };
+  sizing.panes = [this]() -> QSplitter * {
+    DolphinTabPage *page = m_tabWidget->currentTabPage();
+    return page ? page->paneSplitter() : nullptr;
+  };
+  m_panelSizing->setHost(sizing);
   const bool lock = GeneralSettings::lockPanels();
 
   DolphinPlacesModelSingleton::instance().placesModel()->setPanelsLocked(lock);

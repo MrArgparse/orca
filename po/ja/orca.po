@@ -9438,10 +9438,6 @@ msgctxt "@option:check Window Settings"
 msgid "Show guides when panel sizes line up"
 msgstr "パネルのサイズが揃ったらガイドを表示する"
 
-msgctxt "@action:button"
-msgid "Reset Panel Sizes"
-msgstr "パネルのサイズをリセット"
-
 msgctxt "@info the edges of two panels are at the same height"
 msgid "Level"
 msgstr "水平"
@@ -9453,3 +9449,83 @@ msgstr "%1 px"
 msgctxt "@option:check"
 msgid "Border around pictures"
 msgstr "画像に枠を付ける"
+
+msgctxt "@action:button"
+msgid "Configure Panel Sizes…"
+msgstr "パネルのサイズを設定…"
+
+msgctxt "@title:window"
+msgid "Configure Panel Sizes"
+msgstr "パネルのサイズを設定"
+
+msgctxt "@item:valuesuffix pixels"
+msgid " px"
+msgstr " px"
+
+msgctxt "@item:valuesuffix percent"
+msgid " %"
+msgstr " %"
+
+msgctxt "@title:group"
+msgid "Side panels (width)"
+msgstr "サイドパネル (幅)"
+
+msgctxt "@label:spinbox"
+msgid "Places:"
+msgstr "場所:"
+
+msgctxt "@label:spinbox"
+msgid "Folders:"
+msgstr "フォルダ:"
+
+msgctxt "@label:spinbox"
+msgid "Information:"
+msgstr "情報:"
+
+msgctxt "@info"
+msgid "Panels stacked in one column share the larger width."
+msgstr "同じ列に重ねたパネルは大きい方の幅になります。"
+
+msgctxt "@title:group"
+msgid "Bottom panel (height)"
+msgstr "下部パネル (高さ)"
+
+msgctxt "@label:spinbox"
+msgid "Terminal:"
+msgstr "端末:"
+
+msgctxt "@title:group"
+msgid "Tab columns (width)"
+msgstr "タブ列 (幅)"
+
+msgctxt "@label:spinbox"
+msgid "All tab columns:"
+msgstr "すべてのタブ列:"
+
+msgctxt "@title:group"
+msgid "Panes"
+msgstr "ペイン"
+
+msgctxt "@label:spinbox"
+msgid "Left pane share:"
+msgstr "左ペインの割合:"
+
+msgctxt "@label:spinbox"
+msgid "Top pane share:"
+msgstr "上ペインの割合:"
+
+msgctxt "@action:button"
+msgid "Use Current Sizes"
+msgstr "現在のサイズを使う"
+
+msgctxt "@action:button"
+msgid "Restore Built-in Sizes"
+msgstr "組み込みのサイズに戻す"
+
+msgctxt "@action:button"
+msgid "Reset Sizes Now"
+msgstr "今すぐサイズをリセット"
+
+msgctxt "@info:tooltip"
+msgid "Applies the values above to this window"
+msgstr "上の値をこのウィンドウに適用します"

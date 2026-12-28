@@ -77,8 +77,11 @@ public:
     /** Opens one of them again, by its place in closedTabs(). */
     void reopenClosedTab(const QWidget *view, int index);
     void refresh();
-    /** The tab sidebars back at their first width. */
-    void resetWidths();
+    /** The tab sidebars which are on screen, with the side of each. */
+    QList<std::pair<int, QWidget *>> columns() const;
+    void setColumnWidth(int side, int width);
+    /** All of them at @p width. */
+    void resetWidths(int width);
     /** The tabs of the panes which are there, for a saved layout. */
     QByteArray layoutTabs() const;
     /** Replaces the tabs with those of a layout; its panes have to be in place. */

@@ -183,109 +183,114 @@ public:
     void slotDoubleClickViewBackground(Qt::MouseButton button);
 
 public Q_SLOTS:
-    /**
-     * Opens each directory in \p dirs in a separate tab. If \a splitView is set,
-     * 2 directories are collected within one tab.
-     * \pre \a dirs must contain at least one url.
-     *
-     * @note this function is overloaded so that it is callable via DBus.
-     */
-    void openDirectories(const QStringList &dirs, bool splitView);
+  /** The dialog with the sizes "Reset All Panel Sizes" goes back to. */
+  void configurePanelSizes(QWidget *parent);
 
-    /**
-     * Opens the directories which contain the files \p files and selects all files.
-     * If \a splitView is set, 2 directories are collected within one tab.
-     * \pre \a files must contain at least one url.
-     *
-     * @note this is overloaded so that this function is callable via DBus.
-     */
-    void openFiles(const QStringList &files, bool splitView);
+  /**
+   * Opens each directory in \p dirs in a separate tab. If \a splitView is set,
+   * 2 directories are collected within one tab.
+   * \pre \a dirs must contain at least one url.
+   *
+   * @note this function is overloaded so that it is callable via DBus.
+   */
+  void openDirectories(const QStringList &dirs, bool splitView);
 
-    /**
-     * Tries to raise/activate the Dolphin window.
-     */
-    void activateWindow(const QString &activationToken);
+  /**
+   * Opens the directories which contain the files \p files and selects all
+   * files. If \a splitView is set, 2 directories are collected within one tab.
+   * \pre \a files must contain at least one url.
+   *
+   * @note this is overloaded so that this function is callable via DBus.
+   */
+  void openFiles(const QStringList &files, bool splitView);
 
-    bool isActiveWindow();
+  /**
+   * Tries to raise/activate the Dolphin window.
+   */
+  void activateWindow(const QString &activationToken);
 
-    /** @return whether the window was closed and waits in the system tray. */
-    bool isInTray();
+  bool isActiveWindow();
 
-    /** Quits this window shortly. Called by the tray icon of another Orca process. */
-    void quitSoon();
+  /** @return whether the window was closed and waits in the system tray. */
+  bool isInTray();
 
-    /** Scans this process's added search folders again. */
-    void rescanFolders();
+  /** Quits this window shortly. Called by the tray icon of another Orca
+   * process. */
+  void quitSoon();
 
-    /**
-     * Determines if a URL is open in any tab.
-     * @note Use of QString instead of QUrl is required to be callable via DBus.
-     *
-     * @param url URL to look for
-     * @returns true if url is currently open in a tab, false otherwise.
-     */
-    bool isUrlOpen(const QString &url);
+  /** Scans this process's added search folders again. */
+  void rescanFolders();
 
-    /**
-     * @return Whether the item with @p url can be found in any view only by switching
-     * between already open tabs and scrolling in their primary or secondary view.
-     * @note Use of QString instead of QUrl is required to be callable via DBus.
-     */
-    bool isItemVisibleInAnyView(const QString &urlOfItem);
+  /**
+   * Determines if a URL is open in any tab.
+   * @note Use of QString instead of QUrl is required to be callable via DBus.
+   *
+   * @param url URL to look for
+   * @returns true if url is currently open in a tab, false otherwise.
+   */
+  bool isUrlOpen(const QString &url);
 
-    /**
-     * Pastes the clipboard data into the currently selected folder
-     * of the active view. If not exactly one folder is selected,
-     * no pasting is done at all.
-     */
-    void pasteIntoFolder();
+  /**
+   * @return Whether the item with @p url can be found in any view only by
+   * switching between already open tabs and scrolling in their primary or
+   * secondary view.
+   * @note Use of QString instead of QUrl is required to be callable via DBus.
+   */
+  bool isItemVisibleInAnyView(const QString &urlOfItem);
 
-    /**
-     * Implementation of the MainWindowAdaptor/QDBusAbstractAdaptor interface.
-     * Inform all affected dolphin components (panels, views) of an URL
-     * change.
-     */
-    void changeUrl(const QUrl &url);
+  /**
+   * Pastes the clipboard data into the currently selected folder
+   * of the active view. If not exactly one folder is selected,
+   * no pasting is done at all.
+   */
+  void pasteIntoFolder();
 
-    /**
-     * The current directory of the Terminal Panel has changed, probably because
-     * the user entered a 'cd' command. This slot calls changeUrl(url) and makes
-     * sure that the panel keeps the keyboard focus.
-     */
-    void slotTerminalDirectoryChanged(const QUrl &url);
+  /**
+   * Implementation of the MainWindowAdaptor/QDBusAbstractAdaptor interface.
+   * Inform all affected dolphin components (panels, views) of an URL
+   * change.
+   */
+  void changeUrl(const QUrl &url);
 
-    /** Stores all settings and quits Dolphin. */
-    void quit();
+  /**
+   * The current directory of the Terminal Panel has changed, probably because
+   * the user entered a 'cd' command. This slot calls changeUrl(url) and makes
+   * sure that the panel keeps the keyboard focus.
+   */
+  void slotTerminalDirectoryChanged(const QUrl &url);
 
-    /** Quits this window and every other Orca window. */
-    void quitAll();
+  /** Stores all settings and quits Dolphin. */
+  void quit();
 
-    /** Rescans the added search folders in every Orca window. */
-    void rescanNow();
+  /** Quits this window and every other Orca window. */
+  void quitAll();
 
-    void configureToolbars() override;
+  /** Rescans the added search folders in every Orca window. */
+  void rescanNow();
 
-    /**
-     * Opens a new tab in the background showing the URL \a url.
-     * @return A pointer to the opened DolphinTabPage.
-     */
-    DolphinTabPage *openNewTab(const QUrl &url);
+  void configureToolbars() override;
 
-    /**
-     * Opens a new tab  showing the URL \a url and activate it.
-     */
-    void openNewTabAndActivate(const QUrl &url);
+  /**
+   * Opens a new tab in the background showing the URL \a url.
+   * @return A pointer to the opened DolphinTabPage.
+   */
+  DolphinTabPage *openNewTab(const QUrl &url);
 
-    /**
-     * Opens a new window showing the URL \a url.
-     */
-    void openNewWindow(const QUrl &url);
+  /**
+   * Opens a new tab  showing the URL \a url and activate it.
+   */
+  void openNewTabAndActivate(const QUrl &url);
 
-    /** @see GeneralSettings::splitViewChanged() */
-    void slotSplitViewChanged();
+  /**
+   * Opens a new window showing the URL \a url.
+   */
+  void openNewWindow(const QUrl &url);
 
-    /** @see GeneralSettings::tabBarChanged() */
-    void slotTabBarChanged();
+  /** @see GeneralSettings::splitViewChanged() */
+  void slotSplitViewChanged();
+
+  /** @see GeneralSettings::tabBarChanged() */
+  void slotTabBarChanged();
 
 Q_SIGNALS:
     /**

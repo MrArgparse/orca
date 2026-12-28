@@ -9370,10 +9370,6 @@ msgctxt "@option:check Window Settings"
 msgid "Show guides when panel sizes line up"
 msgstr "面板尺寸对齐时显示参考线"
 
-msgctxt "@action:button"
-msgid "Reset Panel Sizes"
-msgstr "重置面板大小"
-
 msgctxt "@info the edges of two panels are at the same height"
 msgid "Level"
 msgstr "已对齐"
@@ -9385,3 +9381,83 @@ msgstr "%1 像素"
 msgctxt "@option:check"
 msgid "Border around pictures"
 msgstr "图片加边框"
+
+msgctxt "@action:button"
+msgid "Configure Panel Sizes…"
+msgstr "配置面板大小…"
+
+msgctxt "@title:window"
+msgid "Configure Panel Sizes"
+msgstr "配置面板大小"
+
+msgctxt "@item:valuesuffix pixels"
+msgid " px"
+msgstr " 像素"
+
+msgctxt "@item:valuesuffix percent"
+msgid " %"
+msgstr " %"
+
+msgctxt "@title:group"
+msgid "Side panels (width)"
+msgstr "侧边面板（宽度）"
+
+msgctxt "@label:spinbox"
+msgid "Places:"
+msgstr "位置："
+
+msgctxt "@label:spinbox"
+msgid "Folders:"
+msgstr "文件夹："
+
+msgctxt "@label:spinbox"
+msgid "Information:"
+msgstr "信息："
+
+msgctxt "@info"
+msgid "Panels stacked in one column share the larger width."
+msgstr "同一列中叠放的面板取较大的宽度。"
+
+msgctxt "@title:group"
+msgid "Bottom panel (height)"
+msgstr "底部面板（高度）"
+
+msgctxt "@label:spinbox"
+msgid "Terminal:"
+msgstr "终端："
+
+msgctxt "@title:group"
+msgid "Tab columns (width)"
+msgstr "标签栏（宽度）"
+
+msgctxt "@label:spinbox"
+msgid "All tab columns:"
+msgstr "所有标签栏："
+
+msgctxt "@title:group"
+msgid "Panes"
+msgstr "窗格"
+
+msgctxt "@label:spinbox"
+msgid "Left pane share:"
+msgstr "左窗格占比："
+
+msgctxt "@label:spinbox"
+msgid "Top pane share:"
+msgstr "上窗格占比："
+
+msgctxt "@action:button"
+msgid "Use Current Sizes"
+msgstr "使用当前大小"
+
+msgctxt "@action:button"
+msgid "Restore Built-in Sizes"
+msgstr "恢复内置大小"
+
+msgctxt "@action:button"
+msgid "Reset Sizes Now"
+msgstr "立即重置大小"
+
+msgctxt "@info:tooltip"
+msgid "Applies the values above to this window"
+msgstr "将上述数值应用到此窗口"

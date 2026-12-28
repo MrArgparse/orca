@@ -588,9 +588,29 @@ void ViewTabs::later()
     }
 }
 
-void ViewTabs::resetWidths() {
+QList<std::pair<int, QWidget *>> ViewTabs::columns() const {
+  QList<std::pair<int, QWidget *>> result;
+  for (int side = 0; side < SideCount; ++side) {
+    const Side &s = m_side[side];
+    if (s.vertical && s.panel && s.panel->isVisible()) {
+      result.append({side, s.panel.data()});
+    }
+  }
+  return result;
+}
+
+void ViewTabs::setColumnWidth(int side, int width) {
+  Side &s = m_side[side];
+  if (s.host) {
+    s.width = qBound(100, width, qMax(100, s.host->width() / 2));
+    place(side);
+    save();
+  }
+}
+
+void ViewTabs::resetWidths(int width) {
   for (Side &side : m_side) {
-    side.width = 200;
+    side.width = qMax(100, width);
   }
   refresh();
   save();
@@ -952,6 +972,9 @@ void ViewTabs::build(int side)
         handle->released = [this] {
             save();
         };
+        handle->setObjectName(
+            QStringLiteral("orca_tabs_width")); // for the size guides
+        handle->setProperty("side", side);
         s.handle = handle;
     } else {
         auto bar = new ColorTabBar(panel);

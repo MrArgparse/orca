@@ -10033,10 +10033,6 @@ msgctxt "@option:check Window Settings"
 msgid "Show guides when panel sizes line up"
 msgstr "Afficher des repères quand les tailles des panneaux s’alignent"
 
-msgctxt "@action:button"
-msgid "Reset Panel Sizes"
-msgstr "Réinitialiser la taille des panneaux"
-
 msgctxt "@info the edges of two panels are at the same height"
 msgid "Level"
 msgstr "Alignés"
@@ -10048,3 +10044,84 @@ msgstr "%1 px"
 msgctxt "@option:check"
 msgid "Border around pictures"
 msgstr "Bordure autour des images"
+
+msgctxt "@action:button"
+msgid "Configure Panel Sizes…"
+msgstr "Configurer la taille des panneaux…"
+
+msgctxt "@title:window"
+msgid "Configure Panel Sizes"
+msgstr "Configurer la taille des panneaux"
+
+msgctxt "@item:valuesuffix pixels"
+msgid " px"
+msgstr " px"
+
+msgctxt "@item:valuesuffix percent"
+msgid " %"
+msgstr " %"
+
+msgctxt "@title:group"
+msgid "Side panels (width)"
+msgstr "Panneaux latéraux (largeur)"
+
+msgctxt "@label:spinbox"
+msgid "Places:"
+msgstr "Emplacements :"
+
+msgctxt "@label:spinbox"
+msgid "Folders:"
+msgstr "Dossiers :"
+
+msgctxt "@label:spinbox"
+msgid "Information:"
+msgstr "Informations :"
+
+msgctxt "@info"
+msgid "Panels stacked in one column share the larger width."
+msgstr ""
+"Les panneaux empilés dans une colonne partagent la plus grande largeur."
+
+msgctxt "@title:group"
+msgid "Bottom panel (height)"
+msgstr "Panneau inférieur (hauteur)"
+
+msgctxt "@label:spinbox"
+msgid "Terminal:"
+msgstr "Terminal :"
+
+msgctxt "@title:group"
+msgid "Tab columns (width)"
+msgstr "Colonnes d’onglets (largeur)"
+
+msgctxt "@label:spinbox"
+msgid "All tab columns:"
+msgstr "Toutes les colonnes d’onglets :"
+
+msgctxt "@title:group"
+msgid "Panes"
+msgstr "Vues"
+
+msgctxt "@label:spinbox"
+msgid "Left pane share:"
+msgstr "Part de la vue de gauche :"
+
+msgctxt "@label:spinbox"
+msgid "Top pane share:"
+msgstr "Part de la vue du haut :"
+
+msgctxt "@action:button"
+msgid "Use Current Sizes"
+msgstr "Utiliser les tailles actuelles"
+
+msgctxt "@action:button"
+msgid "Restore Built-in Sizes"
+msgstr "Rétablir les tailles d’origine"
+
+msgctxt "@action:button"
+msgid "Reset Sizes Now"
+msgstr "Réinitialiser les tailles maintenant"
+
+msgctxt "@info:tooltip"
+msgid "Applies the values above to this window"
+msgstr "Applique les valeurs ci-dessus à cette fenêtre"

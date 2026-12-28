@@ -9,11 +9,9 @@
 #include "dolphinviewcontainer.h"
 #include "global.h"
 
-#include <KActionCollection>
 #include <KLocalizedString>
 #include <KMessageBox>
 #include <KProtocolManager>
-#include <KXmlGuiWindow>
 
 #ifndef IS_KCM
 #include <QApplication>
@@ -170,18 +168,15 @@ FoldersTabsSettingsPage::FoldersTabsSettingsPage(QWidget *parent)
         new QCheckBox(i18nc("@option:check Window Settings",
                             "Show guides when panel sizes line up"));
     topLayout->addRow(QString(), m_panelSizeGuides);
-    auto resetPanelSizes =
-        new QPushButton(i18nc("@action:button", "Reset Panel Sizes"));
-    resetPanelSizes->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-    topLayout->addRow(QString(), resetPanelSizes);
-    // Done at once, on the window the dialog belongs to
-    connect(resetPanelSizes, &QPushButton::clicked, this, [this] {
-      if (auto window =
-              qobject_cast<KXmlGuiWindow *>(this->window()->parentWidget())) {
-        if (QAction *action = window->actionCollection()->action(
-                QStringLiteral("reset_panel_sizes"))) {
-          action->trigger();
-        }
+    auto panelSizes =
+        new QPushButton(i18nc("@action:button", "Configure Panel Sizes…"));
+    panelSizes->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    topLayout->addRow(QString(), panelSizes);
+    // The window the settings belong to shows the dialog
+    connect(panelSizes, &QPushButton::clicked, this, [this] {
+      if (QWidget *window = this->window()->parentWidget()) {
+        QMetaObject::invokeMethod(window, "configurePanelSizes",
+                                  Q_ARG(QWidget *, this->window()));
       }
     });
 

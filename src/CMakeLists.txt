@@ -307,6 +307,7 @@ target_sources(dolphinstatic PRIVATE
     disabledactionnotifier.cpp
     dolphinbookmarkhandler.cpp
     panelsizing.cpp
+    panelsizesdialog.cpp
     dolphindockwidget.cpp
     paneldrag.cpp
     viewtabs.cpp

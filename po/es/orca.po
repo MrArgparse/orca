@@ -9920,10 +9920,6 @@ msgctxt "@option:check Window Settings"
 msgid "Show guides when panel sizes line up"
 msgstr "Mostrar guías cuando los tamaños de los paneles coincidan"
 
-msgctxt "@action:button"
-msgid "Reset Panel Sizes"
-msgstr "Restablecer tamaños de los paneles"
-
 msgctxt "@info the edges of two panels are at the same height"
 msgid "Level"
 msgstr "Alineados"
@@ -9935,3 +9931,83 @@ msgstr "%1 px"
 msgctxt "@option:check"
 msgid "Border around pictures"
 msgstr "Borde alrededor de las imágenes"
+
+msgctxt "@action:button"
+msgid "Configure Panel Sizes…"
+msgstr "Configurar tamaños de paneles…"
+
+msgctxt "@title:window"
+msgid "Configure Panel Sizes"
+msgstr "Configurar tamaños de paneles"
+
+msgctxt "@item:valuesuffix pixels"
+msgid " px"
+msgstr " px"
+
+msgctxt "@item:valuesuffix percent"
+msgid " %"
+msgstr " %"
+
+msgctxt "@title:group"
+msgid "Side panels (width)"
+msgstr "Paneles laterales (anchura)"
+
+msgctxt "@label:spinbox"
+msgid "Places:"
+msgstr "Lugares:"
+
+msgctxt "@label:spinbox"
+msgid "Folders:"
+msgstr "Carpetas:"
+
+msgctxt "@label:spinbox"
+msgid "Information:"
+msgstr "Información:"
+
+msgctxt "@info"
+msgid "Panels stacked in one column share the larger width."
+msgstr "Los paneles apilados en una columna comparten la anchura mayor."
+
+msgctxt "@title:group"
+msgid "Bottom panel (height)"
+msgstr "Panel inferior (altura)"
+
+msgctxt "@label:spinbox"
+msgid "Terminal:"
+msgstr "Terminal:"
+
+msgctxt "@title:group"
+msgid "Tab columns (width)"
+msgstr "Columnas de pestañas (anchura)"
+
+msgctxt "@label:spinbox"
+msgid "All tab columns:"
+msgstr "Todas las columnas de pestañas:"
+
+msgctxt "@title:group"
+msgid "Panes"
+msgstr "Vistas"
+
+msgctxt "@label:spinbox"
+msgid "Left pane share:"
+msgstr "Parte de la vista izquierda:"
+
+msgctxt "@label:spinbox"
+msgid "Top pane share:"
+msgstr "Parte de la vista superior:"
+
+msgctxt "@action:button"
+msgid "Use Current Sizes"
+msgstr "Usar tamaños actuales"
+
+msgctxt "@action:button"
+msgid "Restore Built-in Sizes"
+msgstr "Restaurar tamaños originales"
+
+msgctxt "@action:button"
+msgid "Reset Sizes Now"
+msgstr "Restablecer tamaños ahora"
+
+msgctxt "@info:tooltip"
+msgid "Applies the values above to this window"
+msgstr "Aplica los valores anteriores a esta ventana"
