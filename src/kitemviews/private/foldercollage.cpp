@@ -30,6 +30,100 @@ QRect frontOf(const QSize &folder) {
                       folder.height() - folder.height() / 6 - 1));
 }
 
+/** The front of a Breeze folder below the step of its flap. */
+QRectF breezeFrontOf(const QSize &folder) {
+  const qreal unit = folder.width() / 256.0;
+  return QRectF(16 * unit, 83 * unit, 224 * unit, 146 * unit);
+}
+
+/** Where @p count pictures go in @p front, mostly very wide ones if @p wide. */
+QList<QRectF> cellsOf(const QRectF &front, int count, bool wide) {
+  const qreal gap = front.width() / 56;
+  const qreal x = front.x(), y = front.y();
+  const qreal w = (front.width() - gap) / 2, h = (front.height() - gap) / 2;
+  const qreal x2 = x + w + gap, y2 = y + h + gap;
+  const QRectF topLeft(x, y, w, h), topRight(x2, y, w, h);
+  const QRectF bottomLeft(x, y2, w, h), bottomRight(x2, y2, w, h);
+  const QRectF left(x, y, w, front.height()), right(x2, y, w, front.height());
+  const QRectF top(x, y, front.width(), h), bottom(x, y2, front.width(), h);
+  switch (count) {
+  case 1:
+    return {front};
+  case 2:
+    return wide ? QList<QRectF>{top, bottom} : QList<QRectF>{left, right};
+  case 3:
+    return wide ? QList<QRectF>{top, bottomLeft, bottomRight}
+                : QList<QRectF>{left, topRight, bottomRight};
+  default:
+    return {topLeft, topRight, bottomLeft, bottomRight};
+  }
+}
+
+/** Whether something would show through @p picture; having room for that in
+ * its format says nothing. */
+bool seeThrough(const QImage &picture) {
+  if (!picture.hasAlphaChannel()) {
+    return false;
+  }
+  const QImage image = picture.convertToFormat(QImage::Format_ARGB32);
+  for (int y = 0; y < image.height(); ++y) {
+    const auto line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+    for (int x = 0; x < image.width(); ++x) {
+      if (qAlpha(line[x]) < 250) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Straight pictures filling the front. One is left whole if less than half of
+ * it would remain, if it would have to be enlarged much, or if it is
+ * see-through. */
+void fill(QPainter &painter, const QSize &folder, const QList<QImage> &tiles,
+          int stroke) {
+  const int count = qMin<int>(tiles.size(), Tiles);
+  int wide = 0;
+  for (int i = 0; i < count; ++i) {
+    // From 16:10 on, a picture loses less lying across than standing
+    wide += 5 * tiles.at(i).width() >= 8 * tiles.at(i).height();
+  }
+  const QList<QRectF> cells =
+      cellsOf(breezeFrontOf(folder), count, 2 * wide >= count);
+
+  for (int i = 0; i < count; ++i) {
+    QImage tile = tiles.at(i);
+    tile.setDevicePixelRatio(1);
+    const QRectF room = cells.at(i).adjusted(stroke, stroke, -stroke, -stroke);
+    const QSizeF size = tile.size();
+    const qreal shape =
+        (size.width() / size.height()) / (room.width() / room.height());
+    const qreal enlarged =
+        qMax(room.width() / size.width(), room.height() / size.height());
+    QRectF source(QPointF(), size);
+    QRectF target = room;
+    if (qMin(shape, 1 / shape) >= 0.5 && enlarged <= 1.25 &&
+        !seeThrough(tile)) {
+      const QSizeF cut = room.size().scaled(size, Qt::KeepAspectRatio);
+      source = QRectF(QPointF((size.width() - cut.width()) / 2,
+                              (size.height() - cut.height()) / 2),
+                      cut);
+    } else {
+      QSizeF whole = size;
+      if (whole.width() > room.width() || whole.height() > room.height()) {
+        whole.scale(room.size(), Qt::KeepAspectRatio);
+      }
+      target = QRectF(room.center() -
+                          QPointF(whole.width() / 2, whole.height() / 2),
+                      whole);
+    }
+    if (stroke > 0 && !tile.hasAlphaChannel()) {
+      FolderPictures::drawBorder(painter, target, stroke);
+    }
+    painter.drawImage(target, tile, source);
+  }
+}
+
 QThreadPool *pool() {
   // Never destroyed: a thread stuck on a share must not keep the program from
   // ending
@@ -128,8 +222,15 @@ void FolderCollage::preview(const QStringList &files, int pages) {
     items.append(KFileItem(QUrl::fromLocalFile(file)));
   }
   // Large enough for one file alone filling the front
-  const QSize size =
-      frontOf(m_options.folder.size()).size() / m_options.devicePixelRatio;
+  QSize size = frontOf(m_options.folder.size()).size();
+  if (m_options.breeze && !m_options.tilt) {
+    // To be cut to shape, a wide one has to be wider than its place
+    size = breezeFrontOf(m_options.folder.size()).size().toSize();
+    if (files.size() == 1) {
+      size = size * 3 / 2;
+    }
+  }
+  size /= m_options.devicePixelRatio;
   m_job = new KIO::PreviewJob(items, size, &m_options.plugins);
   m_job->setDevicePixelRatio(m_options.devicePixelRatio);
   connect(m_job, &KIO::PreviewJob::generated, this,
@@ -148,7 +249,8 @@ void FolderCollage::preview(const QStringList &files, int pages) {
     end(tiles.isEmpty()
             ? QImage()
             : compose(m_options.folder, tiles, m_options.border, m_options.tilt,
-                      quint32(qHash(m_folder.localPath()) + m_options.page)),
+                      quint32(qHash(m_folder.localPath()) + m_options.page),
+                      m_options.breeze),
         pages);
   });
 }
@@ -163,7 +265,8 @@ void FolderCollage::end(const QImage &image, int pages) {
 }
 
 QImage FolderCollage::compose(const QImage &folder, const QList<QImage> &tiles,
-                              bool border, bool tilt, quint32 seed) {
+                              bool border, bool tilt, quint32 seed,
+                              bool breeze) {
   QImage result = folder.convertToFormat(QImage::Format_ARGB32_Premultiplied);
   result.setDevicePixelRatio(1);
   QPainter painter(&result);
@@ -172,6 +275,10 @@ QImage FolderCollage::compose(const QImage &folder, const QList<QImage> &tiles,
 
   const QRect front = frontOf(result.size());
   const int stroke = border ? qMax(1, qRound(result.width() / 170.0)) : 0;
+  if (breeze && !tilt) {
+    fill(painter, result.size(), tiles, stroke);
+    return result;
+  }
   QRandomGenerator random(seed);
   const int columns = tiles.size() == 1 ? 1 : 2;
   const QSize cell(front.width() / columns, front.height() / columns);

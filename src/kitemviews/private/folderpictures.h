@@ -55,6 +55,9 @@ public:
 
     /** The first of @p names which is a readable picture in @p folder. */
     static QImage find(const QString &folder, const QStringList &names);
+    /** Whether the icon @p name, in the theme now used, is a folder of Breeze's
+     * shape, the one pictures are placed by. */
+    static bool isBreezeFolder(const QString &name);
     /** @p picture drawn on the front of @p folderIcon. */
     static QImage onFolder(const QImage &picture, const QIcon &folderIcon,
                            qreal angle = 0, bool border = false);

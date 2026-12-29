@@ -1264,6 +1264,7 @@ KFileItemModelRolesUpdater::createFolderCollage(const KFileItem &item,
   options.page = page;
   options.border = settings.previewBorder;
   options.tilt = settings.previewTilt;
+  options.breeze = FolderPictures::isBreezeFolder(item.iconName());
   return new FolderCollage(item, options, this);
 }
 

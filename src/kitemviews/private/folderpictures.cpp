@@ -201,6 +201,30 @@ QImage FolderPictures::tilted(const QImage &picture, qreal angle) {
   return result;
 }
 
+bool FolderPictures::isBreezeFolder(const QString &name) {
+  // Without a theme of its own set, Qt draws from the fallback one
+  const QString theme = QIcon::themeName().isEmpty() ? QIcon::fallbackThemeName()
+                                                     : QIcon::themeName();
+  return theme.startsWith(QLatin1String("breeze")) &&
+         (name.startsWith(QLatin1String("folder")) ||
+          name == QLatin1String("inode-directory") ||
+          name == QLatin1String("user-home") ||
+          name == QLatin1String("user-desktop"));
+}
+
+/** Where a straight picture goes on a Breeze folder drawn PictureSize wide, in
+ * 256ths: beside the step of the flap when it is tall, else below it, whichever
+ * leaves it larger. */
+static QRectF onBreeze(const QSizeF &picture) {
+  constexpr qreal unit = PictureSize / 256.0;
+  const QRectF beside(104 * unit, 67 * unit, 136 * unit, 162 * unit);
+  const QRectF below(16 * unit, 83 * unit, 224 * unit, 146 * unit);
+  const auto width = [&picture](const QRectF &area) {
+    return picture.scaled(area.size(), Qt::KeepAspectRatio).width();
+  };
+  return width(beside) >= width(below) ? beside : below;
+}
+
 QImage FolderPictures::onFolder(const QImage &picture, const QIcon &folderIcon,
                                 qreal angle, bool border) {
   QImage result(PictureSize, PictureSize, QImage::Format_ARGB32_Premultiplied);
@@ -213,7 +237,11 @@ QImage FolderPictures::onFolder(const QImage &picture, const QIcon &folderIcon,
   const QRect front(PictureSize * 11 / 100, PictureSize * 30 / 100,
                     PictureSize * 78 / 100, PictureSize * 56 / 100);
   // The whole of it, so that nothing of a cover or a poster is cut off
-  drawTurned(painter, picture, front, angle,
+  drawTurned(painter, picture,
+             angle == 0 && isBreezeFolder(folderIcon.name())
+                 ? onBreeze(picture.size())
+                 : QRectF(front),
+             angle,
              border ? qRound(PictureSize / 170.0) : 0);
   return result;
 }

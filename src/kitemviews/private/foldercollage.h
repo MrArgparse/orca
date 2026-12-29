@@ -36,6 +36,7 @@ public:
     int page = 0; // which four files, for hovering
     bool border = true;
     bool tilt = true;
+    bool breeze = false; // the folder has Breeze's shape
   };
 
   /** Starts at once; finished() follows, then the job deletes itself. */
@@ -46,9 +47,11 @@ public:
   KFileItem folder() const;
   int page() const;
 
-  /** @p tiles drawn on @p folder; @p seed decides how each is tilted. */
+  /** @p tiles drawn on @p folder; @p seed decides how each is tilted. Straight
+   * ones on a Breeze folder fill the front, cut to the shape of their place. */
   static QImage compose(const QImage &folder, const QList<QImage> &tiles,
-                        bool border, bool tilt, quint32 seed);
+                        bool border, bool tilt, quint32 seed,
+                        bool breeze = false);
 
 Q_SIGNALS:
   /** @p image is null if there is nothing to show; @p pages is how many sets of
