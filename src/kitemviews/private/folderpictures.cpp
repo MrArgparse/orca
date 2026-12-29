@@ -6,6 +6,7 @@
 #include "folderpictures.h"
 
 #include <KConfigGroup>
+#include <KIconTheme>
 #include <KSharedConfig>
 
 #include <QCoreApplication>
@@ -202,10 +203,8 @@ QImage FolderPictures::tilted(const QImage &picture, qreal angle) {
 }
 
 bool FolderPictures::isBreezeFolder(const QString &name) {
-  // Without a theme of its own set, Qt draws from the fallback one
-  const QString theme = QIcon::themeName().isEmpty() ? QIcon::fallbackThemeName()
-                                                     : QIcon::themeName();
-  return theme.startsWith(QLatin1String("breeze")) &&
+  // Not QIcon::themeName(), which outside Plasma names KDE's icon engine
+  return KIconTheme::current().startsWith(QLatin1String("breeze")) &&
          (name.startsWith(QLatin1String("folder")) ||
           name == QLatin1String("inode-directory") ||
           name == QLatin1String("user-home") ||
