@@ -343,13 +343,6 @@ private Q_SLOTS:
     void slotListerError(KIO::Job *job);
 
     void dispatchPendingItemsToInsert();
-    /**
-     * As dispatchPendingItemsToInsert(), but the results of a search are added a
-     * few thousand at a time, the window answering in between.
-     */
-    void insertPendingItemsInSteps();
-    /** What follows once the listing is done and all of it is in the model. */
-    void finishLoading();
 
 private:
     enum RoleType {
@@ -624,9 +617,6 @@ private:
     bool m_requestRole[RolesCount];
 
     QTimer *m_maximumUpdateIntervalTimer;
-    QTimer *m_insertStepTimer;
-    /** Whether the listing is done, to be said when its last items are in. */
-    bool m_completeAfterSteps = false;
     QTimer *m_resortAllItemsTimer;
     QList<ItemData *> m_pendingItemsToInsert;
 

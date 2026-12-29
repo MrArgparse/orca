@@ -375,13 +375,7 @@ KFileItemModel::KFileItemModel(QObject *parent)
     m_maximumUpdateIntervalTimer = new QTimer(this);
     m_maximumUpdateIntervalTimer->setInterval(2000);
     m_maximumUpdateIntervalTimer->setSingleShot(true);
-    connect(m_maximumUpdateIntervalTimer, &QTimer::timeout, this, &KFileItemModel::insertPendingItemsInSteps);
-
-    m_insertStepTimer = new QTimer(this);
-    // Not 0, so that keys typed and repaints get their turn first
-    m_insertStepTimer->setInterval(1);
-    m_insertStepTimer->setSingleShot(true);
-    connect(m_insertStepTimer, &QTimer::timeout, this, &KFileItemModel::insertPendingItemsInSteps);
+    connect(m_maximumUpdateIntervalTimer, &QTimer::timeout, this, &KFileItemModel::dispatchPendingItemsToInsert);
 
     // When changing the value of an item which represents the sort-role a resorting must be
     // triggered. Especially in combination with KFileItemModelRolesUpdater this might be done
@@ -1586,12 +1580,8 @@ void KFileItemModel::resortAllItems()
 void KFileItemModel::slotCompleted()
 {
     m_maximumUpdateIntervalTimer->stop();
-    m_completeAfterSteps = true;
-    insertPendingItemsInSteps();
-}
+    dispatchPendingItemsToInsert();
 
-void KFileItemModel::finishLoading()
-{
     if (!m_urlsToExpand.isEmpty()) {
         // Try to find a URL that can be expanded.
         // Note that the parent folder must be expanded before any of its subfolders become visible.
@@ -1622,8 +1612,7 @@ void KFileItemModel::finishLoading()
 void KFileItemModel::slotCanceled()
 {
     m_maximumUpdateIntervalTimer->stop();
-    m_completeAfterSteps = false;
-    insertPendingItemsInSteps();
+    dispatchPendingItemsToInsert();
 
     Q_EMIT directoryLoadingCanceled();
 }
@@ -1983,8 +1972,6 @@ void KFileItemModel::slotClear()
 
     m_maximumUpdateIntervalTimer->stop();
     m_resortAllItemsTimer->stop();
-    m_insertStepTimer->stop();
-    m_completeAfterSteps = false;
 
     qDeleteAll(m_pendingItemsToInsert);
     m_pendingItemsToInsert.clear();
@@ -2011,27 +1998,6 @@ void KFileItemModel::dispatchPendingItemsToInsert()
     if (!m_pendingItemsToInsert.isEmpty()) {
         insertItems(m_pendingItemsToInsert);
         m_pendingItemsToInsert.clear();
-    }
-}
-
-void KFileItemModel::insertPendingItemsInSteps()
-{
-    // Each step also costs for what is there already, so steps grow with the list
-    // to keep the whole short; not so far that one of them is felt
-    const int step = qBound(2000, int(m_itemData.count() / 3), 6000);
-    const QString scheme = directory().scheme();
-    const bool isSearch = scheme == QLatin1String("orcasearch") || scheme == QLatin1String("filenamesearch");
-    if (isSearch && m_pendingItemsToInsert.size() > step) {
-        QList<ItemData *> items = m_pendingItemsToInsert.first(step);
-        m_pendingItemsToInsert.remove(0, step);
-        insertItems(items);
-        m_insertStepTimer->start();
-        return;
-    }
-    m_insertStepTimer->stop();
-    dispatchPendingItemsToInsert();
-    if (std::exchange(m_completeAfterSteps, false)) {
-        finishLoading();
     }
 }
 
