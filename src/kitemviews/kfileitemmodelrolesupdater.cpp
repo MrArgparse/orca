@@ -644,7 +644,7 @@ void KFileItemModelRolesUpdater::slotGotPreview(const KFileItem &item, const QIm
 
     SmallHash data = rolesData(item, index);
     data.insert("iconPixmap", transformPreviewImage(image));
-    data.insert("supportsSequencing", m_previewJob->handlesSequences());
+    data.insert("supportsSequencing", m_previewJob && m_previewJob->handlesSequences());
 
     setModelData(index, data);
     Q_EMIT previewJobFinished(); // For unit testing
@@ -1335,7 +1335,13 @@ void KFileItemModelRolesUpdater::startPreviewJob()
     m_state = PreviewJobRunning;
 
     if (m_pendingPreviewItems.isEmpty()) {
-        QTimer::singleShot(0, this, &KFileItemModelRolesUpdater::slotPreviewJobFinished);
+        // A job may have been started by the time the timer fires, which must not
+        // be taken for done: losing track of it crashes when its next preview comes
+        QTimer::singleShot(0, this, [this] {
+            if (!m_previewJob) {
+                slotPreviewJobFinished();
+            }
+        });
         return;
     }
 
