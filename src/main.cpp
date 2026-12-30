@@ -15,6 +15,7 @@
 #include "dolphinmainwindow.h"
 #include "dolphinmainwindowinterface.h"
 #include "global.h"
+#include "hanglog.h"
 #include "layouts/layouts.h"
 #include "search/instant/instantsearch.h"
 #include "transfers/transfermanager.h"
@@ -437,6 +438,8 @@ int main(int argc, char **argv)
         QTimer::singleShot(std::chrono::milliseconds(500), &app, &QCoreApplication::quit);
     }
 #endif
+
+    HangLog::start(mainWindow);
 
     return app.exec(); // krazy:exclude=crash;
 }

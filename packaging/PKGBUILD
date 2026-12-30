@@ -22,7 +22,8 @@ optdepends=('konsole: terminal panel'
             'filelight: disk usage'
             'ripgrep: faster search in file contents'
             'ripgrep-all: search inside PDFs, documents and video subtitles')
-options=(!debug)
+# Function names are kept so that /tmp/orca-hang.log can name them
+options=(!strip !debug)
 install=orca-files.install
 source=()
 
