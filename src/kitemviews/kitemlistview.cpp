@@ -710,7 +710,27 @@ QRectF KItemListView::itemContextRect(int index) const
 
 bool KItemListView::isElided(int index) const
 {
+    const int lines = uniformNameLines();
+    if (lines > 0 && m_model) {
+        // Only asked about one item at a time, so it can be measured here
+        const QString name = m_model->data(index).value("text").toString();
+        return m_styleOption.fontMetrics.horizontalAdvance(name) > (m_itemSize.width() - 2 * m_styleOption.padding) * lines * 0.9;
+    }
     return m_sizeHintResolver->isElided(index);
+}
+
+int KItemListView::uniformNameLines() const
+{
+    return 0;
+}
+
+KItemListStyleOption KItemListView::itemStyleOption() const
+{
+    KItemListStyleOption option = m_styleOption;
+    if (const int lines = uniformNameLines()) {
+        option.maxTextLines = lines;
+    }
+    return option;
 }
 
 void KItemListView::scrollToItem(int index, ViewItemPosition viewItemPosition)
@@ -1190,7 +1210,7 @@ void KItemListView::setStyleOption(const KItemListStyleOption &option)
     QHashIterator<int, KItemListWidget *> it(m_visibleItems);
     while (it.hasNext()) {
         it.next();
-        it.value()->setStyleOption(option);
+        it.value()->setStyleOption(itemStyleOption());
     }
 
     if (m_grouped) {
@@ -2525,7 +2545,7 @@ void KItemListView::updateWidgetProperties(KItemListWidget *widget, int index)
 {
     widget->setVisibleRoles(m_visibleRoles);
     updateWidgetColumnWidths(widget);
-    widget->setStyleOption(m_styleOption);
+    widget->setStyleOption(itemStyleOption());
 
     const KItemListSelectionManager *selectionManager = m_controller->selectionManager();
 

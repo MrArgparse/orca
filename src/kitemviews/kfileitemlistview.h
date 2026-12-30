@@ -29,6 +29,9 @@ class DOLPHIN_EXPORT KFileItemListView : public KStandardItemListView
     Q_OBJECT
 
 public:
+    /** Search results are all as high in the icons layout, so that very many of them show at once. */
+    int uniformNameLines() const override;
+
     explicit KFileItemListView(QGraphicsWidget *parent = nullptr);
     ~KFileItemListView() override;
 

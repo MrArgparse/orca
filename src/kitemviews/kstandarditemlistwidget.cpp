@@ -181,6 +181,11 @@ void KStandardItemListWidgetInformant::calculateIconsLayoutItemSizeHints(QVector
         });
     };
 
+    if (const int lines = view->uniformNameLines()) {
+        const qreal height = lines * normalMetrics.lineSpacing() + additionalRolesSpacing + spacingAndIconHeight;
+        logicalHeightHints.fill(std::make_pair(height, false));
+    }
+
     for (int index = 0; index < logicalHeightHints.count(); ++index) {
         if (logicalHeightHints.at(index).first > 0.0) {
             continue;

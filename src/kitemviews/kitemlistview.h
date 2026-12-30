@@ -275,6 +275,12 @@ public:
     bool isElided(int index) const;
 
     /**
+     * Above 0, each name gets the room of this many lines in the icons layout, so that
+     * no item has to be measured for its height. 0 if each item is as high as it needs.
+     */
+    virtual int uniformNameLines() const;
+
+    /**
      * Scrolls to the item with the index \a index so that the item
      * will be fully visible. The item is positioned within the view
      * as specified by \a viewItemPosition.
@@ -676,6 +682,9 @@ private:
      *         items only read Base to see whether the color scheme is light or dark.
      */
     QPalette itemPalette() const;
+
+    /** The style option as the items are to use it. */
+    KItemListStyleOption itemStyleOption() const;
 
     /**
      * Convenience method for

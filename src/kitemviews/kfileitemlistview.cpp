@@ -62,6 +62,19 @@ KFileItemListView::KFileItemListView(QGraphicsWidget *parent)
 
 KFileItemListView::~KFileItemListView() = default;
 
+int KFileItemListView::uniformNameLines() const
+{
+    const auto fileModel = qobject_cast<const KFileItemModel *>(model());
+    if (!fileModel || itemLayout() != IconsLayout) {
+        return 0;
+    }
+    const QString scheme = fileModel->directory().scheme();
+    if (scheme != QLatin1String("orcasearch") && scheme != QLatin1String("filenamesearch")) {
+        return 0;
+    }
+    return styleOption().maxTextLines > 0 ? styleOption().maxTextLines : 3;
+}
+
 void KFileItemListView::setPreviewsShown(bool show)
 {
     if (!m_modelRolesUpdater) {
