@@ -414,7 +414,19 @@ void KFileItemModelRolesUpdater::slotItemsInserted(const KItemRangeList &itemRan
 
     // Determine the sort role synchronously for as many items as possible.
     if (m_resolvableRoles.contains(m_model->sortRole())) {
-        QList<QUrl> dirsWithAddedItems;
+        // A set, as the results of a search come from thousands of folders and each
+        // item would otherwise be compared with every one found before it
+        QSet<QUrl> dirsWithAddedItems;
+
+        // Results that arrive change nothing in the folders they come from, so
+        // there is nothing to count again. Each count would sort the list once more.
+        const QString scheme = m_model->directory().scheme();
+        const bool searchResults = scheme == QLatin1String("orcasearch") || scheme == QLatin1String("filenamesearch");
+
+        const bool sortingBySize = m_model->sortRole() == "size";
+        // Search results are sorted before they arrive, so there is no need to hold
+        // the window back until as much as possible is in its place
+        const qint64 blockLimit = searchResults ? SortRoleSlice : MaxBlockTimeout;
 
         int insertedCount = 0;
         for (const KItemRange &range : itemRanges) {
@@ -422,10 +434,15 @@ void KFileItemModelRolesUpdater::slotItemsInserted(const KItemRangeList &itemRan
             for (int i = insertedCount + range.index; i <= lastIndex; ++i) {
                 const auto fileItem = m_model->fileItem(i);
                 const auto fileItemParentFolderUrl = fileItem.url().adjusted(QUrl::RemoveFilename);
-                if (!dirsWithAddedItems.contains(fileItemParentFolderUrl)) {
-                    dirsWithAddedItems.append(fileItemParentFolderUrl);
+                if (!searchResults) {
+                    dirsWithAddedItems.insert(fileItemParentFolderUrl);
                 }
-                if (timer.elapsed() < MaxBlockTimeout) {
+                // As applySortRole() has nothing to do for the size of a file, there is
+                // no need to keep a list of the files to come back to
+                if (sortingBySize && !fileItem.isDir()) {
+                    continue;
+                }
+                if (timer.elapsed() < blockLimit) {
                     applySortRole(i);
                 } else {
                     m_pendingSortRoleItems.insert(fileItem);
@@ -500,7 +517,7 @@ void KFileItemModelRolesUpdater::slotItemsRemoved(const KItemRangeList &itemRang
             m_directoryContentsCounter->stopWorker();
         }
     } else {
-        QList<QUrl> dirsWithDeletedItems;
+        QSet<QUrl> dirsWithDeletedItems;
         // Only remove the items from m_finishedItems. They will be removed
         // from the other sets later on.
         QSet<KFileItem>::iterator it = m_finishedItems.begin();
@@ -508,9 +525,7 @@ void KFileItemModelRolesUpdater::slotItemsRemoved(const KItemRangeList &itemRang
             if (m_model->index(*it) < 0) {
                 // Get the folder path of the file.
                 const auto folderUrl = it->url().adjusted(QUrl::RemoveFilename);
-                if (!dirsWithDeletedItems.contains(folderUrl)) {
-                    dirsWithDeletedItems.append(folderUrl);
-                }
+                dirsWithDeletedItems.insert(folderUrl);
                 it = m_finishedItems.erase(it);
             } else {
                 ++it;
@@ -1985,7 +2000,7 @@ void KFileItemModelRolesUpdater::resetSizeData(const int index, const int size)
     setModelData(index, data);
 }
 
-void KFileItemModelRolesUpdater::recountDirectoryItems(const QList<QUrl> &directories)
+void KFileItemModelRolesUpdater::recountDirectoryItems(const QSet<QUrl> &directories)
 {
     for (const auto &dir : directories) {
         auto index = m_model->index(dir);
