@@ -8672,6 +8672,10 @@ msgid "Forget all past searches now"
 msgstr "立即忘记所有过去的搜索"
 
 msgctxt "@title:group"
+msgid "Where to search (Here, Indexed Folders, Everywhere):"
+msgstr "搜索位置（此位置、已索引的文件夹、所有位置）："
+
+msgctxt "@title:group"
 msgid "File type filter (Videos, Audio, Documents…):"
 msgstr "文件类型过滤器（视频、音频、文档…）："
 

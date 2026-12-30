@@ -858,23 +858,29 @@ void ViewTabs::update(int side)
             && (sameFolder(url, view->property("orcaSearchLeftTo").toUrl()) || sameFolder(url, tab.back)
                 || sameFolder(url, Search::DolphinQuery(previous, QUrl()).searchPath()));
         view->setProperty("orcaSearchLeftTo", QVariant());
-        if (leftSearch && tab.locked && tab.back.isValid() && !sameFolder(url, tab.back)) {
+        // A tab locked on its results keeps them, also for the folder searched typed again
+        const bool keepsResults = view->property("orcaTypedFromSearch").toBool() && tab.locked && tab.keepsSearch;
+        const bool carrySearch = view->property("orcaCarrySearch").toBool();
+        if (leftSearch && !keepsResults && tab.locked && tab.back.isValid() && !sameFolder(url, tab.back)) {
             // a saved search of another place: the locked tab returns to its own
             tab.url = tab.back;
             m_host.setUrl(view, tab.url);
             s.seen = m_host.url(view);
             save();
-        } else if (!tab.locked || searching || leftSearch) {
+        } else if (!tab.locked || searching || (leftSearch && !keepsResults)) {
             tab.url = url;
             save();
         } else if (!sameFolder(url, tab.url)) { // a locked tab keeps what it shows: go there in a new tab
             m_host.setUrl(view, tab.url);
             s.seen = m_host.url(view);
             // Only once the folder is back, so that its scroll position is too.
-            m_host.whenLoaded(view, [this, side, url, id = tab.id] {
+            m_host.whenLoaded(view, [this, side, url, carrySearch, id = tab.id] {
                 Side &s = m_side[side];
                 if (s.host && s.tabs.value(s.current).id == id) {
                     insert(side, m_host.openAfterLast() ? s.tabs.size() : s.current + 1, Tab{0, url, {}, {}, false, false}, true);
+                    if (carrySearch && s.host) {
+                        m_host.openSearch(s.host);
+                    }
                 }
             });
         }

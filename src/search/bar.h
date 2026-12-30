@@ -92,6 +92,16 @@ public:
     /** Puts back what was in the box when the bar was last closed, and searches for it again. */
     void restoreKeptTerm();
 
+    /** For a bar which the user just opened: brings back what was typed, and with the indexed
+     *  folders chosen lists all they hold right away. */
+    void open();
+
+    /** Whether the search needs nothing typed or chosen: all the indexed folders hold. */
+    bool listsEverything() const;
+
+    /** Where to search, as remembered by the settings. */
+    void applyRememberedLocation();
+
     /**
      * All showing and hiding of this bar is supposed to go through this method. When hiding this bar, it emits all the necessary signals to restore the view
      * container to a non-search URL.

@@ -45,6 +45,7 @@ public:
          *  until now, still loaded. Optional: without it, switching tabs uses setUrl. */
         std::function<QWidget *(QWidget *view, QWidget *kept, const QUrl &url)> show;
         std::function<void(QWidget *kept)> discard;
+        std::function<void(QWidget *view)> openSearch;
         std::function<QIcon(const QUrl &url)> icon;
         std::function<int()> activeSide;
         std::function<void()> split;

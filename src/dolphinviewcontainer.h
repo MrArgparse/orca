@@ -459,6 +459,13 @@ private Q_SLOTS:
      */
     void slotUrlNavigatorLocationAboutToBeChanged(const QUrl &url);
 
+    /** The folder meant by \a url, if it is a path typed while results show; else invalid. */
+    QUrl folderTypedInSearch(const QUrl &url) const;
+    /** Takes over a url from the address bar on screen, see folderTypedInSearch(). */
+    void slotShownNavigatorUrlChanged(const QUrl &url);
+    /** Sorts by name instead of by anything which has to be read from the files. */
+    void avoidSlowSorting();
+
     /**
      * Restores the current view to show \a url and assures
      * that the root URL of the view is respected.
@@ -612,6 +619,7 @@ private:
      */
     QPointer<KIO::StatJob> m_hoveredItemStatJob;
     bool m_grabFocusOnUrlChange;
+    bool m_typedInSearch = false; // the url being applied was typed while results showed
     /**
      * The visual state to be applied to the next UrlNavigator that gets
      * connected to this ViewContainer.

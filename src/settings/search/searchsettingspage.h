@@ -59,5 +59,6 @@ private:
     QSpinBox *m_historyDays = nullptr;
     QSpinBox *m_historySize;
     QRadioButton *m_typeMemory[3];
+    QRadioButton *m_locationMemory[3];
     bool m_isLoading = false;
 };

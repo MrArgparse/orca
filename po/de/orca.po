@@ -9231,6 +9231,10 @@ msgid "Forget all past searches now"
 msgstr "Alle früheren Suchen jetzt vergessen"
 
 msgctxt "@title:group"
+msgid "Where to search (Here, Indexed Folders, Everywhere):"
+msgstr "Suchort (Ab hier, Indizierte Ordner, Überall):"
+
+msgctxt "@title:group"
 msgid "File type filter (Videos, Audio, Documents…):"
 msgstr "Dateitypfilter (Videos, Audio, Dokumente …):"
 

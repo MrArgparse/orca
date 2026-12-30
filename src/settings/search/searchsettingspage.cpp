@@ -15,6 +15,7 @@
 #include <KLocalizedString>
 #include <KMessageBox>
 
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QDateTime>
 #include <QDialog>
@@ -234,15 +235,24 @@ SearchSettingsPage::SearchSettingsPage(QWidget *parent)
     const QString memoryChoices[] = {i18nc("@option:radio", "Don't remember it"),
                                      i18nc("@option:radio", "One choice for all panes"),
                                      i18nc("@option:radio", "A separate choice for each pane")};
-    for (int i = 0; i < 3; ++i) {
-        m_typeMemory[i] = new QRadioButton(memoryChoices[i]);
-        barLayout->addWidget(m_typeMemory[i]);
-        connect(m_typeMemory[i], &QRadioButton::toggled, this, [this](bool on) {
-            if (on && !m_isLoading) {
-                Q_EMIT changed();
-            }
-        });
-    }
+    // Radio buttons on one widget exclude each other unless each set has a group
+    const auto addMemory = [this, barLayout, &memoryChoices](QRadioButton *(&buttons)[3]) {
+        auto group = new QButtonGroup(this);
+        for (int i = 0; i < 3; ++i) {
+            buttons[i] = new QRadioButton(memoryChoices[i]);
+            group->addButton(buttons[i]);
+            barLayout->addWidget(buttons[i]);
+            connect(buttons[i], &QRadioButton::toggled, this, [this](bool on) {
+                if (on && !m_isLoading) {
+                    Q_EMIT changed();
+                }
+            });
+        }
+    };
+    addMemory(m_typeMemory);
+    barLayout->addSpacing(fontMetrics().height());
+    barLayout->addWidget(new QLabel(i18nc("@title:group", "Where to search (Here, Indexed Folders, Everywhere):")));
+    addMemory(m_locationMemory);
     barLayout->addStretch();
 
     connect(m_table, &QTreeWidget::itemSelectionChanged, this, &SearchSettingsPage::showSelected);
@@ -332,6 +342,7 @@ void SearchSettingsPage::load()
     m_historyDays->setEnabled(SearchSettings::historyEnabled() && m_historyForget->isChecked());
     m_historySize->setEnabled(SearchSettings::historyEnabled());
     m_typeMemory[std::clamp(SearchSettings::rememberTypeFilter(), 0, 2)]->setChecked(true);
+    m_locationMemory[std::clamp(SearchSettings::rememberLocation(), 0, 2)]->setChecked(true);
     m_isLoading = false;
     if (m_table->topLevelItemCount() > 0) {
         m_table->setCurrentItem(m_table->topLevelItem(0));
@@ -427,6 +438,9 @@ void SearchSettingsPage::applySettings()
     SearchSettings::setHistoryMaxDays(m_historyForget->isChecked() ? m_historyDays->value() : 0);
     SearchSettings::setHistorySize(m_historySize->value());
     for (int i = 0; i < 3; ++i) {
+        if (m_locationMemory[i]->isChecked()) {
+            SearchSettings::setRememberLocation(i);
+        }
         if (m_typeMemory[i]->isChecked()) {
             SearchSettings::setRememberTypeFilter(i);
         }
@@ -445,6 +459,7 @@ void SearchSettingsPage::restoreDefaults()
     m_historyForget->setChecked(false);
     m_historySize->setValue(500);
     m_typeMemory[0]->setChecked(true);
+    m_locationMemory[0]->setChecked(true);
     Q_EMIT changed();
 }
 

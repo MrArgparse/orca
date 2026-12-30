@@ -18,6 +18,7 @@
 #include "dolphinplacesmodelsingleton.h"
 #include "filterbar/filterbar.h"
 #include "global.h"
+#include "kitemviews/kfileitemmodel.h"
 #include "kitemviews/kitemlistcontainer.h"
 #include "kitemviews/kitemlistcontroller.h"
 #include "search/bar.h"
@@ -37,6 +38,8 @@
 #include <KLocalizedString>
 #include <KProtocolManager>
 #include <KShell>
+#include <QDir>
+#include <QFileInfo>
 #include <kio_version.h>
 
 #ifndef QT_NO_ACCESSIBILITY
@@ -526,7 +529,7 @@ void DolphinViewContainer::connectUrlNavigator(DolphinUrlNavigator *urlNavigator
     urlNavigator->setActive(isActive());
 
     // Url changes are still done via m_urlNavigator.
-    connect(urlNavigator, &DolphinUrlNavigator::urlChanged, m_urlNavigator.get(), &DolphinUrlNavigator::setLocationUrl);
+    connect(urlNavigator, &DolphinUrlNavigator::urlChanged, this, &DolphinViewContainer::slotShownNavigatorUrlChanged);
     connect(urlNavigator, &DolphinUrlNavigator::urlsDropped, this, [=, this](const QUrl &destination, QDropEvent *event) {
         m_view->dropUrls(destination, event, urlNavigator->dropWidget());
     });
@@ -561,7 +564,7 @@ void DolphinViewContainer::disconnectUrlNavigator()
         return;
     }
 
-    disconnect(m_urlNavigatorConnected, &DolphinUrlNavigator::urlChanged, m_urlNavigator.get(), &DolphinUrlNavigator::setLocationUrl);
+    disconnect(m_urlNavigatorConnected, &DolphinUrlNavigator::urlChanged, this, &DolphinViewContainer::slotShownNavigatorUrlChanged);
     disconnect(m_urlNavigatorConnected, &DolphinUrlNavigator::urlsDropped, this, nullptr);
     disconnect(m_urlNavigatorConnected, &DolphinUrlNavigator::activated, this, &DolphinViewContainer::activate);
     disconnectViewFromUrlNavigator(m_urlNavigatorConnected);
@@ -614,6 +617,7 @@ void DolphinViewContainer::setSearchBarVisible(bool visible)
     // the current m_urlNavigator->locationUrl().
     const auto rememberedType = qScopeGuard([this]() {
         if (!isSearchUrl(m_urlNavigator->locationUrl())) {
+            m_searchBar->applyRememberedLocation();
             m_searchBar->applyRememberedType();
         }
     });
@@ -655,7 +659,7 @@ void DolphinViewContainer::setFocusToSearchBar()
 void DolphinViewContainer::restoreSearchTerm()
 {
     if (isSearchBarVisible() && !isSearchUrl(m_urlNavigator->locationUrl())) {
-        m_searchBar->restoreKeptTerm();
+        m_searchBar->open();
     }
 }
 
@@ -1287,8 +1291,57 @@ bool DolphinViewContainer::switchToOrFromSearch(const QUrl &url)
     return true;
 }
 
+QUrl DolphinViewContainer::folderTypedInSearch(const QUrl &url) const
+{
+    const QString scheme = url.scheme();
+    if ((scheme != QLatin1String("orcasearch") && scheme != QLatin1String("filenamesearch")) || url.path().isEmpty() || !isSearchUrl(m_view->url())) {
+        return QUrl(); // searches have no path of their own
+    }
+    QString path = url.path();
+    if (path.startsWith(QLatin1String("/~"))) {
+        path.remove(0, 1);
+    }
+    path = KShell::tildeExpand(path);
+    // A name without a slash in front is a folder below the one searched
+    const QUrl searched = Search::DolphinQuery(m_view->url(), QUrl()).searchPath();
+    if (searched.isLocalFile() && !QFileInfo::exists(path.startsWith(QLatin1Char('/')) ? path : QLatin1Char('/') + path)) {
+        const QString below = QDir(searched.toLocalFile()).filePath(path.startsWith(QLatin1Char('/')) ? path.mid(1) : path);
+        if (QFileInfo::exists(below)) {
+            path = below;
+        }
+    }
+    return QUrl::fromLocalFile(QDir::cleanPath(path.startsWith(QLatin1Char('/')) ? path : QLatin1Char('/') + path));
+}
+
+void DolphinViewContainer::avoidSlowSorting()
+{
+    const auto roles = KFileItemModel::rolesInformation();
+    for (const auto &role : roles) {
+        if ((role.requiresBaloo || role.requiresIndexer) && role.role == m_view->sortRole()) {
+            m_view->setSortRole(QByteArrayLiteral("text"));
+            return;
+        }
+    }
+}
+
+void DolphinViewContainer::slotShownNavigatorUrlChanged(const QUrl &url)
+{
+    // While results show, the address bar takes a path typed there for a part of the
+    // search. It is put right here, before the history and the window hear of it.
+    const QUrl typed = folderTypedInSearch(url);
+    m_typedInSearch = typed.isValid();
+    m_urlNavigator->setLocationUrl(m_typedInSearch ? typed : url);
+    m_typedInSearch = false;
+}
+
 void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
 {
+    const bool typed = m_typedInSearch;
+    const bool wasSearch = isSearchUrl(m_view->url());
+    // Read by the tabs: a locked one opens the folder in another, which then has the search box too
+    setProperty("orcaTypedFromSearch", typed);
+    setProperty("orcaCarrySearch", typed || (!isSearchUrl(url) && !wasSearch && isSearchBarVisible()));
+
     if (m_urlNavigatorConnected) {
         m_urlNavigatorConnected->slotReturnPressed();
     }
@@ -1296,7 +1349,7 @@ void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
     if (KProtocolManager::supportsListing(url)) {
         if (isSearchUrl(url)) {
             setSearchBarVisible(true);
-        } else if (m_searchBar && m_searchBar->isSearchConfigured()) {
+        } else if (m_searchBar && m_searchBar->isSearchConfigured() && !typed) {
             // Hide the search bar because it shows an outdated search which the user does not care about anymore.
             setSearchBarVisible(false);
         }
@@ -1310,7 +1363,18 @@ void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
             m_scanTimer->start();
         }
 
+        setProperty("orcaShowsSearch", isSearchUrl(url));
+        // A folder may be sorted by something which has to be read from every file. A search
+        // starting from it must not do that all over the folders it covers.
+        const bool entersSearch = isSearchUrl(url) && !wasSearch;
+
         if (switchToOrFromSearch(url)) {
+            if (entersSearch) {
+                avoidSlowSorting();
+            }
+            if (typed) {
+                setSearchBarVisible(true); // empty, ready to search the folder typed
+            }
             return;
         }
 
@@ -1331,6 +1395,13 @@ void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
 
         m_view->setUrl(url);
         tryRestoreViewState();
+
+        if (entersSearch) {
+            avoidSlowSorting();
+        }
+        if (typed) {
+            setSearchBarVisible(true); // empty, ready to search the folder typed
+        }
 
         if (m_grabFocusOnUrlChange && isActive()) {
             // When an URL has been entered, the view should get the focus.

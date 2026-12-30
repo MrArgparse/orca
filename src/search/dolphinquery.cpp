@@ -132,16 +132,6 @@ QString searchTermToken(const QString &term)
 #endif
 }
 
-Search::SearchLocations Search::defaultLocations()
-{
-    const QString location = SearchSettings::location();
-    // "Everywhere" is what earlier versions wrote, and there it meant the indexed folders if there were any
-    if ((location == QLatin1String("Indexed") || location == QLatin1String("Everywhere")) && Instant::covers(QUrl())) {
-        return SearchLocations::IndexedFolders;
-    }
-    return location == QLatin1String("Disk") || location == QLatin1String("Everywhere") ? SearchLocations::Everywhere : SearchLocations::FromHere;
-}
-
 Search::DolphinQuery::DolphinQuery(const QUrl &url, const QUrl &backupSearchPath)
 {
     if (url.scheme() == QLatin1String("filenamesearch") || url.scheme() == QLatin1String("orcasearch")) {

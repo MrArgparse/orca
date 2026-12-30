@@ -8738,6 +8738,10 @@ msgid "Forget all past searches now"
 msgstr "過去の検索をすべて今すぐ忘れます"
 
 msgctxt "@title:group"
+msgid "Where to search (Here, Indexed Folders, Everywhere):"
+msgstr "検索場所（現在の場所、索引済みフォルダ、すべての場所）:"
+
+msgctxt "@title:group"
 msgid "File type filter (Videos, Audio, Documents…):"
 msgstr "ファイル形式フィルタ（ビデオ、オーディオ、文書…）:"
 

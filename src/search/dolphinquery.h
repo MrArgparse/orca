@@ -89,9 +89,6 @@ QString fileTypeName(KFileMetaData::Type::Type type);
 KFileMetaData::Type::Type fileTypeFromName(const QString &name);
 QString fileTypeDisplayName(KFileMetaData::Type::Type type);
 
-/** The location chosen last, in SearchSettings. */
-SearchLocations defaultLocations();
-
 class DolphinQuery
 {
 public:
@@ -276,7 +273,7 @@ private:
 
 private:
     /** Specifies which locations will be searched for the search terms. */
-    SearchLocations m_searchLocations = defaultLocations();
+    SearchLocations m_searchLocations = SearchLocations::FromHere;
 
     /**
      * Specifies where searching will begin.

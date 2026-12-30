@@ -3489,6 +3489,9 @@ void DolphinMainWindow::setupDockWidgets()
     host.show = [](QWidget *view, QWidget *kept, const QUrl &url) -> QWidget * {
         return static_cast<DolphinViewContainer *>(view)->showKeptView(static_cast<DolphinView *>(kept), url);
     };
+    host.openSearch = [](QWidget *view) {
+      static_cast<DolphinViewContainer *>(view)->setSearchBarVisible(true);
+    };
     host.discard = [](QWidget *kept) {
         kept->deleteLater();
     };

@@ -86,12 +86,29 @@ protected:
 };
 
 /** Where the file type filter of this pane is kept in SearchSettings::rememberedTypes(). */
-int rememberedTypeSlot(const QWidget *bar)
+/** Where the choice of this bar is kept: \a memory 2 means each pane has its own. */
+int rememberedSlot(const QWidget *bar, int memory)
 {
-    if (SearchSettings::rememberTypeFilter() != 2 || !bar->parentWidget()) {
+    if (memory != 2 || !bar->parentWidget()) {
         return 0;
     }
     return std::clamp(bar->parentWidget()->property("orcaPane").toInt(), 0, 3);
+}
+
+void rememberLocation(const QWidget *bar, const QString &location)
+{
+    const int memory = SearchSettings::rememberLocation();
+    if (memory == 0) {
+        return;
+    }
+    QStringList locations = SearchSettings::rememberedLocations();
+    const int slot = rememberedSlot(bar, memory);
+    while (locations.size() <= slot) {
+        locations.append(QString());
+    }
+    locations[slot] = location;
+    SearchSettings::setRememberedLocations(locations);
+    SearchSettings::self()->save();
 }
 }
 
@@ -183,8 +200,7 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
         if (m_searchConfiguration->searchLocations() == SearchLocations::FromHere) {
             return; // Already selected.
         }
-        SearchSettings::setLocation(QStringLiteral("FromHere"));
-        SearchSettings::self()->save();
+        rememberLocation(this, QStringLiteral("FromHere"));
         DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
         searchConfigurationCopy.setSearchLocations(SearchLocations::FromHere);
         slotConfigurationChanged(searchConfigurationCopy);
@@ -199,8 +215,7 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
             m_indexedButton->setChecked(true); // Already selected.
             return;
         }
-        SearchSettings::setLocation(QStringLiteral("Indexed"));
-        SearchSettings::self()->save();
+        rememberLocation(this, QStringLiteral("Indexed"));
         DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
         searchConfigurationCopy.setSearchLocations(SearchLocations::IndexedFolders);
         slotConfigurationChanged(searchConfigurationCopy);
@@ -215,8 +230,7 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
         if (m_searchConfiguration->searchLocations() == SearchLocations::Everywhere) {
             return; // Already selected.
         }
-        SearchSettings::setLocation(QStringLiteral("Disk"));
-        SearchSettings::self()->save();
+        rememberLocation(this, QStringLiteral("Disk"));
         DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
         searchConfigurationCopy.setSearchLocations(SearchLocations::Everywhere);
         slotConfigurationChanged(searchConfigurationCopy);
@@ -435,7 +449,7 @@ void Bar::slotConfigurationChanged(const DolphinQuery &searchConfiguration)
         m_typeWasRemembered = false; // chosen by hand now
         if (SearchSettings::rememberTypeFilter() != 0) {
             QStringList types = SearchSettings::rememberedTypes();
-            const int slot = rememberedTypeSlot(this);
+            const int slot = rememberedSlot(this, SearchSettings::rememberTypeFilter());
             while (types.size() <= slot) {
                 types.append(QString());
             }
@@ -450,6 +464,42 @@ void Bar::slotConfigurationChanged(const DolphinQuery &searchConfiguration)
     commitCurrentConfiguration();
 }
 
+void Bar::applyRememberedLocation()
+{
+    SearchSettings::self()->load();
+    const int memory = SearchSettings::rememberLocation();
+    if (memory == 0) {
+        return;
+    }
+    const QString name = SearchSettings::rememberedLocations().value(rememberedSlot(this, memory));
+    SearchLocations location = SearchLocations::FromHere;
+    if (name == QLatin1String("Indexed") && Instant::covers(QUrl())) {
+        location = SearchLocations::IndexedFolders;
+    } else if (name == QLatin1String("Disk")) {
+        location = SearchLocations::Everywhere;
+    }
+    if (location == m_searchConfiguration->searchLocations()) {
+        return;
+    }
+    DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
+    searchConfigurationCopy.setSearchLocations(location);
+    updateStateToMatch(std::make_shared<const DolphinQuery>(std::move(searchConfigurationCopy)));
+}
+
+bool Bar::listsEverything() const
+{
+    return m_searchConfiguration->searchTool() == SearchTool::Filenamesearch && m_searchConfiguration->searchThrough() == SearchThrough::FileNames
+        && m_searchConfiguration->searchLocations() == SearchLocations::IndexedFolders && Instant::covers(QUrl());
+}
+
+void Bar::open()
+{
+    restoreKeptTerm();
+    if (listsEverything() && m_searchTermEditor->text().isEmpty()) {
+        commitCurrentConfiguration();
+    }
+}
+
 void Bar::applyRememberedType()
 {
     m_typeWasRemembered = false;
@@ -457,7 +507,7 @@ void Bar::applyRememberedType()
     if (SearchSettings::rememberTypeFilter() == 0) {
         return;
     }
-    const auto type = fileTypeFromName(SearchSettings::rememberedTypes().value(rememberedTypeSlot(this)));
+    const auto type = fileTypeFromName(SearchSettings::rememberedTypes().value(rememberedSlot(this, SearchSettings::rememberTypeFilter())));
     if (type == KFileMetaData::Type::Empty) {
         return;
     }
@@ -645,7 +695,7 @@ void Bar::commitCurrentConfiguration()
     m_startSearchTimer->stop();
     // We return early and avoid searching when the user has not given any information we can search for. They might for example have deleted the search term.
     // In that case we want to show the files of the normal location again.
-    if (!isSearchConfigured()) {
+    if (!isSearchConfigured() && !listsEverything()) {
         if (parentWidget()) {
             parentWidget()->setProperty("orcaSearchLeftTo", m_searchConfiguration->searchPath());
         }
@@ -668,6 +718,10 @@ void Bar::slotSaveSearch()
 
 bool Bar::isSearchConfigured() const
 {
+    // Everything indexed, with nothing typed, counts while it is what the view shows
+    if (listsEverything() && parentWidget() && parentWidget()->property("orcaShowsSearch").toBool()) {
+        return true;
+    }
     if (m_typeWasRemembered && m_searchConfiguration->searchTerm().isEmpty() && !m_searchConfiguration->modifiedSinceDate().isValid()) {
         return false; // the search waits for something to be typed
     }
