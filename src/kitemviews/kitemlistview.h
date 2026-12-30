@@ -467,6 +467,9 @@ private Q_SLOTS:
     void slotAnimationFinished(QGraphicsWidget *widget, KItemListViewAnimation::AnimationType type);
     void slotAnimationStarted(QGraphicsWidget *widget, KItemListViewAnimation::AnimationType type, const QVariant &endValue);
 
+    /** Goes on measuring for the column widths where the time ran out. */
+    void measureRemainingColumnWidths();
+
     void slotRubberBandPosChanged();
     void slotRubberBandActivationChanged(bool active);
 
@@ -642,7 +645,7 @@ private:
      *                   KItemListView::setItemSize()). Per default an empty hash
      *                   is returned.
      */
-    QHash<QByteArray, qreal> preferredColumnWidths(const KItemRangeList &itemRanges) const;
+    QHash<QByteArray, qreal> preferredColumnWidths(const KItemRangeList &itemRanges, int *firstUnmeasured = nullptr) const;
 
     /**
      * Applies the column-widths from m_headerWidget to the layout
@@ -659,7 +662,13 @@ private:
      * Updates the preferred column-widths of m_groupHeaderWidget by
      * invoking KItemListView::columnWidths().
      */
-    void updatePreferredColumnWidths(const KItemRangeList &itemRanges);
+    void updatePreferredColumnWidths(const KItemRangeList &itemRanges, bool keepWider = false);
+
+    /**
+     * Widens the columns for what the items of \a itemRanges need. No column gets
+     * narrower.
+     */
+    void widenPreferredColumnWidths(const KItemRangeList &itemRanges);
 
     /**
      * @return The palette the items paint with: the palette of m_paletteWidget with the Base of
@@ -794,6 +803,8 @@ private:
     bool m_editingRole;
     int m_activeTransactions; // Counter for beginTransaction()/endTransaction()
     bool m_columnWidthsOutdated = false; // they are measured when the transaction ends
+    int m_unmeasuredFrom = -1; // first item not measured for the column widths yet, or -1
+    QTimer *m_columnWidthsTimer = nullptr;
     LayoutAnimationHint m_endTransactionAnimationHint;
 
     /** What a resize keeps in view. Reset when the items or the scroll orientation change. */

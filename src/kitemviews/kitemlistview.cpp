@@ -115,6 +115,12 @@ KItemListView::KItemListView(QGraphicsWidget *parent)
 
     m_sizeHintResolver = new KItemListSizeHintResolver(this);
 
+    m_columnWidthsTimer = new QTimer(this);
+    // Long enough between the parts for keys and repaints to get their turn
+    m_columnWidthsTimer->setInterval(10);
+    m_columnWidthsTimer->setSingleShot(true);
+    connect(m_columnWidthsTimer, &QTimer::timeout, this, &KItemListView::measureRemainingColumnWidths);
+
     m_layouter = new KItemListViewLayouter(m_sizeHintResolver, this);
 
     m_animation = new KItemListViewAnimation(this);
@@ -1458,6 +1464,11 @@ void KItemListView::slotItemsInserted(const KItemRangeList &itemRanges)
 
     if (m_itemSize.isEmpty()) {
         updatePreferredColumnWidths(itemRanges);
+        // The indexes of several ranges do not count each other in: go over
+        // everything from the first of them again
+        if (m_unmeasuredFrom >= 0 && itemRanges.count() > 1) {
+            m_unmeasuredFrom = qMin(m_unmeasuredFrom, itemRanges.first().index);
+        }
     }
 
     const bool hasMultipleRanges = (itemRanges.count() > 1);
@@ -1688,6 +1699,10 @@ void KItemListView::slotItemsMoved(const KItemRange &itemRange, const QList<int>
     m_scrollAnchor.reset();
 
     m_sizeHintResolver->itemsMoved(itemRange, movedToIndexes);
+    if (m_unmeasuredFrom >= 0) {
+        // Measured and unmeasured items may have changed places
+        m_unmeasuredFrom = 0;
+    }
     m_layouter->markAsDirty();
 
     if (m_controller) {
@@ -2105,6 +2120,8 @@ void KItemListView::setModel(KItemModelBase *model)
 
         m_sizeHintResolver->itemsRemoved(KItemRangeList() << KItemRange(0, m_model->count()));
     }
+
+    m_unmeasuredFrom = -1;
 
     m_model = model;
     m_layouter->setModel(model);
@@ -2684,7 +2701,7 @@ bool KItemListView::useAlternateBackgrounds() const
     return m_alternateBackgrounds && m_itemSize.isEmpty();
 }
 
-QHash<QByteArray, qreal> KItemListView::preferredColumnWidths(const KItemRangeList &itemRanges) const
+QHash<QByteArray, qreal> KItemListView::preferredColumnWidths(const KItemRangeList &itemRanges, int *firstUnmeasured) const
 {
     QElapsedTimer timer;
     timer.start();
@@ -2719,10 +2736,13 @@ QHash<QByteArray, qreal> KItemListView::preferredColumnWidths(const KItemRangeLi
                 widths.insert(visibleRole, maxWidth);
             }
 
-            if (calculatedItemCount > 100 && timer.elapsed() > 200) {
+            if (calculatedItemCount > 100 && timer.elapsed() >= 10) {
                 // When having several thousands of items calculating the sizes can get
-                // very expensive. We accept a possibly too small role-size in favour
-                // of having no blocking user interface.
+                // very expensive. What is left is measured later, so as not to block
+                // the user interface.
+                if (firstUnmeasured && i + 1 < m_model->count()) {
+                    *firstUnmeasured = i + 1;
+                }
                 maxTimeExceeded = true;
                 break;
             }
@@ -2759,7 +2779,7 @@ void KItemListView::updateWidgetColumnWidths(KItemListWidget *widget)
     widget->setSidePadding(m_headerWidget->leftPadding(), m_headerWidget->rightPadding());
 }
 
-void KItemListView::updatePreferredColumnWidths(const KItemRangeList &itemRanges)
+void KItemListView::updatePreferredColumnWidths(const KItemRangeList &itemRanges, bool keepWider)
 {
     Q_ASSERT(m_itemSize.isEmpty());
     const int itemCount = m_model->count();
@@ -2768,40 +2788,77 @@ void KItemListView::updatePreferredColumnWidths(const KItemRangeList &itemRanges
         rangesItemCount += range.count;
     }
 
-    if (itemCount == rangesItemCount) {
-        const QHash<QByteArray, qreal> preferredWidths = preferredColumnWidths(itemRanges);
-        for (const QByteArray &role : std::as_const(m_visibleRoles)) {
-            m_headerWidget->setPreferredColumnWidth(role, preferredWidths.value(role));
-        }
-    } else {
-        // Only a sub range of the roles need to be determined.
-        // The chances are good that the widths of the sub ranges
-        // already fit into the available widths and hence no
-        // expensive update might be required.
-        bool changed = false;
+    if (itemCount != rangesItemCount) {
+        widenPreferredColumnWidths(itemRanges);
+        return;
+    }
 
-        const QHash<QByteArray, qreal> updatedWidths = preferredColumnWidths(itemRanges);
-        QHashIterator<QByteArray, qreal> it(updatedWidths);
-        while (it.hasNext()) {
-            it.next();
-            const QByteArray &role = it.key();
-            const qreal updatedWidth = it.value();
-            const qreal currentWidth = m_headerWidget->preferredColumnWidth(role);
-            if (updatedWidth > currentWidth) {
-                m_headerWidget->setPreferredColumnWidth(role, updatedWidth);
-                changed = true;
-            }
+    int firstUnmeasured = -1;
+    const QHash<QByteArray, qreal> preferredWidths = preferredColumnWidths(itemRanges, &firstUnmeasured);
+    for (const QByteArray &role : std::as_const(m_visibleRoles)) {
+        qreal width = preferredWidths.value(role);
+        // With only a part measured, what was wide enough before stays
+        if (keepWider && firstUnmeasured >= 0) {
+            width = qMax(width, m_headerWidget->preferredColumnWidth(role));
         }
+        m_headerWidget->setPreferredColumnWidth(role, width);
+    }
 
-        if (!changed) {
-            // All the updated sizes are smaller than the current sizes and no change
-            // of the stretched roles-widths is required
-            return;
-        }
+    m_unmeasuredFrom = firstUnmeasured;
+    if (m_unmeasuredFrom >= 0) {
+        m_columnWidthsTimer->start();
     }
 
     if (m_headerWidget->automaticColumnResizing()) {
         applyAutomaticColumnWidths();
+    }
+}
+
+void KItemListView::widenPreferredColumnWidths(const KItemRangeList &itemRanges)
+{
+    // Only a sub range of the items needs to be measured.
+    // The chances are good that the widths of the sub ranges
+    // already fit into the available widths and hence no
+    // expensive update might be required.
+    bool changed = false;
+
+    int firstUnmeasured = -1;
+    const QHash<QByteArray, qreal> updatedWidths = preferredColumnWidths(itemRanges, &firstUnmeasured);
+    QHashIterator<QByteArray, qreal> it(updatedWidths);
+    while (it.hasNext()) {
+        it.next();
+        const QByteArray &role = it.key();
+        const qreal updatedWidth = it.value();
+        const qreal currentWidth = m_headerWidget->preferredColumnWidth(role);
+        if (updatedWidth > currentWidth) {
+            m_headerWidget->setPreferredColumnWidth(role, updatedWidth);
+            changed = true;
+        }
+    }
+
+    if (firstUnmeasured >= 0) {
+        m_unmeasuredFrom = m_unmeasuredFrom < 0 ? firstUnmeasured : qMin(m_unmeasuredFrom, firstUnmeasured);
+        m_columnWidthsTimer->start();
+    }
+
+    // If all the updated sizes are smaller than the current sizes, no change
+    // of the stretched roles-widths is required
+    if (changed && m_headerWidget->automaticColumnResizing()) {
+        applyAutomaticColumnWidths();
+    }
+}
+
+void KItemListView::measureRemainingColumnWidths()
+{
+    const int from = std::exchange(m_unmeasuredFrom, -1);
+    if (from < 0 || !m_model || !m_itemSize.isEmpty() || from >= m_model->count()) {
+        return;
+    }
+
+    const QSizeF previousItemSize = m_layouter->itemSize();
+    widenPreferredColumnWidths(KItemRangeList() << KItemRange(from, m_model->count() - from));
+    if (m_layouter->itemSize() != previousItemSize) {
+        doLayout(NoAnimation);
     }
 }
 
@@ -2814,7 +2871,7 @@ void KItemListView::updatePreferredColumnWidths()
         return;
     }
     if (m_model) {
-        updatePreferredColumnWidths(KItemRangeList() << KItemRange(0, m_model->count()));
+        updatePreferredColumnWidths(KItemRangeList() << KItemRange(0, m_model->count()), true);
     }
 }
 
