@@ -28,6 +28,8 @@
 #endif
 
 #ifndef QT_NO_ACCESSIBILITY
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
 #include <QAccessible>
 #endif
 #include <QElapsedTimer>
@@ -314,6 +316,42 @@ Qt::strong_ordering decimalAwareNaturalCompare(QStringView a, QStringView b, con
 }
 }
 
+namespace
+{
+/** Compares two names the way the model sorts them; safe in any thread. */
+int compareNames(const QString &a, const QString &b, const QCollator &prototype, bool naturalSorting)
+{
+    const QCollator &collator = collatorForThisThread(prototype);
+
+    if (naturalSorting) {
+        const QStringView viewA(a);
+        const QStringView viewB(b);
+        const int aExtensionSeparator = findExtensionSeparator(viewA);
+        const int bExtensionSeparator = findExtensionSeparator(viewB);
+        const int aBaseNameLength = aExtensionSeparator < 0 ? viewA.length() : aExtensionSeparator;
+        const int bBaseNameLength = bExtensionSeparator < 0 ? viewB.length() : bExtensionSeparator;
+
+        const int res = orderingToInt(decimalAwareNaturalCompare(viewA.left(aBaseNameLength), viewB.left(bBaseNameLength), collator));
+        if (res != 0 || (aExtensionSeparator < 0 && bExtensionSeparator < 0)) {
+            return res;
+        }
+
+        // baseNames were equal, sort by extension
+        return orderingToInt(decimalAwareNaturalCompare(viewA.mid(aBaseNameLength), viewB.mid(bBaseNameLength), collator));
+    }
+
+    const int result = QString::compare(a, b, collator.caseSensitivity());
+    if (result != 0 || collator.caseSensitivity() == Qt::CaseSensitive) {
+        // Only return the result, if the strings are not equal. If they are equal by a case insensitive
+        // comparison, still a deterministic sort order is required. A case sensitive
+        // comparison is done as fallback.
+        return result;
+    }
+
+    return QString::compare(a, b, Qt::CaseSensitive);
+}
+}
+
 KFileItemModel::KFileItemModel(QObject *parent)
     : KItemModelBase("text", parent)
     , m_dirLister(nullptr)
@@ -375,7 +413,7 @@ KFileItemModel::KFileItemModel(QObject *parent)
     m_maximumUpdateIntervalTimer = new QTimer(this);
     m_maximumUpdateIntervalTimer->setInterval(2000);
     m_maximumUpdateIntervalTimer->setSingleShot(true);
-    connect(m_maximumUpdateIntervalTimer, &QTimer::timeout, this, &KFileItemModel::dispatchPendingItemsToInsert);
+    connect(m_maximumUpdateIntervalTimer, &QTimer::timeout, this, &KFileItemModel::insertPendingItems);
 
     // When changing the value of an item which represents the sort-role a resorting must be
     // triggered. Especially in combination with KFileItemModelRolesUpdater this might be done
@@ -394,6 +432,7 @@ KFileItemModel::KFileItemModel(QObject *parent)
 
 KFileItemModel::~KFileItemModel()
 {
+    cancelPresort(); // its threads hold nothing of the model and may outlive it
     qDeleteAll(m_itemData);
     qDeleteAll(m_filteredItems);
     qDeleteAll(m_pendingItemsToInsert);
@@ -1580,8 +1619,12 @@ void KFileItemModel::resortAllItems()
 void KFileItemModel::slotCompleted()
 {
     m_maximumUpdateIntervalTimer->stop();
-    dispatchPendingItemsToInsert();
+    m_completeAfterPresort = true;
+    insertPendingItems();
+}
 
+void KFileItemModel::finishLoading()
+{
     if (!m_urlsToExpand.isEmpty()) {
         // Try to find a URL that can be expanded.
         // Note that the parent folder must be expanded before any of its subfolders become visible.
@@ -1612,6 +1655,7 @@ void KFileItemModel::slotCompleted()
 void KFileItemModel::slotCanceled()
 {
     m_maximumUpdateIntervalTimer->stop();
+    m_completeAfterPresort = false;
     dispatchPendingItemsToInsert();
 
     Q_EMIT directoryLoadingCanceled();
@@ -1972,6 +2016,8 @@ void KFileItemModel::slotClear()
 
     m_maximumUpdateIntervalTimer->stop();
     m_resortAllItemsTimer->stop();
+    cancelPresort();
+    m_completeAfterPresort = false;
 
     qDeleteAll(m_pendingItemsToInsert);
     m_pendingItemsToInsert.clear();
@@ -1993,8 +2039,149 @@ void KFileItemModel::slotSortingChoiceChanged()
     resortAllItems();
 }
 
+void KFileItemModel::insertPendingItems()
+{
+    if (m_presort) {
+        return; // what has come meanwhile is taken next
+    }
+    if (startPresort()) {
+        return;
+    }
+    dispatchPendingItemsToInsert();
+    if (std::exchange(m_completeAfterPresort, false)) {
+        finishLoading();
+    }
+}
+
+bool KFileItemModel::startPresort()
+{
+    // Below this, sorting at once is not felt
+    constexpr int ManyItems = 5000;
+    const QString scheme = directory().scheme();
+    if (m_pendingItemsToInsert.size() <= ManyItems || (scheme != QLatin1String("orcasearch") && scheme != QLatin1String("filenamesearch"))
+        || (m_sortRole != NameRole && m_sortRole != SizeRole && m_sortRole != ModificationTimeRole) || groupedSorting()) {
+        return false;
+    }
+
+    // All the other threads see: nothing here is shared with the model
+    struct Key {
+        QString text;
+        QString path; // tells apart files of the same name in different folders
+        qint64 value;
+        int rank;
+        int index;
+    };
+    QList<Key> keys;
+    keys.reserve(m_pendingItemsToInsert.size());
+    for (int i = 0; i < m_pendingItemsToInsert.size(); ++i) {
+        const KFileItem &item = m_pendingItemsToInsert.at(i)->item;
+        const bool isDir = item.isDir();
+        const int rank = (m_sortHiddenLast && item.isHidden() ? 2 : 0) + (m_sortDirsFirst && !isDir ? 1 : 0);
+        qint64 value = 0;
+        if (m_sortRole == SizeRole) {
+            value = isDir ? 0 : qint64(item.size());
+        } else if (m_sortRole == ModificationTimeRole) {
+            value = item.entry().numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME, -1);
+        }
+        keys.append({item.text(), item.url().path(), value, rank, i});
+    }
+
+    m_presortCancelled = std::make_shared<std::atomic_bool>(false);
+    const auto cancelled = m_presortCancelled;
+    const QCollator collator = m_collator;
+    const bool natural = m_naturalSorting;
+    const bool ascending = sortOrder() == Qt::AscendingOrder;
+
+    m_presort = new QFutureWatcher<QList<int>>(this);
+    connect(m_presort, &QFutureWatcherBase::finished, this, &KFileItemModel::slotPresortFinished);
+    m_presort->setFuture(QtConcurrent::run([keys = std::move(keys), cancelled, collator, natural, ascending]() mutable {
+        const int threads = QThread::idealThreadCount();
+        // Once cancelled nothing is less than anything, which ends the sorting soon
+        if (natural) {
+            // Natural sorting is much faster when the names are nearly in order
+            parallelMergeSort(
+                keys.begin(),
+                keys.end(),
+                [&](const Key &a, const Key &b) {
+                    return !cancelled->load(std::memory_order_relaxed) && a.text < b.text;
+                },
+                threads);
+        }
+        parallelMergeSort(
+            keys.begin(),
+            keys.end(),
+            [&](const Key &a, const Key &b) {
+                if (cancelled->load(std::memory_order_relaxed)) {
+                    return false;
+                }
+                if (a.rank != b.rank) {
+                    return a.rank < b.rank;
+                }
+                int result = a.value < b.value ? -1 : (a.value > b.value ? 1 : 0);
+                if (result == 0) {
+                    result = compareNames(a.text, b.text, collator, natural);
+                }
+                if (result == 0) {
+                    result = QString::compare(a.path, b.path, Qt::CaseSensitive);
+                }
+                return ascending ? result < 0 : result > 0;
+            },
+            threads);
+
+        QList<int> order;
+        order.reserve(keys.size());
+        for (const Key &key : std::as_const(keys)) {
+            order.append(key.index);
+        }
+        return order;
+    }));
+    return true;
+}
+
+void KFileItemModel::cancelPresort()
+{
+    if (m_presort) {
+        m_presortCancelled->store(true);
+        m_presort->disconnect(this);
+        m_presort->deleteLater();
+        m_presort = nullptr;
+    }
+}
+
+void KFileItemModel::slotPresortFinished()
+{
+    const QList<int> order = m_presort->result();
+    cancelPresort(); // done with it
+
+    // Items are only ever added behind those which were put in order
+    Q_ASSERT(order.size() <= m_pendingItemsToInsert.size());
+    QList<ItemData *> items;
+    items.reserve(order.size());
+    for (int index : order) {
+        items.append(m_pendingItemsToInsert.at(index));
+    }
+    m_pendingItemsToInsert.remove(0, order.size());
+
+    m_insertingPresorted = true;
+    insertItems(items);
+    m_insertingPresorted = false;
+
+    if (m_completeAfterPresort) {
+        insertPendingItems(); // the rest, and then what follows a listing
+    } else if (!m_pendingItemsToInsert.isEmpty()) {
+        m_maximumUpdateIntervalTimer->start();
+    }
+}
+
 void KFileItemModel::dispatchPendingItemsToInsert()
 {
+    // Whoever calls this needs every item in the model now
+    if (m_presort) {
+        cancelPresort();
+        if (m_completeAfterPresort) {
+            QTimer::singleShot(0, this, &KFileItemModel::insertPendingItems);
+        }
+    }
     if (!m_pendingItemsToInsert.isEmpty()) {
         insertItems(m_pendingItemsToInsert);
         m_pendingItemsToInsert.clear();
@@ -2017,22 +2204,28 @@ void KFileItemModel::insertItems(QList<ItemData *> &newItems)
     m_groups.clear();
     prepareItemsForSorting(newItems);
 
-    // Natural sorting of items can be very slow. However, it becomes much faster
-    // if the input sequence is already mostly sorted. Therefore, we first sort
-    // 'newItems' according to the QStrings using QString::operator<(), which is quite fast.
-    if (m_naturalSorting) {
-        if (m_sortRole == NameRole) {
-            parallelMergeSort(newItems.begin(), newItems.end(), nameLessThan, QThread::idealThreadCount());
-        } else if (isRoleValueNatural(m_sortRole)) {
-            auto lambdaLessThan = [&](const KFileItemModel::ItemData *a, const KFileItemModel::ItemData *b) {
-                const QByteArray role = roleForType(m_sortRole);
-                return a->values.value(role).toString() < b->values.value(role).toString();
-            };
-            parallelMergeSort(newItems.begin(), newItems.end(), lambdaLessThan, QThread::idealThreadCount());
+    // What other threads have put in order only needs to be looked through
+    const bool inOrder = m_insertingPresorted && std::is_sorted(newItems.constBegin(), newItems.constEnd(), [this](const ItemData *a, const ItemData *b) {
+                             return lessThan(a, b, m_collator);
+                         });
+    if (!inOrder) {
+        // Natural sorting of items can be very slow. However, it becomes much faster
+        // if the input sequence is already mostly sorted. Therefore, we first sort
+        // 'newItems' according to the QStrings using QString::operator<(), which is quite fast.
+        if (m_naturalSorting) {
+            if (m_sortRole == NameRole) {
+                parallelMergeSort(newItems.begin(), newItems.end(), nameLessThan, QThread::idealThreadCount());
+            } else if (isRoleValueNatural(m_sortRole)) {
+                auto lambdaLessThan = [&](const KFileItemModel::ItemData *a, const KFileItemModel::ItemData *b) {
+                    const QByteArray role = roleForType(m_sortRole);
+                    return a->values.value(role).toString() < b->values.value(role).toString();
+                };
+                parallelMergeSort(newItems.begin(), newItems.end(), lambdaLessThan, QThread::idealThreadCount());
+            }
         }
-    }
 
-    sort(newItems.begin(), newItems.end());
+        sort(newItems.begin(), newItems.end());
+    }
 
 #ifdef KFILEITEMMODEL_DEBUG
     qCDebug(DolphinDebug) << "[TIME] Sorting:" << timer.elapsed();
@@ -2917,34 +3110,7 @@ int KFileItemModel::sortRoleCompare(const ItemData *a, const ItemData *b, const 
 
 int KFileItemModel::stringCompare(const QString &a, const QString &b, const QCollator &prototype) const
 {
-    const QCollator &collator = collatorForThisThread(prototype);
-
-    if (m_naturalSorting) {
-        const QStringView viewA(a);
-        const QStringView viewB(b);
-        const int aExtensionSeparator = findExtensionSeparator(viewA);
-        const int bExtensionSeparator = findExtensionSeparator(viewB);
-        const int aBaseNameLength = aExtensionSeparator < 0 ? viewA.length() : aExtensionSeparator;
-        const int bBaseNameLength = bExtensionSeparator < 0 ? viewB.length() : bExtensionSeparator;
-
-        const int res = orderingToInt(decimalAwareNaturalCompare(viewA.left(aBaseNameLength), viewB.left(bBaseNameLength), collator));
-        if (res != 0 || (aExtensionSeparator < 0 && bExtensionSeparator < 0)) {
-            return res;
-        }
-
-        // baseNames were equal, sort by extension
-        return orderingToInt(decimalAwareNaturalCompare(viewA.mid(aBaseNameLength), viewB.mid(bBaseNameLength), collator));
-    }
-
-    const int result = QString::compare(a, b, collator.caseSensitivity());
-    if (result != 0 || collator.caseSensitivity() == Qt::CaseSensitive) {
-        // Only return the result, if the strings are not equal. If they are equal by a case insensitive
-        // comparison, still a deterministic sort order is required. A case sensitive
-        // comparison is done as fallback.
-        return result;
-    }
-
-    return QString::compare(a, b, Qt::CaseSensitive);
+    return compareNames(a, b, prototype, m_naturalSorting);
 }
 
 QList<QPair<int, QVariant>> KFileItemModel::nameRoleGroups() const

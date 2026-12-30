@@ -22,7 +22,12 @@
 #include <QUrl>
 #include <QVariant>
 
+#include <atomic>
 #include <functional>
+#include <memory>
+
+template<typename T>
+class QFutureWatcher;
 
 class KDirLister;
 
@@ -343,6 +348,13 @@ private Q_SLOTS:
     void slotListerError(KIO::Job *job);
 
     void dispatchPendingItemsToInsert();
+    /**
+     * As dispatchPendingItemsToInsert(), but many results of a search are first put in
+     * order by other threads, the window staying usable meanwhile.
+     */
+    void insertPendingItems();
+    /** What follows once the listing is done and all of it is in the model. */
+    void finishLoading();
 
 private:
     enum RoleType {
@@ -617,6 +629,19 @@ private:
     bool m_requestRole[RolesCount];
 
     QTimer *m_maximumUpdateIntervalTimer;
+    /** Puts the pending items in order away from this thread. False if that is not to be had. */
+    bool startPresort();
+    /** What the other threads are doing is of no use any more. */
+    void cancelPresort();
+    void slotPresortFinished();
+
+    /** The order found for the first items which wait to be inserted. */
+    QFutureWatcher<QList<int>> *m_presort = nullptr;
+    std::shared_ptr<std::atomic_bool> m_presortCancelled;
+    /** Whether the listing is done, to be said when its last items are in. */
+    bool m_completeAfterPresort = false;
+    /** Whether the items being inserted are likely in order already. */
+    bool m_insertingPresorted = false;
     QTimer *m_resortAllItemsTimer;
     QList<ItemData *> m_pendingItemsToInsert;
 
