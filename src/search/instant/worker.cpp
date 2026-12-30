@@ -4,6 +4,7 @@
  */
 #include "fileindex.h"
 #include "protocol.h"
+#include "typecache.h"
 
 #include <KFileMetaData/TypeInfo>
 #include <KIO/ListJob>
@@ -14,7 +15,6 @@
 #include <QDate>
 #include <QFile>
 #include <QLocalSocket>
-#include <QMimeDatabase>
 #include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
@@ -22,6 +22,7 @@
 
 #include <sys/stat.h>
 
+#include <functional>
 #include <optional>
 
 /**
@@ -127,12 +128,21 @@ struct SearchWorker::Request {
         if (typeName == QLatin1String("Files")) {
             return true;
         }
-        const QString mime = QMimeDatabase().mimeTypeForFile(path, QMimeDatabase::MatchExtension).name();
-        if (typeName == QLatin1String("Applications")) {
-            return mime == QLatin1String("application/x-desktop") || mime.contains(QLatin1String("appimage"));
+        if (!ofType) {
+            const bool applications = typeName == QLatin1String("Applications");
+            const auto type = KFileMetaData::TypeInfo::fromName(typeName).type();
+            ofType.emplace([applications, type](const QString &mime) {
+                if (applications) {
+                    return mime == QLatin1String("application/x-desktop") || mime.contains(QLatin1String("appimage"));
+                }
+                return isOfType(mime, type);
+            });
         }
-        return isOfType(mime, KFileMetaData::TypeInfo::fromName(typeName).type());
+        return (*ofType)(path.section(QLatin1Char('/'), -1));
     }
+
+    /** Made when the first file needs it. */
+    mutable std::optional<Search::TypeCache<std::function<bool(const QString &)>>> ofType;
 
     KIO::UDSEntry entry(const QString &path, uint32_t mode, qint64 size, qint64 modified, bool isLink) const
     {
